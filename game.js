@@ -1,6 +1,6 @@
 // もちたぴ vs こーん ぬりあい：試合の計算（通信のしかたには関係しない部分）
 // server.js（自分のパソコン）と worker.js（Cloudflare）の両方がこのファイルを使う。部屋は1つ
-const Stage = require("./public/stage.js");
+const Stage = require("./docs/stage.js");
 const { W, H, BALL, solve, ground, inWall, inPond, blocked, support } = Stage;
 const CELL = 8, COLS = W / CELL, ROWS = H / CELL;
 const MATCH = 120, DT = 1 / 30;
@@ -485,10 +485,10 @@ function step() {
   broadcast(snapshot());
 }
 
-// 人数が少ないチームの空き枠に入る。空きがなければ観戦
-function takeSlot(id) {
+// want のチーム(1か2)の空き枠に入る。おまかせ(0)なら人数が少ない方。空きがなければもう一方、それもなければ観戦
+function takeSlot(id, want) {
   const humans = (t) => slots.filter((c) => c.team === t && c.player).length;
-  const team = humans(1) <= humans(2) ? 1 : 2;
+  const team = want === 1 || want === 2 ? want : humans(1) <= humans(2) ? 1 : 2;
   const slot = slots.find((c) => c.team === team && !c.player) || slots.find((c) => !c.player);
   if (!slot) return -1;
   slot.player = id;
@@ -521,12 +521,21 @@ function connect(send) {
         client.joined = true;
         client.name = String(m.name || "").slice(0, 8) || "ゲスト" + id;
         client.input.weapon = Math.floor(num(m.weapon, 0, WEAPONS - 1));
-        client.slot = takeSlot(id);
+        client.slot = takeSlot(id, m.team);
         if (client.slot >= 0) {
           const c = slots[client.slot];
           client.input.aim = c.aim;
           c.weapon = client.input.weapon; c.charge = 0;
         }
+        hello(client);
+      } else if (m.type === "team") {                              // 試合と試合の間は、チームを変えられる
+        if (state === "play" || !client.joined) return;
+        const old = client.slot, want = m.team === 1 || m.team === 2 ? m.team : 0;
+        if (!want || (old >= 0 && slots[old].team === want)) return;
+        if (!slots.some((c) => c.team === want && !c.player)) return;   // 満員なら今のまま
+        if (old >= 0) slots[old].player = null;
+        client.slot = takeSlot(id, want);
+        slots[client.slot].weapon = client.input.weapon;
         hello(client);
       } else if (m.type === "start") {
         if (state !== "play" && client.slot >= 0) start(Number.isInteger(m.stage) && Stage.list[m.stage] ? m.stage : -1);

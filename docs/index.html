@@ -91,7 +91,8 @@
 <button class="touch" id="tdive" style="bottom:92px">溶ける</button>
 <div id="menu">
   <h1><span style="color:var(--mochi)">もちたぴ</span> vs <span style="color:var(--corn)">こーん</span> ぬりあい</h1>
-  <div id="status">接続すると、人数の少ないチームに入ります（足りない分はCPU）</div>
+  <div id="status">つないでいます…</div>
+  <div id="teams-note"></div><div id="teams" class="choices"></div>
   <div id="weapons-note"></div><div id="weapons" class="choices"></div>
   <div id="stages-note"></div><div id="stages" class="choices"></div>
   <input id="name" maxlength="8" placeholder="なまえ">
@@ -291,7 +292,10 @@ let me = { slot: -1 }, snap = null, source = null, weapon = 0, joined = false;
 const post = (type, data) => { if (source?.readyState === 1) source.send(JSON.stringify({ type, ...data })); };
 // つないだだけなら見るだけ（後ろでCPUのデモ試合が流れる）。「参加する」で join を送る
 function connect() {
-  const ws = source = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+  // GitHub Pages は画面を見せるだけなので、試合は Cloudflare の部屋につなぐ
+  const server = location.hostname.endsWith(".github.io") ? "wss://nuricha.tamariba-app.workers.dev"
+    : `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}`;
+  const ws = source = new WebSocket(server + "/ws");
   source.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.type === "hello") {
@@ -508,12 +512,14 @@ function choices(id, title, items, first, pick) {
     $(id).appendChild(b);
   });
 }
-let stageNo = -1;
+let stageNo = -1, teamNo = 0;
+choices("teams", "チーム", [["おまかせ", "人数の少ない方", 0], ["もちたぴ", "専用武器は大爆発のもちもち砲", 1], ["こーん", "専用武器は広い計算ふで", 2]], 0,
+  (v) => { teamNo = v; if (joined) post("team", { team: v }); });
 choices("weapons", "ぶき", WEAPON.map((w, i) => [...w, i]), 0, (v) => { weapon = v; });
 choices("stages", "ステージ", [["おまかせ", "毎回ちがうステージ", -1], ...Stage.list.map((x, i) => [x.name, x.note, i])], -1, (v) => { stageNo = v; });
 $("go").onclick = () => {
   if (source.readyState !== 1) return;
-  if (!joined) { joined = true; lastInput = ""; post("join", { name: $("name").value, weapon }); }
+  if (!joined) { joined = true; lastInput = ""; post("join", { name: $("name").value, weapon, team: teamNo }); }
   else post("start", { stage: stageNo });
 };
 
@@ -638,7 +644,7 @@ function apply(dt, time) {
     $("go").textContent = !joined ? "参加する" : s.result ? "もう一回" : "試合スタート";
     const team = me.slot < 0 ? 0 : me.slot < 4 ? 1 : 2;
     const members = s.chars.map((x, i) => x[7] ? `${x[7]}(${TEAM[i < 4 ? 1 : 2]})` : null).filter(Boolean).join("、");
-    let text = !joined ? "参加すると、人数の少ないチームに入ります（足りない分はCPU）" : team ? `あなたは ${TEAM[team]}チーム ／ 参加中：${members}` : "満員なので観戦中です";
+    let text = !joined ? "チームとぶきを選んで参加しよう（足りない分はCPU）" : team ? `あなたは ${TEAM[team]}チーム${teamNo && teamNo !== team ? `（${TEAM[teamNo]}は満員です）` : ""} ／ 参加中：${members}` : "満員なので観戦中です";
     if (joined && s.result) text = `${s.result[0] > s.result[1] ? "もちたぴ" : "こーん"}の勝ち！　もちたぴ ${s.result[0].toFixed(1)}%　こーん ${s.result[1].toFixed(1)}%\n` + text;
     $("status").textContent = text; $("status").style.whiteSpace = "pre-line";
     if (document.pointerLockElement) document.exitPointerLock();

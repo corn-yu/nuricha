@@ -10,7 +10,7 @@ const server = http.createServer((req, res) => {
   const file = req.method === "GET" && FILES[req.url.split("?")[0]];
   if (!file) { res.writeHead(404); return res.end(); }
   res.writeHead(200, { "Content-Type": file[1] + "; charset=utf-8", "Cache-Control": "no-cache" });
-  fs.createReadStream(path.join(__dirname, "public", file[0])).pipe(res);
+  fs.createReadStream(path.join(__dirname, "docs", file[0])).pipe(res);
 });
 
 // ---- WebSocket（このゲームに必要な分だけ） ---------------------------------

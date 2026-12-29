@@ -1,6 +1,9 @@
-// Cloudflare Workers の入口。画面のファイルは public/ から自動で配られ、ここには /ws だけが来る
+// Cloudflare Workers の入口。画面のファイルは docs/ から自動で配られ、ここには /ws だけが来る
 import { DurableObject } from "cloudflare:workers";
 import game from "./game.js";
+
+// 画面を GitHub Pages で開いたときも、ここにつなげるようにする
+const PAGES = "https://corn-yu.github.io";
 
 // 試合を動かす部屋。全員が同じ1つの部屋につながる
 export class Room extends DurableObject {
@@ -24,7 +27,7 @@ export default {
     if (url.pathname !== "/ws") return new Response("Not found", { status: 404 });
     if (req.headers.get("Upgrade") !== "websocket") return new Response("WebSocket only", { status: 426 });
     // ほかのサイトのページからはつながせない
-    if (origin && (!URL.canParse(origin) || new URL(origin).host !== url.host)) return new Response("Forbidden", { status: 403 });
+    if (origin && origin !== PAGES && (!URL.canParse(origin) || new URL(origin).host !== url.host)) return new Response("Forbidden", { status: 403 });
     return env.ROOM.get(env.ROOM.idFromName("main")).fetch(req);
   },
 };
