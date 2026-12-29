@@ -53,5 +53,6 @@ node server.js
 - `docs/index.html` … 3Dの画面と操作
 - `upgrades.js` … ショップの強化とポイントの計算
 - 武器の表は `docs/stage.js` の `ARMS`。0〜4 が初期武器、`price` があるものはショップで買う新武器
+- `tower.js` … 協力モード「ぬりぬりタワー」（敵・お題・ボス・階ごとの強化）
 - `docs/sound.js` … 効果音とBGM（Mキーで切りかえ）
 - `docs/stage.js` … 5つのステージの形・地形と、弾の飛び方

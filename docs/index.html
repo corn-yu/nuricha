@@ -36,6 +36,13 @@
   #hud.scoped #top, #hud.scoped #bars span { color: #fff; text-shadow: 0 0 4px #000; } #hud.scoped #charged { top: calc(50% + 40vmin); }
   #tabs { display: flex; gap: 10px; } #tabs button.on { background: var(--hi); }
   .card.mine { background: #fff6c9; }
+  /* ぬりぬりタワー */
+  #tower { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); width: min(420px, 60vw); text-align: center; background: #fffd; border: 3px solid var(--ink); border-radius: 14px; padding: 4px 12px 8px; font-size: 16px; }
+  #tower .bar { width: 100%; } #tower b { font-size: 20px; }
+  #pick { position: fixed; inset: 0; z-index: 7; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: #14122ccc; color: #fff; }
+  #pick h2 { margin: 0; font-size: 30px; } #offers { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+  #offers button { color: var(--ink); width: 210px; min-height: 150px; border-radius: 18px; font-size: 15px; } #offers b { display: block; font-size: 24px; margin: 6px 0; } #offers button:hover { background: var(--hi); transform: translateY(-4px); }
+  #climb { position: fixed; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #14122cb0; color: #fff; font-size: 22px; } #climb b { font-size: clamp(34px, 7vw, 72px); color: var(--hi); -webkit-text-stroke: 8px var(--ink); paint-order: stroke fill; }
   /* 決め台詞のカットイン（自分のときだけ）と、たおしたときの光 */
   #cutin { position: absolute; left: -4%; right: -4%; top: 15%; height: 118px; display: flex; align-items: center; justify-content: center; gap: 22px; color: #fff; overflow: hidden;
     border-top: 6px solid #fff; border-bottom: 6px solid #fff; box-shadow: 0 0 0 4px var(--ink); opacity: 0; transform: rotate(-3deg);
@@ -99,6 +106,7 @@
   <div id="hurt"></div><div id="flash"></div><div id="ko"></div>
   <div id="cutin"></div>
   <div id="top"></div>
+  <div id="tower" hidden><b id="tfloor"></b> <span id="tlives"></span><div id="tgoal"></div><div class="bar"><i id="tbar" style="background:#9b5fd0"></i></div></div>
   <div id="event" hidden></div>
   <canvas id="map" width="240" height="156"></canvas>
   <div id="aura" hidden></div>
@@ -116,6 +124,8 @@
     <span id="spl">SP</span><div class="bar"><i id="sp" style="background:#9b5fd0"></i></div>
   </div>
 </div>
+<div id="pick" hidden><h2 id="ptitle"></h2><div id="offers"></div><div id="phave"></div></div>
+<div id="climb" hidden><b id="cbig"></b><div id="csmall"></div></div>
 <div id="final" hidden>
   <div id="win"></div>
   <div id="scale">
@@ -151,6 +161,7 @@
   <button id="back">← もどる</button>
   <h1><span style="color:var(--mochi)">もちたぴ</span> vs <span style="color:var(--corn)">こーん</span> ぬりあい</h1>
   <div id="status">つないでいます…</div>
+  <div id="modes-note"></div><div id="modes" class="choices"></div>
   <div id="teams-note"></div><div id="teams" class="choices"></div>
   <div id="weapons-note"></div><div id="weapons" class="choices"></div>
   <div id="stages-note"></div><div id="stages" class="choices"></div>
@@ -209,7 +220,14 @@ function box(w, h, d, color, x, y, z, parent = scene) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lambert(color));
   m.position.set(x, y, z); parent.add(m); return m;
 }
-let land = null;
+let land = null; const arrows = [];
+function moveArrows(dt) {
+  for (const o of arrows) {
+    o.at = (o.at + Math.abs(o.vx || o.vy) * dt) % o.long;
+    const go = Math.sign(o.vx || o.vy) > 0 ? o.at : o.long - o.at, x = o.vx ? o.x + go : o.x + o.ww / 2, y = o.vx ? o.y + o.hh / 2 : o.y + go;
+    o.m.position.set(X(x), ground(x, y) + 2.5, Z(y));
+  }
+}
 function trace(c, { c: circle, p }) {
   if (circle) { c.moveTo(circle[0] + circle[2], circle[1]); c.arc(...circle, 0, Math.PI * 2); }
   else { p.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); }
@@ -261,6 +279,14 @@ function buildStage(n) {
     const pad = new THREE.Mesh(new THREE.CylinderGeometry(Stage.PAD, Stage.PAD + 4, 7, 28), lambert("#ffffff")); pad.position.set(X(x), h + 3, Z(y)); land.add(pad);
     disc(new THREE.RingGeometry(Stage.PAD - 7, Stage.PAD, 28), "#ff7aa8", x, y, h + 7);
     const arrow = disc(new THREE.CircleGeometry(19, 3), "#ff7aa8", x, y, h + 7.2); arrow.rotation.z = -a;
+  }
+  arrows.length = 0;
+  for (const [x, y, ww, hh, vx, vy] of st.belts) {               // 動く床：流れる矢印
+    const long = vx ? ww : hh, n = Math.round(long / 90), a = Math.atan2(vy, vx);
+    for (let i = 0; i < n; i++) {
+      const m = disc(new THREE.CircleGeometry(22, 3), "#46565e", 0, 0, 0); m.rotation.z = -a; m.material.transparent = true; m.material.opacity = 0.45;
+      arrows.push({ m, x, y, ww, hh, vx, vy, long, at: i / n * long });
+    }
   }
   cutInk(st); clearInk(); inkTex.needsUpdate = true;
 }
@@ -381,6 +407,104 @@ const actors = Array.from({ length: 8 }, (_, n) => {
   return { root, spin, model, tag, guns, big, ring, aura, speech, stains, bar, hp: 100, hit: 0, sayT: 0, spark: 0, team, x: 0, y: 0, z: 0, aim: 0, first: true };
 });
 
+// ---------- ぬりぬりタワー ----------
+// 塔では、相手チームの色を「すす」の色に変える
+const PURE = [...COLOR]; let sooty = 0;
+function soot(t) {
+  if (sooty === t) return;
+  for (const i of [1, 2]) { COLOR[i] = i === t ? "#5d4a78" : PURE[i]; shotMats[i].color.set(COLOR[i]); tailMats[i].color.set(COLOR[i]); }
+  sooty = t;
+}
+const FOE = ["すすっこ", "すすでっぽう", "でかすす", "ばくだんすす", "すすの巣", "大すす", "すすの王さま"], SIZE = [1, 1.05, 2, 0.95, 2.1, 3.9, 4.5];
+const GOAL = { hunt: ["すすのおばけを たおせ！", "体"], paint: ["ゆかを ぬれ！", "%"], nest: ["すすの巣を こわせ！", "こ"], hold: ["光る輪の中を 守れ！", "秒"], boss: ["ボスを たおせ！", ""] };
+const CHIP = { attack: ["ちから", "あたえるダメージ +20%"], hp: ["がんじょう", "HP +25%"], heal: ["なおりやすい", "HPのもどる速さ +40%"], speed: ["はやあし", "走る速さ +10%"], rate: ["はやうち", "うつ速さ +15%"],
+  tea: ["おかわり", "エネルギーの持ち +30%"], paint: ["ひろがり", "塗る広さ +15%"], sp: ["ひらめき", "SPのたまる速さ +40%"], guard: ["もちはだ", "受けるダメージ −12%"], drain: ["すいとり", "敵をたおすとHPが12回復"],
+  boom: ["はじけすす", "たおした敵が35%で爆発して、まわりを攻撃"], awake: ["目ざめ", "ずっと覚醒！ 重ねるとLvが上がる"], life: ["もう一回", "みんなの残り回数 +1"] };
+let myChips = {}, offer = null;
+function drawPick() {
+  $("pick").hidden = !offer; if (!offer) return;
+  $("offers").replaceChildren(...offer.map((k, n) => {
+    const b = document.createElement("button"), have = myChips[k] || 0;
+    b.append(make("small", `${n + 1}キー`), make("b", CHIP[k][0]), make("div", CHIP[k][1]), make("small", have ? `いま${have}枚` : "")); b.onclick = () => choose(n); return b;
+  }));
+  const have = Object.entries(myChips).map(([k, n]) => CHIP[k][0] + (n > 1 ? "×" + n : ""));
+  $("phave").textContent = have.length ? "持っている強化：" + have.join("、") : "";
+}
+function choose(n) { if (!offer?.[n]) return; Sound.play("merge"); post("pick", { n }); offer = null; drawPick(); }
+addEventListener("keydown", (e) => { const n = ["Digit1", "Digit2", "Digit3"].indexOf(e.code); if (n >= 0) choose(n); });
+// 敵の形：まっくろな体に、光る目。種類ごとに飾りがちがう
+function foeModel(kind) {
+  const g = new THREE.Group(), body_ = lambert("#2c2438"), glowEye = new THREE.MeshBasicMaterial({ color: kind > 4 ? "#ff5f6d" : "#ffe66b" }), dark = "#1b1524";
+  const fluff = ball(g, 0, 13, 12, 13, 0, 13, 0, body_);
+  for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; ball(g, 0, 5, 5, 5, Math.cos(a) * 11, 8 + (i % 3) * 5, Math.sin(a) * 11, body_); }
+  if (kind !== 4) for (const z of [-4.5, 4.5]) ball(g, 0, 2.2, 3, 2.2, 12, 16, z, glowEye);
+  const cone = (r, h, color, x, y, z) => { const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 14), lambert(color)); m.position.set(x, y, z); g.add(m); return m; };
+  if (kind === 1) { const m = new THREE.Mesh(new THREE.CylinderGeometry(3, 4, 16, 12), lambert("#8d7bb0")); m.rotation.z = Math.PI / 2; m.position.set(17, 10, 0); g.add(m); }
+  if (kind === 2) for (const z of [-6, 6]) cone(3, 9, "#cfc3e6", 0, 27, z);
+  if (kind === 3) { cone(1.2, 9, "#cfa05a", 0, 28, 0); ball(g, 0, 2.6, 2.6, 2.6, 0, 33, 0, new THREE.MeshBasicMaterial({ color: "#ff5f2e" })); }
+  if (kind === 4) { ball(g, dark, 7, 7, 7, 8, 14, 0); for (const z of [-3, 3]) ball(g, 0, 1.4, 1.4, 1.4, 14, 15, z, glowEye); }
+  if (kind === 6) { for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; cone(2.4, 8, "#ffc83d", Math.cos(a) * 7, 28, Math.sin(a) * 7); } const m = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 8.5, 4, 18), lambert("#ffc83d")); m.position.y = 24; g.add(m); }
+  g.scale.setScalar(SIZE[kind]); g.userData.skin = body_; g.userData.mats = new Set(); g.traverse((o) => { if (o.material) { o.material.transparent = true; g.userData.mats.add(o.material); } }); return g;
+}
+const foes = new Map(), foeSpare = FOE.map(() => []);
+function drawFoes(list, k, time) {
+  const ids = new Set();
+  for (const [id, kind, x, y, z, aim, hp, wind] of list) {
+    ids.add(id);
+    let o = foes.get(id);
+    if (!o) {
+      o = foeSpare[kind].pop();
+      if (!o) { const root = new THREE.Group(), model = foeModel(kind); root.add(model); scene.add(root); o = { root, model, kind, bar: hpBar(root, 32 * SIZE[kind]) }; }
+      o.x = x; o.y = y; o.z = z; o.hp = hp; o.hit = 0; o.root.visible = true; foes.set(id, o);
+    }
+    if (hp < o.hp) o.hit = 0.12; o.hp = hp; o.hit -= 0.016;
+    const moving = Math.hypot(x - o.x, y - o.y) > 1;
+    o.x += (x - o.x) * k; o.y += (y - o.y) * k; o.z += (z - o.z) * k;
+    o.root.position.set(X(o.x), o.z, Z(o.y)); o.model.rotation.y = -aim;
+    const s = SIZE[kind], hop = kind === 4 ? Math.sin(time * 3) * 0.05 : moving ? Math.sin(time * 13 + id) * 0.1 : 0, puffed = wind ? 1.15 + Math.sin(time * 40) * 0.08 : 1;
+    o.model.scale.set(s * puffed * (1 - hop), s * puffed * (1 + hop), s * puffed * (1 - hop));
+    o.model.userData.skin.color.set(o.hit > 0 ? (s > 1.5 ? "#54467a" : "#c9b8f0") : wind ? "#a3283c" : "#2c2438");
+    // 大きな敵が、カメラと自分の間に入ったら、すけさせて自分が見えるようにする
+    const my = actors[me.slot]?.root.position, mid = o.root.position.clone().setY(o.root.position.y + 13 * s);
+    const near = s > 1.5 && my && new THREE.Line3(camera.position, my).closestPointToPoint(mid, true, new THREE.Vector3()).distanceTo(mid) < 17 * s, fade = near ? 0.22 : 1;
+    for (const m of o.model.userData.mats) { m.opacity += (fade - m.opacity) * 0.2; m.depthWrite = m.opacity > 0.9; }
+    o.bar(kind > 1 || hp < 1, hp, kind > 4 ? "#ff3348" : "#b98cff");
+  }
+  for (const [id, o] of foes) if (!ids.has(id)) { o.root.visible = false; foes.delete(id); foeSpare[o.kind].push(o); }
+}
+const zoneRing = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 60, 48, 1, true), new THREE.MeshBasicMaterial({ color: "#fff27a", transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
+zoneRing.visible = false; scene.add(zoneRing);
+let lastPhase = "", banner = 0;
+// 塔の画面。塔でないときは、出したものを片づける
+function drawTower(s, dt, playing, k, time) {
+  const t = s.tower;
+  drawFoes(t && s.state === "play" ? t.foes : [], k, time);
+  zoneRing.visible = !!t?.zone && t.phase === "fight" && s.state === "play";
+  if (zoneRing.visible) { const [x, y, rr] = t.zone; zoneRing.position.set(X(x), ground(x, y) + 24, Z(y)); zoneRing.scale.set(rr, 1, rr); zoneRing.material.opacity = 0.3 + Math.sin(time * 5) * 0.1; }
+  $("tower").hidden = !t || !playing;
+  if (!t || !joined) { offer = null; $("pick").hidden = $("climb").hidden = true; lastPhase = ""; return; }
+  const phase = t.phase + t.f;
+  if (phase !== lastPhase) {
+    lastPhase = phase; banner = 0;
+    if (t.phase === "fight") { offer = null; drawPick(); if (t.f === 1) myChips = {}; banner = 2.2; Sound.play(t.goal === "boss" ? "awake" : "start"); }
+    if (t.phase === "pick") Sound.play("take");
+    if (t.phase === "won") Sound.play("win"); if (t.phase === "lost") Sound.play("lose");
+  }
+  banner -= dt;
+  const over = t.phase === "won" || t.phase === "lost", waiting_ = t.phase === "pick" && !offer;
+  $("climb").hidden = over ? resultT > 6 : !(banner > 0 || waiting_);
+  $("climb").style.background = over || waiting_ ? "" : "transparent";
+  resultT = over ? resultT + dt : 0;
+  $("cbig").textContent = t.phase === "won" ? "塔の てっぺんに ついた！！" : t.phase === "lost" ? `${t.f}階で おしまい` : waiting_ ? `${t.f}階 クリア！` : `${t.f}階`;
+  $("csmall").textContent = over ? `もらったポイント：${t.earned.toLocaleString()}` : waiting_ ? `なかまが選んでいます…（あと${t.wait}人）` : GOAL[t.goal][0];
+  $("tfloor").textContent = `${t.f}階 / ${t.of}階`; $("tlives").textContent = `　残り回数 ${t.lives}`;
+  const [text, unit] = GOAL[t.goal], b = t.foes.find((f) => f[1] > 4);
+  $("tgoal").textContent = t.goal === "boss" ? `${FOE[t.f < t.of ? 5 : 6]}を たおせ！` : `${text}　${t.got} / ${t.need}${unit}`;
+  $("tbar").style.width = (t.goal === "boss" ? (b ? b[6] : 0) : t.got / t.need) * 100 + "%";
+  $("ptitle").textContent = `${t.f}階 クリア！ 強化を1つ選ぼう（あと${Math.ceil(s.time)}秒）`;
+}
+let resultT = 0;
+
 // ---------- 通信 ----------
 let screen = "home", bag = null;                              // 今の画面と、持ちもの（ポイントと強化）
 let me = { slot: -1 }, snap = null, source = null, weapon = 0, joined = false, waiting = false;
@@ -403,7 +527,7 @@ function connect() {
   source.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.type === "hello") {
-      me = m; buildStage(m.stage);
+      me = m; soot(m.tower ? 3 - m.tower : 0); buildStage(m.stage);
       if (m.slot >= 0) yaw = m.slot < 4 ? 0 : Math.PI;
       if (waiting) enter();
     } else if (m.type === "grid") {
@@ -413,13 +537,15 @@ function connect() {
       }
       inkTex.needsUpdate = true;
     } else if (m.type === "reset") {
-      run = 0; buildStage(m.stage); look = -0.35; killer = ""; $("feed").textContent = "";
+      run = 0; soot(m.tower ? 3 - m.tower : 0); buildStage(m.stage); look = -0.35; killer = ""; $("feed").textContent = "";
       if (me.slot >= 0) yaw = me.slot < 4 ? 0 : Math.PI;
     } else if (m.type === "paint") {
       for (const [x, y, r, t] of m.ops) { ictx.fillStyle = COLOR[t]; ictx.beginPath(); ictx.arc(x, y, r, 0, 7); ictx.fill(); }
       inkTex.needsUpdate = true;
     } else if (m.type === "me") { bag = m; drawShop(); }
     else if (m.type === "reward") reward = m;
+    else if (m.type === "pick") { offer = m.chips; if (document.pointerLockElement) document.exitPointerLock(); fire = dragging = diveKey = false; drawPick(); }
+    else if (m.type === "chips") { myChips = m.have; }
     else if (m.type === "fx") m.events.forEach(effect);
     else snap = m;
   };
@@ -446,8 +572,8 @@ document.addEventListener("click", (e) => { if (e.target.closest("button:not(#mu
 let was = null, wasState = "", stepT = 0;
 function hearSelf(s, dt, playing) {
   const c = s.chars[me.slot], t = Math.ceil(s.time);
-  Sound.bgm(playing ? "battle" : joined && s.state === "result" && finalT < FINAL_END ? "" : "menu", playing && t <= 30 ? 1.16 : 1);
-  if (joined && wasState !== s.state) { if (s.state === "play") Sound.play("start"); if (s.state === "result") Sound.play("end"); }
+  Sound.bgm(playing ? "battle" : joined && s.state === "result" && !s.tower && finalT < FINAL_END ? "" : "menu", playing && t <= 30 ? 1.16 : 1);
+  if (joined && wasState !== s.state) { if (s.state === "play") Sound.play("start"); if (s.state === "result" && !s.tower) Sound.play("end"); }
   wasState = s.state;
   if (!playing || !c) { was = null; return; }
   const now = { x: c[0], y: c[1], dead: c[3], dive: c[4], tea: c[6], charge: c[9], hp: c[11], sp: c[12], roll: c[13], z: c[14] - Stage.support(c[0], c[1], c[14]), t, ev: s.event?.[0], falls: s.falls.length };
@@ -462,7 +588,7 @@ function hearSelf(s, dt, playing) {
       if (c[11] < c[18] * 0.3) Sound.play("beat", 1, 0, 0.8);
       stepT -= dt; if (Math.hypot(now.x - was.x, now.y - was.y) > 3) stepT < 0 && now.z < 3 && (stepT = now.roll ? 0.11 : 0.24, Sound.play(now.roll ? "roll" : "step", now.dive ? 0.5 : 1));
     }
-    if (t !== was.t && t <= 10 && t > 0) Sound.play("count");
+    if (t !== was.t && t <= 10 && t > 0 && s.tower?.phase !== "pick") Sound.play("count");
     if (now.ev && now.ev !== was.ev) Sound.play("event");
     if (now.falls > was.falls) Sound.play("fall");
   }
@@ -547,7 +673,7 @@ function cheer(text, team) {
 }
 let run = 0;                                                   // やられずにたおした数
 let shake = 0, killer = "", hurt = 0, foe = -1;                 // foe = たったいま自分をたおした人（決め台詞は、たおした知らせのすぐ次に届く）
-const nameOf = (i) => i < 0 ? "巨大もち" : i === me.slot ? "あなた" : snap?.chars[i][7] || `${TEAM[i < 4 ? 1 : 2]}CPU${i % 4 + 1}`;
+const nameOf = (i) => i < -1 ? FOE[-2 - i] : i < 0 ? "巨大もち" : i === me.slot ? "あなた" : snap?.chars[i][7] || `${TEAM[i < 4 ? 1 : 2]}CPU${i % 4 + 1}`;
 function knockout(victim, by, x, y) {
   const row = document.createElement("div"), mine = victim === me.slot || by === me.slot;
   row.textContent = by === me.slot ? `${nameOf(victim)} をたおした！` : `${nameOf(victim)} が ${nameOf(by)} にやられた！`;
@@ -583,6 +709,9 @@ function say(who, first, n, lv) {
 function effect([kind, a, b, c, d, t, u, v]) {
   if (["beam", "sweep", "boom", "splash", "sp", "break"].includes(kind)) heard(kind, a, b);
   if (kind === "wipe") Sound.play("wipe", joined ? 1 : 0.15);
+  if (kind === "puff") {                          // すすのおばけが消えた
+    burst(X(a), Z(b), "#2c2438", 10 + c, 4 + c * 0.1, 150 + c * 3); burst(X(a), Z(b), "#ffe66b", 6 + (c >> 1), 3, 190 + c * 3); heard("ko", a, b, c > 30 ? 1 : 0.6, 0.06); if (c > 30) shake = 0.6; return;
+  }
   if (kind === "hit") return hitLight(a, b, c, d, t);
   if (kind === "heal") return healLight(a, b, c, t);
   if (kind === "ko") return knockout(a, b, c, d);
@@ -832,7 +961,10 @@ function choices(id, title, items, first, pick) {
     $(id).appendChild(b);
   });
 }
-let stageNo = -1, teamNo = 0, level = 1;
+let stageNo = -1, teamNo = 0, level = 1, mode = 0;
+const wish = (more) => post("start", { stage: stageNo, level, mode, ...more });
+choices("modes", "あそびかた", [["対戦", "4人対4人で、どっちが広く塗れるか", 0], ["ぬりぬりタワー", "1〜4人で協力。すすのおばけをたおして10階まで", 1]], 0,
+  (v) => { mode = v; for (const id of ["stages", "stages-note"]) $(id).hidden = !!v; if (isReady()) wish(); });
 choices("teams", "チーム", [["おまかせ", "人数の少ない方", 0], ["もちたぴ", "専用武器は大爆発のもちもち砲", 1], ["こーん", "専用武器は広い計算ふで", 2]], 0,
   (v) => { teamNo = v; if (joined) post("team", { team: v }); });
 // 初期武器と、買った新武器から選ぶ
@@ -844,9 +976,9 @@ function drawWeapons() {
   choices("weapons", "ぶき", have, weapon, (v) => { weapon = v; });
 }
 drawWeapons();
-choices("stages", "ステージ", [["おまかせ", "毎回ちがうステージ", -1], ...Stage.list.map((x, i) => [x.name, x.note, i])], -1, (v) => { stageNo = v; if (isReady()) post("start", { stage: v, level }); });
-choices("levels", "CPUの強さ", [["よわい", "ねらいがあまく、ゆっくり", 0], ["ふつう", "いい勝負", 1], ["つよい", "動きを読んで撃ち、あぶないと逃げて回復", 2]], 1,
-  (v) => { level = v; if (isReady()) post("start", { stage: stageNo, level }); });
+choices("stages", "ステージ", [["おまかせ", "毎回ちがうステージ", -1], ...Stage.list.slice(0, Stage.battle).map((x, i) => [x.name, x.note, i])], -1, (v) => { stageNo = v; if (isReady()) wish(); });
+choices("levels", "相手の強さ", [["よわい", "ねらいがあまく、ゆっくり", 0], ["ふつう", "いい勝負", 1], ["つよい", "動きを読んで撃ってくる。タワーでは、もらえるポイントが1.4倍", 2]], 1,
+  (v) => { level = v; if (isReady()) wish(); });
 // 画面の切りかえ。試合中と結果の間は、どれも出さない
 function show(free) { for (const id of ["home", "shop"]) $(id).hidden = !free || screen !== id; $("menu").hidden = !free || screen !== "battle"; }
 function go(to) { screen = to; $("note").textContent = ""; show(true); drawShop(); }
@@ -943,7 +1075,7 @@ function enter() {
   waiting = source.readyState !== 1;                           // まだつながっていなければ、つながったときに入る
   if (waiting) { $("go").textContent = "つながったら入ります…"; return; }
   if (!joined) { joined = true; lastInput = ""; post("join", { name: $("name").value, weapon, team: teamNo }); }
-  else post("start", { stage: stageNo, level, ready: !isReady() });       // もう一度押すと取り消し
+  else wish({ ready: !isReady() });       // もう一度押すと取り消し
 }
 $("go").onclick = enter; $("go").disabled = false; $("go").textContent = "参加する";
 
@@ -971,6 +1103,7 @@ function frame(now) {
   if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || canvas.height !== Math.floor(h * renderer.getPixelRatio())) {
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
   }
+  moveArrows(dt);
   if (snap) apply(dt, time);
   else { camera.position.set(Math.sin(time * 0.2) * 450, 640, 820); camera.lookAt(0, 0, 0); }
   for (const e of [...effects]) {
@@ -1090,7 +1223,8 @@ function apply(dt, time) {
   if (zoom) actors[mine].root.visible = false;                 // 自分の体や武器が、のぞき窓に映らないように
   $("scope").style.opacity = zoom ? Math.min(1, (FOV - camera.fov) / 30) : 0;
   updateGuide(playing && !c[3] && !c[4] && !c[13], c, a);
-  const watching = over && !finalScene(dt, s.result);
+  drawTower(s, dt, playing, k, time);
+  const watching = over && (s.tower ? resultT < 6 : !finalScene(dt, s.result));
 
   show(!playing && !watching);
   if (playing) reward = null;
@@ -1103,6 +1237,7 @@ function apply(dt, time) {
     const members = s.chars.map((x, i) => x[7] ? `${x[7]}(${TEAM[i < 4 ? 1 : 2]})` : null).filter(Boolean).join("、");
     let text = !joined ? "チームとぶきを選んで参加しよう（足りない分はCPU）" : team ? `あなたは ${TEAM[team]}チーム${teamNo && teamNo !== team ? `（${TEAM[teamNo]}は満員です）` : ""} ／ 参加中：${members}` : "満員なので観戦中です";
     if (joined && me.slot >= 0 && people.length > 1) text += `\n全員が「${s.result ? "もう一回" : "試合スタート"}」を押すと始まります（${people.length - wait.length}/${people.length}人）　待っている人：${wait.map((x) => x[7]).join("、")}`;
+    if (joined && people.some((x) => x[17] === 2)) text += `\nぬりぬりタワーに行きたい人：${people.filter((x) => x[17] === 2).map((x) => x[7]).join("、")}（多い方のあそびかたになります）`;
     if (joined && reward) text = `＋${reward.paint + reward.ko + reward.win}ポイント！（塗り ${reward.paint}・たおした ${reward.ko}・勝ち ${reward.win}）\n` + text;
     if (joined && s.result) text = `${s.result[0] > s.result[1] ? "もちたぴ" : "こーん"}の勝ち！　もちたぴ ${s.result[0].toFixed(1)}%　こーん ${s.result[1].toFixed(1)}%\n` + text;
     $("status").textContent = text; $("status").style.whiteSpace = "pre-line";
@@ -1114,7 +1249,7 @@ function apply(dt, time) {
   $("top").textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
   $("event").hidden = !ev;
   if (ev) $("event").textContent = EVENT[ev[0]];
-  $("msg").textContent = c[3] ? `${killer} にやられた！ ${c[3]}` : "";
+  $("msg").textContent = c[3] > 99 ? "やられた！ なかまが次の階へ行けば復活" : c[3] ? `${killer} にやられた！ ${c[3]}` : "";
   const awake = c[16] >= 2, max = c[18];
   const left = c[3] ? 0 : Math.max(0, c[11] / max);
   $("hp").style.width = left * 100 + "%"; $("hpn").textContent = `HP ${c[3] ? 0 : c[11]} / ${max}`;
