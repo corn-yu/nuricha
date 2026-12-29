@@ -523,7 +523,8 @@ function drawTower(s, dt, playing, k, time) {
   zoneRing.visible = !!t?.zone && t.phase === "fight" && s.state === "play";
   if (zoneRing.visible) { const [x, y, rr] = t.zone; zoneRing.position.set(X(x), ground(x, y) + 24, Z(y)); zoneRing.scale.set(rr, 1, rr); zoneRing.material.opacity = 0.3 + Math.sin(time * 5) * 0.1; }
   $("tower").hidden = !t || !playing;
-  if (!t || !joined) { offer = null; $("pick").hidden = $("climb").hidden = true; lastPhase = ""; return; }
+  if (!t || !joined) { if (!joined) offer = null; $("pick").hidden = $("climb").hidden = true; lastPhase = ""; return; }
+  $("pick").hidden = !offer;                                   // カードは部屋の様子より先に届くことがあるので、ここで出す
   const phase = t.phase + t.f;
   if (phase !== lastPhase) {
     lastPhase = phase; banner = 0;
@@ -675,6 +676,7 @@ function connect() {
       }
       inkTex.needsUpdate = true;
     } else if (m.type === "reset") {
+      offer = null;
       run = 0; soot(m.tower ? 3 - m.tower : 0); buildStage(m.stage); look = -0.35; killer = ""; $("feed").textContent = "";
       if (me.slot >= 0) yaw = me.slot < 4 ? 0 : Math.PI;
     } else if (m.type === "paint") {
