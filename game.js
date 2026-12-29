@@ -6,13 +6,13 @@ const makeTower = require("./tower.js"), makeDango = require("./dango.js");
 const { W, H, BALL, ARMS, SUBS, LOB, arm, solve, ground, inWall, inPond, blocked, support } = Stage;
 const CELL = 8, COLS = W / CELL, ROWS = H / CELL;
 const MATCH = 240, DT = 1 / 30;
-const BASE = [null, { x: 70, y: H / 2 }, { x: W - 70, y: H / 2 }];
+const BASE = Stage.DOCK;           // 陣地の入口（台の下）。出てくるのは台の上
 // 武器の表は docs/stage.js の ARMS。c.weapon はその番号で、armOf(c) が中身
 const armOf = (c) => arm(c.weapon, c.team);
 // その人が使える武器。持っていない新武器を選んでいたら、初期武器のバシャバシャ
 const chosenSub = (p) => Up.canSub(p.profile, p.input.kit) ? p.input.kit : 0;
 const chosen = (p) => Up.canUse(p.profile, p.input.weapon) ? p.input.weapon : 0;
-const ROLL = { time: 6, speed: 215, dmg: 60, gap: 0.6, guard: 1 / 3 };   // もちんもちんころころ：2回ひくと倒せる強さ。同じ相手は gap 秒あけてから次の1回。guard=転がっている間に受けるダメージの割合
+const ROLL = { time: 7.5, speed: 215, dmg: 60, gap: 0.6, guard: 1 / 3 };   // もちんもちんころころ：2回ひくと倒せる強さ。同じ相手は gap 秒あけてから次の1回。guard=転がっている間に受けるダメージの割合
 const SP_NEED = 800;              // この升目ぶん塗ると SP がたまる
 // 覚醒モード：やられずに KOS 人たおすと入り、やられるまで続く。数字は何倍になるか
 const AWAKE = { kos: 3, hp: 180, attack: 1.5, speed: 1.25, rate: 1.6, gauge: 2 };
@@ -28,7 +28,7 @@ const INTRO = 5.6;                // 試合の前の、登場とカウントダ�
 const MACHINE = 110;              // 計算された機械の丈夫さ
 const EVENTS = ["rain", "meteor", "fever", "wipe"];
 
-const owner = new Uint8Array(COLS * ROWS), open = new Uint8Array(COLS * ROWS);   // open=塗れる升目
+const owner = new Uint8Array(COLS * ROWS), open = new Uint8Array(COLS * ROWS), field = new Uint8Array(COLS * ROWS);   // open=塗れる升目 field=そのうち、広さに数える所（壁の下は数えない）
 const clients = new Map();        // id -> { send, name, slot, input }
 const MAX_CLIENTS = 32;           // 観戦もふくめた接続の上限
 let state = "lobby", time = 0, shots = [], ops = [], fx = [], turrets = [], falls = [], gear = [], result = null;   // gear＝置いたサブ武器
@@ -50,11 +50,11 @@ const fullHp = (c) => awake(c, "hp") * c.b.hp;
 function respawn(c) {
   const p = c.player && clients.get(c.player);
   c.b = Up.boosts(p && p.profile); tower.bless(c);
-  const home = tower.on ? { x: W / 2 + (c.team === 1 ? -1 : 1) * Stage.current.tower, y: H / 2 } : BASE[c.team];
+  const home = tower.on ? { x: W / 2 + (c.team === 1 ? -1 : 1) * Stage.current.tower, y: H / 2 } : { x: c.team === 1 ? 105 : W - 105, y: H / 2 };
   Object.assign(c, { x: home.x, y: home.y + (c.i - 1.5) * 46, hp: 100 * c.b.hp, tea: 100,
     weapon: p ? chosen(p) : c.i, kit: p ? chosenSub(p) : 0, throwAt: 0, sticky: 0,
     cool: 0, dead: 0, dive: false, safe: 1.5, aim: c.team === 1 ? 0 : Math.PI,
-    held: false, charge: 0, roll: 0, ran: 0, lit: 0, soft: 0, think: 0, pitch: 0, z: ground(home.x, H / 2), vz: 0, vx: 0, vy: 0, air: null, jump: false, onFloor: true, goal: null, route: null, resting: false, streak: 0, awake: false, calm: 0 });
+    held: false, charge: 0, roll: 0, ran: 0, lit: 0, soft: 0, think: 0, pitch: 0, z: support(home.x, H / 2, 999), fresh: !tower.on, vz: 0, vx: 0, vy: 0, air: null, jump: false, onFloor: true, goal: null, route: null, resting: false, streak: 0, awake: false, calm: 0 });
   if (tower.on) { tower.rise(c); c.hp = fullHp(c); }
 }
 
@@ -93,7 +93,7 @@ function start(n, demo = false, goal = "") {
   if (!demo) for (const p of clients.values()) p.ready = false;
   eventTimes = [rand(195, 207), rand(147, 159), rand(97, 109), rand(42, 54)];
   slots.forEach((c) => { respawn(c); c.gauge = 0; c.did = { paint: 0, ko: 0 }; });
-  for (let t = 1; t <= 2; t++) paint(BASE[t].x, BASE[t].y, 60, t);
+  for (let t = 1; t <= 2; t++) paint(BASE[t].x, BASE[t].y, 80, t);
   if (goal === "dango") dango.begin();
   if (demo) reseat();
 }
@@ -103,6 +103,7 @@ function prepare(n, more) {
   for (let k = 0; k < open.length; k++) {
     const x = k % COLS * CELL + 4, y = (k / COLS | 0) * CELL + 4;
     open[k] = Stage.outside(x, y) || inPond(x, y) ? 0 : 1;
+    field[k] = open[k] && !inWall(x, y) ? 1 : 0;
   }
   makeRoutes();
   owner.fill(0); shots = []; ops = []; fx = []; turrets = []; falls = []; gear = []; event = null;
@@ -112,11 +113,7 @@ function prepare(n, more) {
 function ratio() {
   const n = [0, 0, 0];
   let total = 0;
-  for (let y = 0; y < ROWS; y++)
-    for (let x = 0; x < COLS; x++) {
-      if (!open[y * COLS + x] || inWall(x * CELL + 4, y * CELL + 4)) continue;
-      total++; n[owner[y * COLS + x]]++;
-    }
+  for (let k = 0; k < field.length; k++) if (field[k]) { total++; n[owner[k]]++; }
   return [n[1] / total * 100, n[2] / total * 100];
 }
 // 試合のがんばりに応じてポイントを配る。同じ人が2つの画面で入っていても1回だけ
@@ -205,10 +202,10 @@ function startEvent() {
   event = { kind, t: kind === "meteor" || kind === "wipe" ? 6 : 12, next: 0 };
   if (kind === "meteor") {                                    // 巨大もちは、負けているチームの色で落ちる
     const r = ratio(), team = r[0] <= r[1] ? 1 : 2;
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 16; i++) {
       let x, y;
       do { x = rand(140, W - 140); y = rand(90, H - 90); } while (Stage.outside(x, y, 30));
-      falls.push({ x, y, t: 1.6 + i * 0.4, team });
+      falls.push({ x, y, t: 1.6 + i * 0.27, team });
     }
   }
   if (kind === "wipe") event.y = rand(H * 0.3, H * 0.7);
@@ -220,8 +217,8 @@ function updateEvent() {
   if (eventIs("wipe") && event.t < 3 && !event.done) {         // おそうじ：帯の中の色が消える
     event.done = true;
     for (let y = 0; y < ROWS; y++)
-      if (Math.abs(y * CELL + 4 - event.y) < 140) owner.fill(0, y * COLS, (y + 1) * COLS);
-    fx.push(["wipe", Math.round(event.y), 140]);
+      if (Math.abs(y * CELL + 4 - event.y) < 200) owner.fill(0, y * COLS, (y + 1) * COLS);
+    fx.push(["wipe", Math.round(event.y), 200]);
   }
   if (event.t <= 0) event = null;
 }
@@ -393,7 +390,7 @@ function flySub(s, px, py, pz, land, hitWall) {
 function landSub(s, x, y, z) {
   const c = s.who, k = SUBS[s.sub];
   if (s.sub === 5) {                                           // とびうつり玉
-    if (c.dead > 0 || c.team !== s.team || c.roll > 0 || Stage.outside(x, y, 13) || !Stage.onFloor(x, y)) return;
+    if (Stage.atHome(3 - c.team, x, y, 13) || c.dead > 0 || c.team !== s.team || c.roll > 0 || Stage.outside(x, y, 13) || !Stage.onFloor(x, y)) return;
     fx.push(["warp", c.x | 0, c.y | 0, c.z | 0, x | 0, y | 0, z | 0, c.team]);
     Object.assign(c, { x, y, z: support(x, y, z + 2), vx: 0, vy: 0, vz: 0, air: null, onFloor: true, route: null, goal: null });
     paint(x, y, 34, c.team, c); return;
@@ -444,7 +441,7 @@ function special(c) {
   if (c.gauge < SP_NEED) return;
   c.gauge = 0; c.tea = 100; c.charge = 0; c.dive = false;
   if (c.team === 1) { c.roll = ROLL.time; c.hp = Math.max(c.hp, fullHp(c)); }                             // もちんもちんコロコロ
-  else turrets = [...turrets.filter((t) => t.by !== c), { x: c.x, y: c.y, z: support(c.x, c.y, c.z), hp: MACHINE, lit: 0, t: 4.5, cool: 0, aim: c.aim, team: 2, by: c }];   // 計算された機械。置けるのは1人1台で、前のは消える
+  else turrets = [...turrets.filter((t) => t.by !== c), { x: c.x, y: c.y, z: support(c.x, c.y, c.z), hp: MACHINE, lit: 0, t: dango.on ? 2.4 : 3.6, cool: 0, aim: c.aim, team: 2, by: c }];   // 計算された機械。置けるのは1人1台で、前のは消える
   fx.push(["sp", c.x | 0, c.y | 0, c.team]);
 }
 
@@ -484,12 +481,14 @@ function explode(s, x, y) {
   fx.push(["boom", x | 0, y | 0, s.blast, s.team]);
 }
 
+// 敵の台の上は、どんな高さからでも入れない
+const stuck = (c, x, y) => blocked(x, y, c.z, 13) || Stage.atHome(3 - c.team, x, y, 13);
 // いちばん近い、動ける場所へずらす
 function free(c) {
   for (let r = 3; r <= 1200; r += r < 90 ? 3 : 20)
     for (let k = 0; k < 16; k++) {
       const x = c.x + Math.cos(k * Math.PI / 8) * r, y = c.y + Math.sin(k * Math.PI / 8) * r;
-      if (!blocked(x, y, c.z, 13) && Stage.onFloor(x, y)) { c.x = x; c.y = y; return; }
+      if (!stuck(c, x, y) && Stage.onFloor(x, y)) { c.x = x; c.y = y; return; }
     }
 }
 function move(c, dx, dy) {
@@ -519,12 +518,12 @@ function move(c, dx, dy) {
   }
   const k = sp / Math.max(1, len), grip = Stage.current.ice && c.roll <= 0 ? 0.18 : 1;
   c.vx += (dx * k - c.vx) * grip; c.vy += (dy * k - c.vy) * grip;
-  if (blocked(c.x, c.y, c.z, 13)) free(c);                      // かべの中にはさまったら、外へ出す
-  if (!blocked(c.x + c.vx * DT, c.y, c.z, 13)) c.x += c.vx * DT; else c.vx = 0;
-  if (!blocked(c.x, c.y + c.vy * DT, c.z, 13)) c.y += c.vy * DT; else c.vy = 0;
+  if (stuck(c, c.x, c.y)) free(c);                      // かべの中にはさまったら、外へ出す
+  if (!stuck(c, c.x + c.vx * DT, c.y)) c.x += c.vx * DT; else c.vx = 0;
+  if (!stuck(c, c.x, c.y + c.vy * DT)) c.y += c.vy * DT; else c.vy = 0;
 
   if (c.onFloor) for (const [bx, by, bw, bh, vx, vy] of Stage.current.belts)   // 動く床
-    if (c.x > bx && c.x < bx + bw && c.y > by && c.y < by + bh && !blocked(c.x + vx * DT, c.y + vy * DT, c.z, 13)) { c.x += vx * DT; c.y += vy * DT; }
+    if (c.x > bx && c.x < bx + bw && c.y > by && c.y < by + bh && !stuck(c, c.x + vx * DT, c.y + vy * DT)) { c.x += vx * DT; c.y += vy * DT; }
 
   // ジャンプと落下。壁より高く跳べば、壁の上に乗れる
   if (c.jump && c.onFloor) { c.vz = 310; c.onFloor = false; }
@@ -596,6 +595,11 @@ function levelOf(c) {
 }
 function cpu(c) {
   const lv = levelOf(c);
+  if (!c.air && Stage.atHome(c.team, c.x, c.y) && c.z > ground(c.x, c.y) + 60) {   // 台の上：トランポリンで飛び出す
+    const own = Stage.current.pads.filter(([x, y]) => Stage.atHome(c.team, x, y)), [x, y] = own[c.exit ??= Math.random() * own.length | 0], d = Math.hypot(x - c.x, y - c.y) || 1;
+    c.aim = c.team === 1 ? 0 : Math.PI; c.dive = false; move(c, (x - c.x) / d, (y - c.y) / d); return;
+  }
+  c.exit = undefined;
   if (lv.quick) c.cool -= DT * lv.quick;
   const a = armOf(c), range = a.range;
   let foe = null, foeD = (range + 30) * lv.see;
@@ -606,7 +610,7 @@ function cpu(c) {
   }
   c.think -= DT;
   if (c.think <= 0 || !c.goal || Math.hypot(c.goal.x - c.x, c.goal.y - c.y) < 30) {
-    c.think = rand(2.5, 5);
+    c.think = rand(4, 8);
     for (let n = 0; n < 20; n++) {
       c.goal = { x: rand(30, W - 30), y: rand(30, H - 30) };
       if (!inWall(c.goal.x, c.goal.y, 16) && !inPond(c.goal.x, c.goal.y) && ownerAt(c.goal.x, c.goal.y) !== c.team) break;
@@ -673,6 +677,8 @@ function update() {
   else { if (time <= 0 || (dango.on && dango.tick(DT))) return finish(); updateEvent(); }
   for (const c of slots) {
     if (c.dead > 0) { c.dead -= DT; if (c.dead <= 0) respawn(c); continue; }
+    // 出てきてから、こうげきするか台をおりるまでは守られている。おりたあとも少しの間だけ
+    if (c.fresh) { const p = c.player && clients.get(c.player); if (!c.air && c.safe > 0 && Stage.atHome(c.team, c.x, c.y) && !(p && (p.input.shoot || p.input.sub || p.input.sp))) c.safe = 1.6; else c.fresh = false; }
     c.cool -= DT * awake(c, "rate") * c.b.rate; c.throwAt -= DT; c.safe -= DT; c.ran -= DT; c.lit -= DT; c.soft -= DT;
     const p = state === "play" && c.player && clients.get(c.player);
     p ? human(c, p.input) : cpu(c);

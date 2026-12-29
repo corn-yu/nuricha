@@ -4,13 +4,18 @@
 //   holes [x, y, 半径] 床にあいた穴。床のない所には入れないが、弾は飛びこえる
 //   walls [x, y, 幅, 奥行] / hills [x, y, 半径, 高さ] / ponds [x, y, 半径] / pads [x, y, 着地x, 着地y]
 (function (root) {
-  const W = 2080, H = 1352, WALL_H = 45, PAD = 34;
+  const W = 3120, H = 2080, WALL_H = 45, PAD = 34;
+  // 下の表は、もとの広さ（2080×1352）で書いてある。対戦のステージは BIG 倍に広げ、塔の広間は大きさを変えずに真ん中へ置く
+  const BIG = 1.5, OLD = [1040, 676];
+  // 出てくる場所：敵が登れない高い台。[左, 上, 幅, 奥行]。trip＝台のトランポリンで飛んでいく先（もとの広さで [上, 中, 下]）
+  const HOME = [60, H / 2 - 110, 240, 220], HIGH = 150, HIGH_LOW = 240, DOCK = 400;
   const list = [
     { name: "もちもち丘", note: "もこもこ型。真ん中の大きな丘を取り合う",
       sky: "#dff0ff", floor: "#e6e2d6", dot: "#cfcabb", wall: "#c9a27a", edge: "#8d7760", pond: "#c77b3a",
       half: {
         floor: [{ c: [1040, 676, 640] }, { c: [240, 676, 220] }, { c: [600, 360, 330] }, { c: [600, 992, 330] }],
-        walls: [[480, 300, 170, 50], [480, 1010, 170, 50], [760, 420, 50, 170], [1000, 180, 80, 80], [330, 630, 50, 92]],
+        trip: [[560, 420], [540, 676], [560, 930]],
+        walls: [[560, 180, 40, 90], [640, 640, 90, 36], [880, 900, 40, 110], [860, 560, 36, 90], [480, 300, 170, 50], [480, 1010, 170, 50], [760, 420, 50, 170], [1000, 180, 80, 80], [330, 630, 50, 92]],
         hills: [[1040, 676, 330, 110], [560, 800, 200, 65], [720, 1080, 180, 55]],
         ponds: [[780, 220, 85], [410, 480, 65]],
         pads: [[470, 180, 1040, 400], [380, 1000, 820, 900]] } },
@@ -18,7 +23,8 @@
       sky: "#ffe3cf", floor: "#efe0c8", dot: "#d9c6a6", wall: "#b5654a", edge: "#7d4636", pond: "#b8641e",
       half: {
         floor: [{ r: [20, 200, 860, 952] }, { r: [300, 30, 580, 1292] }, { c: [1040, 676, 170] }, { r: [860, 616, 360, 120] }, { r: [860, 110, 360, 100] }],
-        walls: [[560, 560, 60, 232], [650, 170, 150, 50], [330, 330, 110, 50], [420, 950, 150, 50]],
+        trip: [[450, 300], [480, 676], [450, 1080]],
+        walls: [[340, 540, 40, 80], [700, 800, 110, 40], [470, 1180, 110, 40], [600, 330, 40, 110], [560, 560, 60, 232], [650, 170, 150, 50], [330, 330, 110, 50], [420, 950, 150, 50]],
         hills: [[1040, 676, 160, 50], [640, 1120, 190, 65], [230, 440, 130, 40]],
         ponds: [],
         pads: [[780, 420, 1300, 420]] } },
@@ -26,7 +32,8 @@
       sky: "#e4e8ff", floor: "#e9ebf2", dot: "#c3c8dc", wall: "#5b6aa8", edge: "#14205a", pond: "#7a5fc0",
       half: {
         floor: [{ r: [20, 476, 300, 400] }, { r: [200, 90, 1680, 230] }, { r: [200, 566, 1680, 220] }, { r: [200, 90, 230, 1172] }, { r: [700, 90, 220, 1172] }],
-        walls: [[540, 90, 40, 120], [540, 1142, 40, 120], [990, 636, 100, 80], [700, 420, 110, 40], [810, 900, 110, 40], [320, 900, 110, 40], [200, 400, 110, 40]],
+        trip: [[310, 240], [480, 676], [310, 1080]],
+        walls: [[640, 230, 40, 90], [760, 700, 100, 36], [780, 1010, 36, 90], [300, 520, 40, 60], [540, 90, 40, 120], [540, 1142, 40, 120], [990, 636, 100, 80], [700, 420, 110, 40], [810, 900, 110, 40], [320, 900, 110, 40], [200, 400, 110, 40]],
         hills: [[560, 676, 100, 38], [1040, 205, 110, 45]], ponds: [],
         pads: [[260, 150, 810, 640], [260, 1200, 760, 1010]] } },
     { name: "ゆきみ氷原", note: "穴のあいた氷の上。つるつるすべる", ice: true, sea: "#5aa7c9",
@@ -34,7 +41,8 @@
       half: {
         floor: [{ p: [[20, 560], [520, 30], [1560, 30], [2060, 560], [2060, 792], [1560, 1322], [520, 1322], [20, 792]] }],
         holes: [[640, 400, 140], [700, 980, 170]],
-        walls: [[1000, 260, 80, 60], [330, 640, 50, 72], [800, 640, 44, 72], [420, 1080, 90, 50]],
+        trip: [[500, 330], [470, 676], [450, 980]],
+        walls: [[560, 640, 44, 90], [900, 420, 90, 40], [600, 1180, 40, 90], [860, 860, 90, 40], [1000, 260, 80, 60], [330, 640, 50, 72], [800, 640, 44, 72], [420, 1080, 90, 50]],
         hills: [[1040, 676, 230, 80], [400, 820, 170, 55], [900, 170, 140, 45]],
         ponds: [],
         pads: [[470, 250, 830, 480], [480, 1190, 900, 1130]] } },
@@ -44,7 +52,8 @@
         floor: [{ c: [240, 676, 220] }, { c: [620, 300, 230] }, { c: [620, 1052, 230] }, { c: [1040, 676, 240] },
           { road: [240, 676, 620, 300, 120] }, { road: [240, 676, 620, 1052, 120] }, { road: [620, 300, 1040, 676, 120] },
           { road: [620, 1052, 1040, 676, 120] }, { road: [620, 300, 1460, 300, 130] }],
-        walls: [[570, 150, 110, 60], [560, 1130, 110, 60], [985, 646, 110, 60], [300, 640, 50, 72]],
+        trip: [[560, 260], [860, 740], [570, 1010]],
+        walls: [[710, 230, 40, 90], [690, 1010, 40, 90], [900, 590, 36, 80], [470, 240, 36, 60], [570, 150, 110, 60], [560, 1130, 110, 60], [985, 646, 110, 60], [300, 640, 50, 72]],
         hills: [[620, 330, 120, 42], [560, 1000, 110, 35]], ponds: [],
         pads: [[240, 520, 500, 420], [740, 960, 1120, 560], [1040, 860, 1480, 980]] } },
     { name: "ぐるぐるドーナツ", note: "真ん中が大きな穴。トランポリンで飛びこえる",
@@ -52,7 +61,8 @@
       half: {
         floor: [{ c: [1040, 676, 650] }, { c: [240, 676, 220] }],
         holes: [[1040, 676, 270]],
-        walls: [[560, 420, 130, 50], [560, 882, 130, 50], [900, 130, 60, 130], [330, 630, 50, 92]],
+        trip: [[560, 340], [460, 676], [560, 1010]],
+        walls: [[600, 630, 40, 92], [700, 960, 90, 40], [760, 170, 40, 90], [1080, 1010, 40, 100], [560, 420, 130, 50], [560, 882, 130, 50], [900, 130, 60, 130], [330, 630, 50, 92]],
         hills: [[1040, 230, 170, 55], [620, 676, 130, 40]],
         ponds: [[820, 330, 55]],
         pads: [[700, 740, 1390, 740], [860, 1040, 1040, 250]] } },
@@ -60,7 +70,8 @@
       sky: "#dfe6e6", floor: "#e3e3dd", dot: "#c2c2ba", wall: "#6c8794", edge: "#46565e", pond: "#46565e",
       half: {
         floor: [{ r: [20, 420, 420, 512] }, { r: [200, 130, 850, 1092] }],
-        walls: [[430, 470, 60, 140], [430, 742, 60, 140], [720, 560, 60, 232], [820, 130, 60, 120], [560, 1040, 140, 50]],
+        trip: [[520, 210], [520, 676], [460, 1100]],
+        walls: [[860, 420, 110, 40], [880, 860, 40, 110], [390, 190, 36, 80], [330, 560, 36, 70], [430, 470, 60, 140], [430, 742, 60, 140], [720, 560, 60, 232], [820, 130, 60, 120], [560, 1040, 140, 50]],
         hills: [[1040, 676, 170, 50], [330, 1080, 150, 45]], ponds: [], pads: [[260, 220, 640, 430]],
         belts: [[330, 290, 720, 90, 130, 0], [560, 440, 80, 460, 0, 130]] } },
     { name: "お月見クレーター", note: "重力が弱くて、とても高くジャンプできる", low: true,
@@ -68,7 +79,8 @@
       half: {
         floor: [{ c: [1040, 676, 600] }, { c: [250, 676, 230] }, { c: [640, 330, 260] }, { c: [640, 1022, 260] }],
         holes: [[820, 560, 95], [600, 1000, 75]],
-        walls: [[520, 606, 60, 140], [980, 330, 120, 60], [760, 850, 60, 120]],
+        trip: [[560, 330], [450, 676], [470, 960]],
+        walls: [[640, 700, 90, 40], [600, 220, 40, 90], [780, 1040, 40, 90], [900, 420, 40, 110], [520, 606, 60, 140], [980, 330, 120, 60], [760, 850, 60, 120]],
         hills: [[1040, 676, 200, 100], [640, 330, 180, 80], [380, 900, 130, 50]],
         ponds: [], pads: [[560, 200, 1040, 480]] } },
     // ここから下は「ぬりぬりタワー」の広間（tower: 出てくる場所の、真ん中からの距離）。対戦では使わない
@@ -98,10 +110,25 @@
     const [bx, by] = p[(i + 1) % p.length];
     return (bx - ax) * (y - ay) - (by - ay) * (x - ax) >= 0;
   });
+  // 広さを合わせる。at＝場所、k＝長さ
+  for (const s of list) {
+    const m = s.tower ? 1 : BIG, h = s.half, X = (x) => W / 2 + (x - OLD[0]) * m, Y = (y) => H / 2 + (y - OLD[1]) * m, k = (n) => n * m;
+    const round = ([x, y, q, ...z]) => [X(x), Y(y), k(q), ...z], rect = ([x, y, w, d, ...z]) => [X(x), Y(y), k(w), k(d), ...z];
+    h.floor = h.floor.map(({ c, r, p, road }) => c ? { c: round(c) } : r ? { r: rect(r) } : p ? { p: p.map(([x, y]) => [X(x), Y(y)]) } : { road: [X(road[0]), Y(road[1]), X(road[2]), Y(road[3]), k(road[4])] });
+    h.holes = h.holes?.map(round); h.walls = h.walls.map(rect); h.ponds = h.ponds.map(round); h.belts = h.belts?.map(rect);
+    h.hills = h.hills.map(([x, y, q, z]) => [X(x), Y(y), k(q), s.tower ? z : Math.round(z * 1.25)]);
+    h.pads = h.pads.map(([x, y, tx, ty]) => [X(x), Y(y), X(tx), Y(ty)]);
+    s.homes = [];
+    if (s.tower) continue;
+    const top = s.low ? HIGH_LOW : HIGH;                       // 重力が弱いステージでは、もっと高い台
+    s.homes = [null, [...HOME, top], [W - HOME[0] - HOME[2], HOME[1], HOME[2], HOME[3], top]];
+    h.walls.push(s.homes[1]);
+    h.trip.forEach(([x, y], i) => h.pads.push([HOME[0] + HOME[2] - 40, H / 2 + (i - 1) * 73, X(x), Y(y)]));
+  }
   for (const s of list) {
     s.pieces = s.half.floor.map(piece).flatMap((a) => [a, turn(a)]);
     s.holes = mirrored(s.half.holes || [], ([x, y, r]) => [W - x, H - y, r]);
-    s.walls = mirrored(s.half.walls, ([x, y, w, h]) => [W - x - w, H - y - h, w, h]);
+    s.walls = mirrored(s.half.walls, ([x, y, w, h, ...z]) => [W - x - w, H - y - h, w, h, ...z]);
     s.hills = mirrored(s.half.hills, ([x, y, r, h]) => [W - x, H - y, r, h]);
     s.ponds = mirrored(s.half.ponds, ([x, y, r]) => [W - x, H - y, r]);
     s.belts = mirrored(s.half.belts || [], ([x, y, w, h, vx, vy]) => [W - x - w, H - y - h, w, h, -vx, -vy]);   // 動く床：四角と、運ぶ速さ
@@ -109,6 +136,18 @@
   }
 
   const near = ([wx, wy, ww, wh], x, y, r) => x > wx - r && x < wx + ww + r && y > wy - r && y < wy + wh + r;
+  // 壁をさがすのを速くする：床を 64 ごとの升に分けて、升の近く（REACH まで）にある壁だけを覚えておく
+  const BOX = 64, REACH = 48, BX = Math.ceil(W / BOX), none = [];
+  let boxes = [], tops = new Map();
+  const wallsAt = (x, y, r) => r > REACH ? Stage.current.walls : boxes[Math.floor(y / BOX) * BX + Math.floor(x / BOX)] || (x < 0 || y < 0 || x > W || y > H ? Stage.current.walls : none);
+  function sortWalls() {
+    boxes = []; tops = new Map();
+    for (const w of Stage.current.walls) {
+      const [x, y, ww, hh] = w; tops.set(w, Stage.wallTop(w));
+      for (let j = Math.max(0, Math.floor((y - REACH) / BOX)); j <= Math.floor((y + hh + REACH) / BOX); j++)
+        for (let i = Math.max(0, Math.floor((x - REACH) / BOX)); i <= Math.min(BX - 1, Math.floor((x + ww + REACH) / BOX)); i++) (boxes[j * BX + i] ||= []).push(w);
+    }
+  }
   // 武器の表。番号 0〜4 は初期武器、5 からはショップで買う新武器（price がある）
   // kind＝動きの種類：0 連射 / 1 ころがす / 2 ためて撃つ / 3 山なりの大つぶ / 4 専用
   // ball＝弾の速さと重力、cost＝使うエネルギー、cool＝次を撃つまでの秒、fan＝一度に出る弾の向き、range＝CPUが近づく距離
@@ -143,7 +182,7 @@
     SUBS, LOB: { v: 400, g: 720 },               // LOB＝サブを投げる速さと重力
     W, H, PAD, list, battle: list.filter((s) => !s.tower).length,   // battle＝対戦で使うステージの数（はじめの方にならんでいる）
     index: 0, current: list[0],
-    set(i) { Stage.index = i; Stage.current = list[i]; },
+    set(i) { Stage.index = i; Stage.current = list[i]; sortWalls(); },
     ground(x, y) {                               // その場所の地面の高さ
       let z = 0;
       for (const [hx, hy, r, h] of Stage.current.hills) {
@@ -152,7 +191,10 @@
       }
       return z;
     },
-    wallTop: ([x, y, w, h]) => Stage.ground(x + w / 2, y + h / 2) + WALL_H,
+    wallTop: ([x, y, w, h, top = WALL_H]) => Stage.ground(x + w / 2, y + h / 2) + top,
+    DOCK: [null, { x: DOCK, y: H / 2 }, { x: W - DOCK, y: H / 2 }],   // 台の下の、陣地の入口
+    // team の台の上か（r は体の半径）
+    atHome: (team, x, y, r = 0) => { const h = Stage.current.homes[team]; return !!h && near(h, x, y, r); },
     inPond: (x, y) => Stage.current.ponds.some(([px, py, r]) => (x - px) ** 2 + (y - py) ** 2 < r * r),
     beyond: (x, y) => x < 0 || y < 0 || x > W || y > H,
     onFloor: (x, y) => Stage.current.pieces.some(({ c, p }) => c ? (x - c[0]) ** 2 + (y - c[1]) ** 2 <= c[2] ** 2 : inPoly(p, x, y))
@@ -163,13 +205,13 @@
       if (r) for (let i = 0; i < 8; i++) if (!Stage.onFloor(x + Math.cos(i * Math.PI / 4) * r, y + Math.sin(i * Math.PI / 4) * r)) return true;
       return false;
     },
-    inWall: (x, y, r = 0) => Stage.outside(x, y, r) || Stage.current.walls.some((w) => near(w, x, y, r)),
+    inWall: (x, y, r = 0) => Stage.outside(x, y, r) || wallsAt(x, y, r).some((w) => near(w, x, y, r)),
     // 高さ z にいるとき、壁にぶつかるか（壁より上にいれば通れる）。弾(r=0)は床のない所も飛べる
-    blocked: (x, y, z, r = 0) => (r ? Stage.outside(x, y, r) : Stage.beyond(x, y)) || Stage.current.walls.some((w) => near(w, x, y, r) && z < Stage.wallTop(w) - 4),
+    blocked: (x, y, z, r = 0) => (r ? Stage.outside(x, y, r) : Stage.beyond(x, y)) || wallsAt(x, y, r).some((w) => near(w, x, y, r) && z < tops.get(w) - 4),
     // 足をつける高さ（地面か、壁の上）
     support(x, y, z, r = 13) {
       let b = Stage.ground(x, y);
-      for (const w of Stage.current.walls) if (near(w, x, y, r) && z >= Stage.wallTop(w) - 4) b = Math.max(b, Stage.wallTop(w));
+      for (const w of wallsAt(x, y, r)) if (near(w, x, y, r) && z >= tops.get(w) - 4) b = Math.max(b, tops.get(w));
       return b;
     },
     // 武器ごとの弾の速さ v と重力 g。high は山なり。null はまっすぐ
@@ -186,5 +228,6 @@
       return Math.min(1.25, Math.atan((v * v + (high ? 1 : -1) * Math.sqrt(q)) / (g * d)));
     },
   };
+  sortWalls();
   if (typeof module !== "undefined") module.exports = Stage; else root.Stage = Stage;
 })(globalThis);

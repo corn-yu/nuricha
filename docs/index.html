@@ -67,7 +67,7 @@
   #flash { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle, #fff 0, var(--c) 45%, transparent 78%); }
   #aura, #hurt { position: absolute; inset: 0; }
   #hurt { background: radial-gradient(ellipse at center, transparent 42%, #ff2038 125%); opacity: 0; }
-  #map { position: absolute; right: 10px; top: 10px; width: 180px; height: 117px; border: 3px solid var(--ink); border-radius: 8px; background: #e6e2d6; }
+  #map { position: absolute; right: 10px; top: 10px; width: 210px; height: 140px; border: 3px solid var(--ink); border-radius: 8px; background: #e6e2d6; }
   #msg { position: absolute; top: 34%; width: 100%; text-align: center; font-size: 34px; text-shadow: 0 0 8px #fff, 0 0 8px #fff; }
   #feed { position: absolute; left: 14px; top: 14px; font-size: 14px; line-height: 1.9; }
   #feed div { background: #fffd; border-radius: 8px; padding: 0 10px; margin-bottom: 4px; width: fit-content; }
@@ -143,7 +143,7 @@
   <div id="carry" hidden></div>
   <div id="tower" hidden><b id="tfloor"></b> <span id="tlives"></span><div id="tgoal"></div><div class="bar"><i id="tbar" style="background:#9b5fd0"></i></div></div>
   <div id="event" hidden></div>
-  <canvas id="map" width="240" height="156"></canvas>
+  <canvas id="map" width="240" height="160"></canvas>
   <div id="aura" hidden></div>
   <div id="cross"></div>
   <div id="tank" hidden><i></i></div>
@@ -268,8 +268,8 @@ const renderer = new THREE.WebGLRenderer({ canvas: $("view"), antialias: deviceP
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 const scene = new THREE.Scene();
 scene.background = new THREE.Color();
-scene.fog = new THREE.Fog("#fff", 1200, 3000);
-const camera = new THREE.PerspectiveCamera(62, 1, 1, 6000);
+scene.fog = new THREE.Fog("#fff", 1700, 4200);
+const camera = new THREE.PerspectiveCamera(62, 1, 2, 16000);
 scene.add(new THREE.HemisphereLight("#ffffff", "#8a8070", 2.2));
 const sun = new THREE.DirectionalLight("#ffffff", 1.2); sun.position.set(200, 500, 300); scene.add(sun);
 const X = (x) => x - W / 2, Z = (y) => y - H / 2;
@@ -342,14 +342,16 @@ function buildStage(n) {
   if (land) { scene.remove(land); land.traverse((o) => { o.geometry?.dispose(); if (o.material && o.material !== floorMat) o.material.dispose(); }); }
   land = new THREE.Group(); scene.add(land);
   scene.background.set(st.sky); scene.fog.color.set(st.sky);
-  const geo = new THREE.PlaneGeometry(W, H, 208, 136), pos = geo.attributes.position;
+  const geo = new THREE.PlaneGeometry(W, H, 240, 160), pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) pos.setZ(i, ground(pos.getX(i) + W / 2, H / 2 - pos.getY(i)));   // 丘の形にもちあげる
   geo.computeVertexNormals();
   const floor = new THREE.Mesh(geo, floorMat); floor.rotation.x = -Math.PI / 2; land.add(floor);
   for (const w of st.walls) {
     const top = Stage.wallTop(w), [x, y, ww, hh] = w;
     box(ww, top, hh, st.wall, X(x + ww / 2), top / 2, Z(y + hh / 2), land);
-    box(ww + 4, 3, hh + 4, st.edge, X(x + ww / 2), top - 1, Z(y + hh / 2), land);
+    const team = st.homes.indexOf(w) > 0 ? st.homes.indexOf(w) : w[4] ? (x < W / 2 ? 1 : 2) : 0;   // 出てくる台は、上をチームの色に
+    box(ww + 4, 3, hh + 4, team ? COLOR[team] : st.edge, X(x + ww / 2), top - 1, Z(y + hh / 2), land);
+    if (team) box(ww + 6, 16, hh + 6, COLOR[team], X(x + ww / 2), top - 40, Z(y + hh / 2), land);
   }
   const under = lambert(st.edge);                              // 床の厚み
   for (const q of st.pieces) {
@@ -368,7 +370,7 @@ function buildStage(n) {
   };
   for (const [x, y, rr] of st.ponds) { disc(new THREE.CircleGeometry(rr + 4, 40), st.edge, x, y, 1); disc(new THREE.CircleGeometry(rr, 40), st.pond, x, y, 1.6); }
   for (const [x, y, tx, ty] of st.pads) {                      // もちトランポリン。矢印の方へ飛ぶ
-    const h = ground(x, y), a = Math.atan2(ty - y, tx - x);
+    const h = Stage.support(x, y, 999), a = Math.atan2(ty - y, tx - x);
     const pad = new THREE.Mesh(new THREE.CylinderGeometry(Stage.PAD, Stage.PAD + 4, 7, 28), lambert("#ffffff")); pad.position.set(X(x), h + 3, Z(y)); land.add(pad);
     disc(new THREE.RingGeometry(Stage.PAD - 7, Stage.PAD, 28), "#ff7aa8", x, y, h + 7);
     const arrow = disc(new THREE.CircleGeometry(19, 3), "#ff7aa8", x, y, h + 7.2); arrow.rotation.z = -a;
@@ -1171,7 +1173,7 @@ function drawDango(d, s, time) {
   const held = []; if (d) d.hold.forEach((n, i) => { if (!s.chars[i][3] && !s.chars[i][4]) for (let k = 0; k < n; k++) held.push([i, k, n]); });
   heldPool(held, (o, [i, k, n]) => { const a = actors[i], t = time * 2.4 + k / n * Math.PI * 2; o.position.set(X(a.x) + Math.cos(t) * 24, a.z + 34, Z(a.y) + Math.sin(t) * 24); o.material.color.set(DANGO[k % 3]); });
   const mine = me.slot >= 0 ? (me.slot < 4 ? 1 : 2) : 0, full = d && me.slot >= 0 && d.hold[me.slot] > 0;
-  homePool(d ? [1, 2] : [], (o, t) => { const x = t === 1 ? 70 : W - 70, go = full && t === mine; o.position.set(X(x), ground(x, H / 2), 0); o.scale.y = go ? 260 : 14; o.material.color.set(COLOR[t]); o.material.opacity = go ? 0.3 + Math.sin(time * 6) * 0.1 : 0.4; });
+  homePool(d ? [1, 2] : [], (o, t) => { const x = Stage.DOCK[t].x, go = full && t === mine; o.position.set(X(x), ground(x, H / 2), 0); o.scale.y = go ? 260 : 14; o.material.color.set(COLOR[t]); o.material.opacity = go ? 0.3 + Math.sin(time * 6) * 0.1 : 0.4; });
 }
 function drawGear(list, time) {
   gearPool(list, (o, [k, x, y, z, team, t]) => {
@@ -1194,7 +1196,7 @@ const fallPool = pool(() => {
 const drops = Array.from({ length: 320 }, () => ({ x: Math.random() * W, y: Math.random() * H, z: Math.random() * 300 }));
 const rain = new THREE.InstancedMesh(new THREE.BoxGeometry(1.2, 14, 1.2), glow("#8ad0ff"), drops.length), dropAt = new THREE.Matrix4();
 rain.frustumCulled = rain.visible = false; scene.add(rain);
-const band = new THREE.Mesh(new THREE.BoxGeometry(W, 100, 280), glow("#ff5f6d")); band.material.opacity = 0.25; scene.add(band);
+const band = new THREE.Mesh(new THREE.BoxGeometry(W, 100, 400), glow("#ff5f6d")); band.material.opacity = 0.25; scene.add(band);
 
 // ---------- 操作 ----------
 const keys = {}, stick = new Map();
@@ -1547,7 +1549,7 @@ function introScene(s, before, mine) {
     $("intro").hidden = false; pop(step); Sound.play("count"); Sound.play("land", 1);
   } else if (s.state === "play" && joined) {
     parts.forEach((e) => { e.style.visibility = "hidden"; }); pop("スタート！", true); Sound.play("start"); Sound.play("boom", 0.8); flashWhite(0.75); shake = 0.6;
-    for (const [x, t] of [[70, 1], [W - 70, 2]]) { fireworks(x, H / 2, COLOR[t], true); burst(X(x), 0, COLOR[t], 34, 7, 330); burst(X(x), 0, "#fff27a", 18, 5, 280); }
+    for (const [x, t] of [[180, 1], [W - 180, 2]]) { fireworks(x, H / 2, COLOR[t], true); burst(X(x), 0, COLOR[t], 34, 7, 330); burst(X(x), 0, "#fff27a", 18, 5, 280); }
     setTimeout(() => { if (introAt < 0) $("intro").hidden = true; }, 1150);
   } else $("intro").hidden = true;
 }
@@ -1592,7 +1594,7 @@ function finalScene(dt, result) {
   const height = Math.max(H / 2 * innerHeight / Math.max(120, innerHeight - above - below), W / 2 / camera.aspect) / tan * 1.06;
   const shift = (below - above) / innerHeight * height * tan;
   const from = camera.quaternion.clone(), k = 1 - Math.exp(-dt * 2.6);
-  scene.fog.near = 5000; scene.fog.far = 6000;
+  scene.fog.near = 20000; scene.fog.far = 30000;
   camera.position.lerp(new THREE.Vector3(0, height, shift), k);
   const top = new THREE.Object3D(); top.rotation.x = -Math.PI / 2;
   camera.quaternion.copy(from).slerp(top.quaternion, k);
@@ -1685,7 +1687,7 @@ function apply(dt, time) {
   const before = playing ? Math.max(0, (s.intro || 0) - (performance.now() - snapAt) / 1000) : 0;   // 試合が始まるまでの秒数
   if (before > 0) {                                            // 空から見わたして、自分の後ろへ飛びこむ
     const k0 = Math.min(1, Math.max(0, (3.3 - before) / 2.6)), e = k0 * k0 * (3 - 2 * k0), to = camera.position.clone(), turn = camera.quaternion.clone(), a0 = 0.5 + before * 0.22;
-    camera.position.set(Math.sin(a0) * 760, 560, Math.cos(a0) * 760); camera.lookAt(0, 0, 0);
+    camera.position.set(Math.sin(a0) * 1140, 840, Math.cos(a0) * 1140); camera.lookAt(0, 0, 0);
     camera.position.lerp(to, e); camera.quaternion.slerp(turn, e);
   }
   introScene(s, before, mine);
@@ -1717,7 +1719,7 @@ function apply(dt, time) {
 
   show(!playing && !watching);
   if (playing) reward = null;
-  if (s.state !== "result" && finalT >= 0) { finalT = -1; $("final").hidden = true; scene.fog.near = 1200; scene.fog.far = 3000; }
+  if (s.state !== "result" && finalT >= 0) { finalT = -1; $("final").hidden = true; scene.fog.near = 1700; scene.fog.far = 4200; }
   $("hud").hidden = !playing || before > 0;
   if (!playing) {
     const people = s.chars.filter((x) => x[7]), wait = people.filter((x) => !x[17]);
@@ -1783,15 +1785,15 @@ function apply(dt, time) {
 
   if (time - mapAt < 0.1) return;                              // 地図は1秒に10回で足りる
   mapAt = time;
-  mapCtx.clearRect(0, 0, 240, 156);
-  mapCtx.drawImage(ink, 0, 0, 240, 156);
+  mapCtx.clearRect(0, 0, 240, 160);
+  mapCtx.drawImage(ink, 0, 0, 240, 160);
   const spot = (x, y, rr, color) => { mapCtx.fillStyle = color; mapCtx.beginPath(); mapCtx.arc(x * MAP, y * MAP, rr * MAP, 0, 7); mapCtx.fill(); };
   for (const [x, y, rr] of Stage.current.ponds) spot(x, y, rr, Stage.current.pond);
   for (const [x, y] of Stage.current.pads) spot(x, y, Stage.PAD, "#ff7aa8");
   mapCtx.fillStyle = Stage.current.wall;
   for (const [x, y, ww, hh] of Stage.current.walls) mapCtx.fillRect(x * MAP, y * MAP, ww * MAP, hh * MAP);
   if (s.dango) {
-    const bx = (mine < 4 ? 70 : W - 70) * MAP; mapCtx.strokeStyle = COLOR[mine < 4 ? 1 : 2]; mapCtx.lineWidth = 3; mapCtx.beginPath(); mapCtx.arc(bx, 78, 80 * MAP, 0, 7); mapCtx.stroke(); mapCtx.lineWidth = 1;
+    const bx = Stage.DOCK[mine < 4 ? 1 : 2].x * MAP; mapCtx.strokeStyle = COLOR[mine < 4 ? 1 : 2]; mapCtx.lineWidth = 3; mapCtx.beginPath(); mapCtx.arc(bx, H / 2 * MAP, 95 * MAP, 0, 7); mapCtx.stroke(); mapCtx.lineWidth = 1;
     for (const [, x, y, , n] of s.dango.list) { mapCtx.beginPath(); mapCtx.arc(x * MAP, y * MAP, n > 1 ? 7 : 4, 0, 7); mapCtx.fillStyle = n > 1 ? "#ffc928" : "#ff5f9d"; mapCtx.fill(); mapCtx.strokeStyle = "#1d2340"; mapCtx.stroke(); }
   }
   s.chars.forEach((o, i) => {

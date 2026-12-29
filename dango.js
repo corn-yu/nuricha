@@ -1,6 +1,6 @@
 // おだんごあつめ：落ちているおだんごを拾い、自分の陣地まで運ぶ。やられると、持っていた分を全部落とす
 // 先に GOAL こ届けるか、時間切れのときに多い方の勝ち。同じ数なら、広く塗った方の勝ち
-const GOAL = 90, CAP = 5, NEAR = 26, HOME = 80, GOLD = 3;   // CAP=これだけ持ったら、もう拾えない / GOLD=金のおだんごの数え方
+const GOAL = 90, CAP = 5, NEAR = 26, HOME = 95, GOLD = 3;   // CAP=これだけ持ったら、もう拾えない / GOLD=金のおだんごの数え方
 
 module.exports = ({ W, H, Stage, BASE, slots, rand, fx, ratio, reach, ground }) => {
   const d = { on: false, score: [0, 0], list: [] };
