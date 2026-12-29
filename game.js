@@ -5,7 +5,7 @@ const Up = require("./upgrades.js");
 const makeTower = require("./tower.js"), makeDango = require("./dango.js");
 const { W, H, BALL, ARMS, SUBS, LOB, arm, solve, ground, inWall, inPond, blocked, support } = Stage;
 const CELL = 8, COLS = W / CELL, ROWS = H / CELL;
-const MATCH = 120, DT = 1 / 30;
+const MATCH = 240, DT = 1 / 30;
 const BASE = [null, { x: 70, y: H / 2 }, { x: W - 70, y: H / 2 }];
 // 武器の表は docs/stage.js の ARMS。c.weapon はその番号で、armOf(c) が中身
 const armOf = (c) => arm(c.weapon, c.team);
@@ -91,7 +91,7 @@ function start(n, demo = false, goal = "") {
   if (!demo) result = null;                                    // デモの間は、前の試合の結果を残す
   time = MATCH; state = demo ? "demo" : "play";
   if (!demo) for (const p of clients.values()) p.ready = false;
-  eventTimes = [rand(78, 90), rand(38, 50)];
+  eventTimes = [rand(195, 207), rand(147, 159), rand(97, 109), rand(42, 54)];
   slots.forEach((c) => { respawn(c); c.gauge = 0; c.did = { paint: 0, ko: 0 }; });
   for (let t = 1; t <= 2; t++) paint(BASE[t].x, BASE[t].y, 60, t);
   if (goal === "dango") dango.begin();
@@ -444,7 +444,7 @@ function special(c) {
   if (c.gauge < SP_NEED) return;
   c.gauge = 0; c.tea = 100; c.charge = 0; c.dive = false;
   if (c.team === 1) { c.roll = ROLL.time; c.hp = Math.max(c.hp, fullHp(c)); }                             // もちんもちんコロコロ
-  else turrets = [...turrets.filter((t) => t.by !== c), { x: c.x, y: c.y, z: support(c.x, c.y, c.z), hp: MACHINE, lit: 0, t: 5, cool: 0, aim: c.aim, team: 2, by: c }];   // 計算された機械。置けるのは1人1台で、前のは消える
+  else turrets = [...turrets.filter((t) => t.by !== c), { x: c.x, y: c.y, z: support(c.x, c.y, c.z), hp: MACHINE, lit: 0, t: 4.5, cool: 0, aim: c.aim, team: 2, by: c }];   // 計算された機械。置けるのは1人1台で、前のは消える
   fx.push(["sp", c.x | 0, c.y | 0, c.team]);
 }
 
@@ -459,7 +459,7 @@ function updateTurrets() {
     }
     t.aim = foe ? Math.atan2(foe.y - t.y, foe.x - t.x) : t.aim + 2.6 * DT;
     if (t.cool <= 0) {                                          // 敵との距離を計算して、ぴったり届くように撃つ
-      t.cool = 0.21;
+      t.cool = 0.23;
       const reach = foe ? best : rand(60, 210), ball = { v: 500, g: 500 };
       t.pitch = solve(reach, foe ? foe.z - t.z - 4 : -18, ball);
       shoot(t, { spread: foe ? 0.05 : 0.15, ...ball, dmg: 10, paint: 19, trail: 8, size: 6 }, null);
