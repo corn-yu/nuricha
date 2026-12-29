@@ -28,6 +28,9 @@
   #mark { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px; opacity: 0;
     background: linear-gradient(45deg, #ff3348 0 5px, transparent 5px calc(100% - 5px), #ff3348 calc(100% - 5px)) no-repeat, linear-gradient(-45deg, #ff3348 0 5px, transparent 5px calc(100% - 5px), #ff3348 calc(100% - 5px)) no-repeat; }
   #cross.far { border: 0; width: 20px; height: 20px; margin: -10px; opacity: .55; background: linear-gradient(45deg, transparent 44%, #555 44% 56%, transparent 56%), linear-gradient(-45deg, transparent 44%, #555 44% 56%, transparent 56%); }
+  /* 照準のそばの、エネルギーの残り。へってきたら出る */
+  #tank { position: absolute; left: calc(50% + 54px); top: calc(50% - 36px); width: 16px; height: 72px; border: 3px solid var(--ink); border-radius: 8px; background: #fffc; overflow: hidden; } #tank i { position: absolute; left: 0; right: 0; bottom: 0; background: #5cbf4a; } #tank.low i { background: #ffb02e; } #tank.out { border-color: #ff3348; animation: dry .35s infinite alternate; } #tank.out i { background: #ff3348; }
+  #dry { position: absolute; left: 50%; top: calc(50% + 50px); transform: translateX(-50%); text-align: center; white-space: nowrap; } #dry b { display: block; font-size: 38px; color: #ff3348; -webkit-text-stroke: 8px #fff; paint-order: stroke fill; animation: dry .35s infinite alternate; } #dry span { background: #1d2340e0; color: #fff; border-radius: 99px; padding: 3px 14px; font-size: 16px; } #tank[hidden], #dry[hidden] { display: none; } @keyframes dry { to { opacity: .75; } }
   #charge { position: absolute; left: 50%; top: 50%; width: 92px; height: 92px; margin: -46px; border-radius: 50%;
     -webkit-mask: radial-gradient(transparent 33px, #000 34px); mask: radial-gradient(transparent 33px, #000 34px); }
   #charged { position: absolute; left: 50%; top: calc(50% + 52px); transform: translateX(-50%); white-space: nowrap; font-size: 18px;
@@ -89,6 +92,7 @@
   .panel { position: fixed; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 20px; background: #fbfbf8f2; text-align: center; } .panel[hidden] { display: none; }
   .panel button, #tomove, #quitapp { color: var(--ink); background: #fff; border: 3px solid var(--ink); border-radius: 99px; padding: 7px 18px; font: inherit; } .panel input { font: inherit; padding: 7px 12px; border: 3px solid var(--ink); border-radius: 12px; width: 260px; } #movenote, #friendnote { min-height: 1.5em; color: #c2293d; }
   #roomcode { font-size: 40px; letter-spacing: 6px; margin: 0 10px; } #joincode { text-transform: uppercase; }
+  #away { position: fixed; left: 50%; top: 32%; transform: translate(-50%, -50%); z-index: 7; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 4px; background: #fff27af2; border: 4px solid var(--ink); border-radius: 20px; padding: 14px 30px; } #away b { font-size: 30px; } #away[hidden] { display: none; }
   #corner { position: fixed; right: 12px; bottom: 12px; z-index: 8; display: flex; gap: 8px; } #install, #corner #update { background: var(--hi); } body.fighting #update { display: none; }
   #corner button { font-size: 13px; padding: 5px 12px; border-radius: 99px; }
   .card { width: 235px; background: #fff; border: 3px solid var(--ink); border-radius: 16px; padding: 10px 12px; font-size: 13px; }
@@ -123,6 +127,8 @@
   <canvas id="map" width="240" height="156"></canvas>
   <div id="aura" hidden></div>
   <div id="cross"></div>
+  <div id="tank" hidden><i></i></div>
+  <div id="dry" hidden><b>インク切れ！</b><span></span></div>
   <div id="mark"></div>
   <div id="charge" hidden></div>
   <div id="charged" hidden></div>
@@ -208,12 +214,13 @@
   <input id="name" maxlength="8" placeholder="なまえ">
   <button id="go" disabled>じゅんび中…</button>
   <div id="help">移動 WASD ／ 上下左右を向く マウス（または矢印キー）／ こうげき 右クリック ／ ジャンプ スペース<br>
-    サブ武器 左クリック ／ 溶ける Shift（自分の色の上で速く進み、エネルギーを補給）／ SP Q<br>
+    サブ武器 左クリック ／ 溶ける E・C・Shift（自分の色の上で速く進み、エネルギーを補給）／ SP Q<br>
     スマホ：左半分ドラッグで移動、右半分ドラッグで見回しながらこうげき<br>
     SP もちたぴ「もちんもちんころころ」／ こーん「計算された機械」</div>
 </div>
 
 <svg id="cur" viewBox="0 0 30 34" hidden><path d="M3 2L26 17L15.500 19.500L10 30Z" fill="#fff27a" stroke="#1d2340" stroke-width="3" stroke-linejoin="round"/></svg>
+<div id="away" hidden><b>画面をクリックしてね</b><span>ほかの窓が選ばれているので、キーがきかなくなっています</span></div>
 <div id="corner"><button id="update" hidden>更新する</button><button id="install" hidden>アプリにする</button><button id="full">全画面</button><button id="mute" title="Mキーでも切りかえ"></button></div>
 <div id="ghost" hidden></div>
 
@@ -254,6 +261,27 @@ function clearInk(y = 0, h = H) {
   ictx.fillStyle = ictx.createPattern(tile, "repeat"); ictx.fillRect(0, y, W, h);
 }
 const inkTex = new THREE.CanvasTexture(ink); inkTex.colorSpace = THREE.SRGBColorSpace;
+// 床の絵を画面に反映する。全部を毎回送ると重くて固まるので、塗った所の四角だけを、1コマに1回まとめて送る
+const dirty = [];                                              // [左, 上, 右, 下]（絵のピクセル）
+function touch(x, y, r) {
+  const a = [Math.max(0, Math.floor((x - r) * INK) - 2), Math.max(0, Math.floor((y - r) * INK) - 2), Math.min(ink.width, Math.ceil((x + r) * INK) + 2), Math.min(ink.height, Math.ceil((y + r) * INK) + 2)];
+  if (a[2] <= a[0] || a[3] <= a[1]) return;
+  const size = (q) => (q[2] - q[0]) * (q[3] - q[1]);
+  for (const q of dirty) {                                     // 近い四角は1つにまとめる
+    const u = [Math.min(q[0], a[0]), Math.min(q[1], a[1]), Math.max(q[2], a[2]), Math.max(q[3], a[3])];
+    if (size(u) <= (size(q) + size(a)) * 1.6 || dirty.length >= 12) { for (let i = 0; i < 4; i++) q[i] = u[i]; return; }
+  }
+  dirty.push(a);
+}
+function inkAll() { dirty.length = 0; inkTex.needsUpdate = true; }
+function flushInk() {
+  dirty.forEach(([l, t, rr, b], i) => {
+    const w = rr - l, h = b - t, bit = new THREE.DataTexture(new Uint8Array(ictx.getImageData(l, t, w, h).data.buffer), w, h);
+    inkTex.generateMipmaps = i === dirty.length - 1;             // 遠くを見る用の小さい絵は、最後に1回だけ作りなおす
+    renderer.copyTextureToTexture(new THREE.Vector2(l, ink.height - b), bit, inkTex);
+  });
+  inkTex.generateMipmaps = true; dirty.length = 0;
+}
 const floorMat = new THREE.MeshLambertMaterial({ map: inkTex, alphaTest: 0.5 });
 const lambert = (c) => new THREE.MeshLambertMaterial({ color: c });
 function box(w, h, d, color, x, y, z, parent = scene) {
@@ -328,7 +356,7 @@ function buildStage(n) {
       arrows.push({ m, x, y, ww, hh, vx, vy, long, at: i / n * long });
     }
   }
-  cutInk(st); clearInk(); inkTex.needsUpdate = true;
+  cutInk(st); clearInk(); inkAll();
 }
 buildStage(0);
 
@@ -674,14 +702,13 @@ function connect() {
         ictx.fillStyle = COLOR[+m.grid[i]];
         ictx.fillRect(i % (W / CELL) * CELL, (i / (W / CELL) | 0) * CELL, CELL, CELL);
       }
-      inkTex.needsUpdate = true;
+      inkAll();
     } else if (m.type === "reset") {
       offer = null;
       run = 0; soot(m.tower ? 3 - m.tower : 0); buildStage(m.stage); look = -0.35; killer = ""; $("feed").textContent = "";
       if (me.slot >= 0) yaw = me.slot < 4 ? 0 : Math.PI;
     } else if (m.type === "paint") {
-      for (const [x, y, r, t] of m.ops) { ictx.fillStyle = COLOR[t]; ictx.beginPath(); ictx.arc(x, y, r, 0, 7); ictx.fill(); }
-      inkTex.needsUpdate = true;
+      for (const [x, y, r, t] of m.ops) { ictx.fillStyle = COLOR[t]; ictx.beginPath(); ictx.arc(x, y, r, 0, 7); ictx.fill(); touch(x, y, r); }
     } else if (m.type === "me") {
       bag = m; if (place === "online") try { localStorage.setItem("nuricha-bag", JSON.stringify(m)); } catch {}
       drawShop();
@@ -953,7 +980,7 @@ function effect([kind, a, b, c, d, t, u, v]) {
   } else if (kind === "sp") {
     burst(X(a), Z(b), COLOR[c], 24, 5, 200);
   } else if (kind === "wipe") {                 // a=帯の中心, b=半分の幅
-    clearInk(a - b, b * 2); inkTex.needsUpdate = true;
+    clearInk(a - b, b * 2); inkAll();
   }
 }
 
@@ -1098,9 +1125,12 @@ let yaw = 0, look = -0.35, jumpKey = false, fire = false, spKey = false, subKey 
 // 外れている間も、カーソルは見せずに、動かした分だけ向きを変える（画面のはしでは回り続ける）
 let edge = 0;
 const locked = () => document.pointerLockElement === canvas, fighting = () => joined && snap?.state === "play" && !offer;
+// 窓が選ばれていないときに断られたのは、数えない（もどってきたら、また固定できる）
+const refused = (auto) => { if (!auto && document.hasFocus()) noLock = true; };
+addEventListener("focus", () => { noLock = false; lock(true); });
 function lock(auto) {
   if (locked() || !fighting() || document.body.classList.contains("touching")) return;
-  try { canvas.requestPointerLock()?.catch?.(() => { noLock = !auto; }); } catch { noLock = !auto; }
+  try { canvas.requestPointerLock()?.catch?.(() => refused(auto)); } catch { refused(auto); }
 }
 for (const type of ["pointermove", "pointerdown", "pointerup"]) addEventListener(type, (e) => {
   if (e.pointerType !== "mouse") { $("cur").setAttribute("hidden", ""); return; }
@@ -1109,11 +1139,17 @@ for (const type of ["pointermove", "pointerdown", "pointerup"]) addEventListener
 }, true);
 document.documentElement.addEventListener("mouseleave", () => $("cur").setAttribute("hidden", ""));
 document.addEventListener("pointerlockchange", () => { edge = 0; if (locked()) noLock = false; });
-document.addEventListener("pointerleave", () => { edge = 0; });
+// 固定できないまま画面の外へ出たら、出た方向へ回り続ける（向きが変えられなくならないように）
+document.documentElement.addEventListener("mouseleave", (e) => { edge = locked() || !fighting() ? 0 : e.clientX <= 4 ? -1 : e.clientX >= innerWidth - 5 ? 1 : 0; });
+// 固定が外れていたら、1秒ごとに自動で固定しなおす
+setInterval(() => { if (document.hasFocus()) lock(true); }, 1000);
+let dried = false;                                             // インク切れ。1発分ずつたまるたびに点滅しないよう、少したまるまで続ける
+let freeAt = 0;                                                // 固定が外れてからの時間（少しの間なら、お知らせは出さない）
 const canvas = $("view"), FOV = 62, slow = () => camera.fov / FOV;
 const tilt = (d) => { look = Math.max(-1.1, Math.min(0.7, look + d)); };
 canvas.addEventListener("pointerdown", (e) => {
   if (e.pointerType === "mouse") {
+    document.body.classList.remove("touching");                // 指でさわったあとでも、マウスを使えばマウスの操作にもどす
     const held = locked() || noLock;   // 画面に入るための最初のクリックでは、サブを投げない
     lock();
     dragging = true;
@@ -1142,7 +1178,8 @@ const up = (e) => {
 addEventListener("pointerup", up); addEventListener("pointercancel", up);
 addEventListener("contextmenu", (e) => e.preventDefault());
 addEventListener("keydown", (e) => {
-  if (e.target.tagName === "INPUT") return;
+  if (e.target.tagName === "INPUT") { if (!fighting()) return; e.target.blur(); e.preventDefault(); }   // 試合中は、文字の欄にキーをとられないように
+  if (fighting() && (e.key === "Alt" || e.code === "Tab")) e.preventDefault();   // Alt や Tab で、メニューやボタンに移らないように
   keys[e.code] = true;
   if (e.code !== "Escape") lock();
   if (e.code === "KeyQ") spKey = true;
@@ -1203,7 +1240,7 @@ function sendInput() {
   const aim = Math.atan2(Math.sin(yaw), Math.cos(yaw));
   const near = (v) => Math.round(v * 100) / 100, fine = (v) => Math.round(v * 5000) / 5000;   // 角度は細かく送る（遠くをねらうとずれるので）
   const input = { dx: near(c * f - s * r), dy: near(s * f + c * r), aim: fine(aim), pitch: fine(aimPitch()), jump: jumpKey || !!keys.Space, shoot, weapon, kit, sub: subKey,
-    dive: !!(touchDive || keys.ShiftLeft || keys.ShiftRight), sp: spKey };
+    dive: !!(touchDive || keys.ShiftLeft || keys.ShiftRight || keys.KeyE || keys.KeyC), sp: spKey };
   // 今の画面に見えている時刻（通信の番号で数える）。動きをなめらかにしている分の遅れも入れる
   if (ARMS[weapon].kind === 2 && (fire || wasFire)) input.seen = Math.round((snap.n + Math.min(3, (performance.now() - snapAt) * 0.03) - 2.9) * 10) / 10;
   wasFire = shoot;
@@ -1211,7 +1248,8 @@ function sendInput() {
   // 通信の回数をへらす（Cloudflare の無料の枠は1日ごとに決まっている）。ボタンが変わったらすぐ、向きだけなら間をあけて送る
   const step = (v) => Math.round(v * 5) / 5, held = JSON.stringify([step(f), step(r), input.jump, shoot, weapon, kit, input.sub, input.dive, input.sp]);
   const turn = Math.max(Math.abs(Math.sin((aim - sentAim) / 2)) * 2, Math.abs(input.pitch - sentPitch)), now = performance.now();
-  if (held !== lastInput || (turn > 0.004 && snap?.state === "play" && now - sentAt >= (shoot || f || r ? 110 : 250))) {
+  // 押しっぱなしのときは、念のため1.5秒ごとに送りなおす（どこかで抜けても、動けないままにならないように）
+  if (held !== lastInput || ((f || r || shoot) && now - sentAt > 1500) || (turn > 0.004 && snap?.state === "play" && now - sentAt >= (shoot || f || r ? 110 : 250))) {
     lastInput = held; sentAim = aim; sentPitch = input.pitch; sentAt = now; post("input", input);
   }
   spKey = jumpKey = subKey = false;
@@ -1391,6 +1429,7 @@ function frame(now) {
     if (e.life <= 0) { scene.remove(e.mesh); e.mesh.material.dispose(); effects.splice(effects.indexOf(e), 1); }
     else e.update(e, dt);
   }
+  if (dirty.length) flushInk();
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
@@ -1515,7 +1554,11 @@ function apply(dt, time) {
   if (zoom) actors[mine].root.visible = false;                 // 自分の体や武器が、のぞき窓に映らないように
   $("scope").style.opacity = zoom ? Math.min(1, (FOV - camera.fov) / 30) : 0;
   const fight = playing && !offer;
-  if (fight !== document.body.classList.contains("fighting")) { document.body.classList.toggle("fighting", fight); if (fight) lock(true); }
+  if (fight !== document.body.classList.contains("fighting")) { document.body.classList.toggle("fighting", fight); if (fight) { document.activeElement?.blur?.(); lock(true); } }
+  const away = fight && !document.hasFocus(), loose = fight && !locked() && !noLock && !document.body.classList.contains("touching") && !matchMedia("(pointer: coarse)").matches;
+  freeAt = loose ? freeAt + dt : 0;
+  $("away").hidden = !away && freeAt < 1.5;
+  $("away").lastChild.textContent = away ? "ほかの窓が選ばれているので、キーがきかなくなっています" : "マウスを画面の中に固定します";              // ほかの窓が選ばれるとキーが届かない。気づけるように知らせる
   updateGuide(playing && !c[3] && !c[4] && !c[13], c, a);
   drawTower(s, dt, playing, k, time);
   const watching = over && (s.tower ? resultT < 6 : !finalScene(dt, s.result));
@@ -1566,6 +1609,12 @@ function apply(dt, time) {
   $("aura").hidden = !awake || !!c[3];
   $("aura").style.boxShadow = `inset 0 0 ${Math.min(130, 60 + c[16] * 8)}px 14px ${COLOR[mine < 4 ? 1 : 2]}`;
   $("tea").style.width = c[6] + "%";
+  // インク（エネルギー）が半分を切ったら照準のそばに残りを出し、1発分もなければ大きく知らせる
+  const gun = Stage.arm(c[8], mine < 4 ? 1 : 2), need = gun.kind === 2 ? 6 : gun.cost, out = dried = c[20] < need || (dried && c[20] < need + 10), ink_ = !c[3] && !c[13] && ev?.[0] !== "rain";
+  $("tank").hidden = !ink_ || (c[6] >= 50 && !(c[4] && c[6] < 98)); $("tank").className = out ? "out" : c[6] < 50 ? "low" : ""; $("tank").firstChild.style.height = c[6] + "%";
+  $("tea").style.background = out ? "#ff3348" : c[6] < 50 ? "#ffb02e" : "#5cbf4a";
+  $("dry").hidden = !ink_ || !out;
+  $("dry").lastChild.textContent = c[4] ? "補給中…" : `自分の色の上で ${document.body.classList.contains("touching") ? "「溶ける」ボタン" : "E を押しっぱなし"}で補給`;
   $("sp").style.width = c[12] * 100 + "%";
   const team = mine < 4 ? 1 : 2;
   $("spl").textContent = c[12] >= 1 ? `SP OK！ Qで「${team === 1 ? "もちんもちんころころ" : "計算された機械"}」` : "SP";

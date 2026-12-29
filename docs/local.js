@@ -15,7 +15,7 @@ const armOf = (c) => arm(c.weapon, c.team);
 // その人が使える武器。持っていない新武器を選んでいたら、初期武器のバシャバシャ
 const chosenSub = (p) => Up.canSub(p.profile, p.input.kit) ? p.input.kit : 0;
 const chosen = (p) => Up.canUse(p.profile, p.input.weapon) ? p.input.weapon : 0;
-const ROLL = { time: 6, speed: 215, dmg: 60, gap: 0.6, guard: 0.3 };   // もちんもちんころころ：2回ひくと倒せる強さ。同じ相手は gap 秒あけてから次の1回。guard=転がっている間に受けるダメージの割合
+const ROLL = { time: 6, speed: 215, dmg: 60, gap: 0.6, guard: 1 / 3 };   // もちんもちんころころ：2回ひくと倒せる強さ。同じ相手は gap 秒あけてから次の1回。guard=転がっている間に受けるダメージの割合
 const SP_NEED = 800;              // この升目ぶん塗ると SP がたまる
 // 覚醒モード：やられずに KOS 人たおすと入り、やられるまで続く。数字は何倍になるか
 const AWAKE = { kos: 2, hp: 180, attack: 1.5, speed: 1.25, rate: 1.6, gauge: 2 };
@@ -436,7 +436,7 @@ function special(c) {
   if (c.gauge < SP_NEED) return;
   c.gauge = 0; c.tea = 100; c.charge = 0; c.dive = false;
   if (c.team === 1) { c.roll = ROLL.time; c.hp = Math.max(c.hp, fullHp(c)); }                             // もちんもちんコロコロ
-  else turrets = [...turrets.filter((t) => t.by !== c), { x: c.x, y: c.y, z: support(c.x, c.y, c.z), hp: MACHINE, lit: 0, t: 5.5, cool: 0, aim: c.aim, team: 2, by: c }];   // 計算された機械。置けるのは1人1台で、前のは消える
+  else turrets = [...turrets.filter((t) => t.by !== c), { x: c.x, y: c.y, z: support(c.x, c.y, c.z), hp: MACHINE, lit: 0, t: 5, cool: 0, aim: c.aim, team: 2, by: c }];   // 計算された機械。置けるのは1人1台で、前のは消える
   fx.push(["sp", c.x | 0, c.y | 0, c.team]);
 }
 
@@ -454,7 +454,7 @@ function updateTurrets() {
       t.cool = 0.21;
       const reach = foe ? best : rand(60, 210), ball = { v: 500, g: 500 };
       t.pitch = solve(reach, foe ? foe.z - t.z - 4 : -18, ball);
-      shoot(t, { spread: foe ? 0.05 : 0.15, ...ball, dmg: 11, paint: 19, trail: 8, size: 6 }, null);
+      shoot(t, { spread: foe ? 0.05 : 0.15, ...ball, dmg: 10, paint: 19, trail: 8, size: 6 }, null);
     }
   }
   for (const t of turrets) if (t.hp <= 0) fx.push(["break", t.x | 0, t.y | 0, t.team]);
@@ -476,6 +476,14 @@ function explode(s, x, y) {
   fx.push(["boom", x | 0, y | 0, s.blast, s.team]);
 }
 
+// いちばん近い、動ける場所へずらす
+function free(c) {
+  for (let r = 3; r <= 1200; r += r < 90 ? 3 : 20)
+    for (let k = 0; k < 16; k++) {
+      const x = c.x + Math.cos(k * Math.PI / 8) * r, y = c.y + Math.sin(k * Math.PI / 8) * r;
+      if (!blocked(x, y, c.z, 13) && Stage.onFloor(x, y)) { c.x = x; c.y = y; return; }
+    }
+}
 function move(c, dx, dy) {
   if (c.air) {                                                 // もちトランポリンで飛んでいる
     const a = c.air, k = Math.min(1, a.t += DT / 1.3);
@@ -503,6 +511,7 @@ function move(c, dx, dy) {
   }
   const k = sp / Math.max(1, len), grip = Stage.current.ice && c.roll <= 0 ? 0.18 : 1;
   c.vx += (dx * k - c.vx) * grip; c.vy += (dy * k - c.vy) * grip;
+  if (blocked(c.x, c.y, c.z, 13)) free(c);                      // かべの中にはさまったら、外へ出す
   if (!blocked(c.x + c.vx * DT, c.y, c.z, 13)) c.x += c.vx * DT; else c.vx = 0;
   if (!blocked(c.x, c.y + c.vy * DT, c.z, 13)) c.y += c.vy * DT; else c.vy = 0;
 
