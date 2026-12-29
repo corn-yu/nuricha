@@ -218,7 +218,7 @@ function hurtTurrets(x, y, r, amount, team, who) {
 function shoot(c, o, by) {
   const a = c.aim + rand(-o.spread, o.spread), sp = o.v * rand(0.97, 1.03), flat = Math.cos(c.pitch) * sp;
   shots.push({ id: shotId++, x: c.x, y: c.y, z: c.z + 18, vx: Math.cos(a) * flat, vy: Math.sin(a) * flat, vz: Math.sin(c.pitch) * sp, g: o.g,
-    dmg: o.dmg, paint: o.paint, trail: o.trail || 0, t: 0, blast: o.blast || 0, splash: !!o.splash, bounce: o.bounce || 0, split: o.split || 0, size: o.size,
+    dmg: o.dmg, paint: o.paint, trail: o.trail || 0, t: 0, blast: o.blast || 0, splash: !!o.splash, bounce: !!o.bounce, split: o.split || 0, size: o.size,
     team: c.team, by, who: by || c.by });
 }
 const hits = (c, x, y, z, r) => Math.hypot(c.x - x, c.y - y) < r && Math.abs(c.z + 15 - z) < 17 + r / 2;
@@ -548,7 +548,10 @@ function update() {
       for (const o of slots) if (Math.hypot(o.x - lx, o.y - ly) < 36) damage(o, s.dmg * 0.6, s.team, s.who);
       if (!Stage.outside(lx, ly)) fx.push(["splash", lx | 0, ly | 0, s.paint, s.team]);
     }
-    if (s.bounce > 0 && !hitWall) { s.bounce--; s.z = floor + 1; s.vz = 230; s.vx *= 0.75; s.vy *= 0.75; s.healed = null; return true; }   // はねる
+    if (s.bounce && !hitWall) {                                // はねる。壁や敵に当たるか、外へ落ちるまで続く
+      const flat = Math.hypot(s.vx, s.vy) || 1, k = Math.max(1, 200 / flat);   // その場ではね続けないように、前へ進む速さは保つ
+      s.z = floor + 1; s.vz = 230; s.vx *= k; s.vy *= k; s.healed = null; return true;
+    }
     return false;
   });
   shots.push(...born);

@@ -93,7 +93,7 @@
     { kind: 0, price: 1000, name: "シャワーバシャ", about: "こまかい弾をまきちらして、すごい速さで塗る。1発は弱い", from: "バシャバシャ", ball: { v: 400, g: 640 }, cost: 1.5, cool: 0.07, spread: 0.2, dmg: 13, paint: 20, trail: 9, size: 5, fan: [0], range: 150 },
     { kind: 0, price: 1500, name: "みつまたバシャ", about: "3方向に同時に撃つ。近くで全部当てると強い", from: "バシャバシャ", ball: { v: 440, g: 640 }, cost: 5, cool: 0.32, spread: 0.02, dmg: 27, paint: 20, trail: 8, size: 6, fan: [-0.16, 0, 0.16], range: 150 },
     { kind: 1, price: 1500, name: "でかめんぼう", about: "塗るはばが約2倍。でも足がおそく、ふりおろしもゆっくり", from: "めんぼう", ball: { v: 400, g: 700 }, cost: 12, cool: 0.85, spread: 0.04, dmg: 44, paint: 20, size: 7, fan: [-0.5, -0.25, 0, 0.25, 0.5], wide: [-40, -20, 0, 20, 40], touch: 42, press: 300, eat: 13, run: 165, range: 110 },
-    { kind: 3, price: 2000, name: "ぴょんぴょんおたま", about: "床で2回はねて、はねるたびに塗って攻撃する", from: "おたま", ball: { v: 300, g: 620, high: false }, cost: 8, cool: 0.6, spread: 0.03, dmg: 46, paint: 30, size: 9, fan: [0], bounce: 2, range: 150 },
+    { kind: 3, price: 2000, name: "ぴょんぴょんおたま", about: "床で何回でもはねて、塗りながら進む。何かに当たるか、落ちると止まる", from: "おたま", ball: { v: 300, g: 620, high: false }, cost: 8, cool: 0.6, spread: 0.03, dmg: 46, paint: 30, size: 9, fan: [0], bounce: true, range: 150 },
     { kind: 4, price: 3000, name: "専用武器・改", about: "もちたぴ：分裂するもち砲／こーん：まわり全部をなぎはらうふで", from: "専用武器", by: [null,
       { name: "ぶんれつもち砲", ball: { ...cannon, blast: 58 }, split: 3, cost: 38, cool: 1.35, range: 230 },
       { name: "ぐるぐる計算ふで", ball: null, reach: 82, half: Math.PI, dmg: 38, cost: 14, cool: 0.6, range: 78 }] },
