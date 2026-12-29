@@ -33,6 +33,7 @@ export default {
     if (req.headers.get("Upgrade") !== "websocket") return new Response("WebSocket only", { status: 426 });
     // ほかのサイトのページからはつながせない
     if (origin && origin !== PAGES && (!URL.canParse(origin) || new URL(origin).host !== url.host)) return new Response("Forbidden", { status: 403 });
-    return env.ROOM.get(env.ROOM.idFromName("main")).fetch(req);
+    // 部屋の名前。ポイントもこの部屋に残るので、変えるとみんなのポイントが消える
+    return env.ROOM.get(env.ROOM.idFromName("shop")).fetch(req);
   },
 };
