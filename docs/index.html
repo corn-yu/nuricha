@@ -48,6 +48,8 @@
   #cur { position: fixed; left: 0; top: 0; z-index: 99; width: 30px; height: 34px; pointer-events: none; } #cur.down { filter: brightness(.8); }
   body.fighting #install, body.fighting #full, body.fighting #cur, body.touching #cur { display: none; }
   /* ぬりぬりタワー */
+  #dscore { position: absolute; left: 50%; top: 54px; transform: translateX(-50%); display: flex; gap: 14px; align-items: center; background: #fffd; border: 3px solid var(--ink); border-radius: 99px; padding: 2px 18px; font-size: 15px; white-space: nowrap; } #dscore b { font-size: 28px; min-width: 34px; text-align: center; } #dscore[hidden], #carry[hidden] { display: none; }
+  #carry { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); background: #fff27af2; border: 3px solid var(--ink); border-radius: 99px; padding: 5px 22px; font-size: 20px; white-space: nowrap; }
   #tower { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); width: min(420px, 60vw); text-align: center; background: #fffd; border: 3px solid var(--ink); border-radius: 14px; padding: 4px 12px 8px; font-size: 16px; }
   #tower .bar { width: 100%; } #tower b { font-size: 20px; }
   #pick { position: fixed; inset: 0; z-index: 7; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: #14122ccc; color: #fff; }
@@ -122,6 +124,8 @@
   <div id="hurt"></div><div id="flash"></div><div id="ko"></div>
   <div id="cutin"></div>
   <div id="top"></div>
+  <div id="dscore" hidden><b style="color:var(--mochi)"></b><span></span><b style="color:var(--corn)"></b></div>
+  <div id="carry" hidden></div>
   <div id="tower" hidden><b id="tfloor"></b> <span id="tlives"></span><div id="tgoal"></div><div class="bar"><i id="tbar" style="background:#9b5fd0"></i></div></div>
   <div id="event" hidden></div>
   <canvas id="map" width="240" height="156"></canvas>
@@ -206,6 +210,7 @@
   <h1><span style="color:var(--mochi)">もちたぴ</span> vs <span style="color:var(--corn)">こーん</span> ぬりあい</h1>
   <div id="status">つないでいます…</div>
   <div id="modes-note"></div>
+  <div id="rules-note"></div><div id="rules" class="choices"></div>
   <div id="teams-note"></div><div id="teams" class="choices"></div>
   <div id="weapons-note"></div><div id="weapons" class="choices"></div>
   <div id="kits-note"></div><div id="kits" class="choices"></div>
@@ -968,6 +973,14 @@ function effect([kind, a, b, c, d, t, u, v]) {
   }
   if (kind === "hit") return hitLight(a, b, c, d, t);
   if (kind === "heal") return healLight(a, b, c, t);
+  if (kind === "dpick") { if (joined && a === me.slot) Sound.play(b > 1 ? "take" : "grab"); burst(X(actors[a].x), Z(actors[a].y), b > 1 ? "#ffc928" : "#ff9dbb", b > 1 ? 20 : 7, 3, 130); return; }
+  if (kind === "ddrop") { burst(X(actors[a].x), Z(actors[a].y), "#ff9dbb", 8 + b * 3, 4, 190); return; }
+  if (kind === "dgold" || kind === "dbank") {
+    const gold = kind === "dgold", row = document.createElement("div"); row.textContent = gold ? "★金のおだんごが出た！（3こ分）" : `${nameOf(a)} が ${b}こ とどけた！`;
+    if (gold) { burst(X(a), Z(b), "#ffc928", 26, 5, 240); if (joined) Sound.play("event"); }
+    else { burst(X(actors[a].x), Z(actors[a].y), COLOR[actors[a].team], 12 + b * 4, 5, 230); if (joined && a === me.slot) { row.className = "mine"; Sound.play("point"); cheer(`${b}こ とどけた！`, actors[a].team); } }
+    $("feed").prepend(row); while ($("feed").children.length > 4) $("feed").lastChild.remove(); setTimeout(() => row.remove(), 5000); return;
+  }
   if (kind === "ko") return knockout(a, b, c, d);
   if (kind === "say") return say(a, b, c, d);
   if (kind === "take") {                         // 覚醒の引きつぎ
@@ -1118,6 +1131,27 @@ const gearPool = pool(() => {
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.95, 1, 48).rotateX(-Math.PI / 2), ringMat); ring.position.y = 3; g.add(ring);
   g.userData = { kinds, team, ring, ringMat }; return g;
 });
+// おだんごあつめ：くしにささった3色だんご。陣地には光の柱、持っている人のまわりには、持っている数だけ回る
+const DANGO = ["#ff9dbb", "#ffffff", "#8fce6a"], dangoPool = pool(() => {
+  const g = new THREE.Group(), mats = DANGO.map((c) => lambert(c)), body = new THREE.Group(); g.add(body);
+  mats.forEach((m, i) => { ball(body, 0, 8, 8, 8, 0, 15 + i * 13, 0, m); const r = new THREE.Mesh(sphere, rim); r.scale.setScalar(9.2); r.position.y = 15 + i * 13; body.add(r); });
+  const stick = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 54, 6), lambert("#b98a4e")); stick.position.y = 24; body.add(stick);
+  const light = new THREE.Mesh(new THREE.CylinderGeometry(9, 14, 120, 14, 1, true), glow("#ffd0e0")); light.position.y = 60; light.material.opacity = 0.22; g.add(light);
+  g.userData = { body, mats, light }; return g;
+});
+const heldPool = pool(() => { const m = new THREE.Mesh(sphere, lambert("#ffffff")), r = new THREE.Mesh(sphere, rim); r.scale.setScalar(1.16); m.add(r); m.scale.setScalar(5); return m; });
+const homePool = pool(() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(80, 80, 1, 40, 1, true).translate(0, 0.5, 0), glow("#ffffff")); m.material.side = THREE.DoubleSide; return m; });
+function drawDango(d, s, time) {
+  dangoPool(d ? d.list : [], (o, [id, x, y, z, n]) => {
+    const u = o.userData, gold = n > 1; o.position.set(X(x), z, Z(y)); o.scale.setScalar(gold ? 1.5 : 1);
+    u.body.position.y = 3 + Math.sin(time * 3 + id) * 3; u.body.rotation.set(0.25, time * 1.8 + id, 0);
+    u.mats.forEach((m, i) => m.color.set(gold ? "#ffc928" : DANGO[i])); u.light.material.color.set(gold ? "#ffd84a" : "#ffd0e0");
+  });
+  const held = []; if (d) d.hold.forEach((n, i) => { if (!s.chars[i][3] && !s.chars[i][4]) for (let k = 0; k < n; k++) held.push([i, k, n]); });
+  heldPool(held, (o, [i, k, n]) => { const a = actors[i], t = time * 2.4 + k / n * Math.PI * 2; o.position.set(X(a.x) + Math.cos(t) * 24, a.z + 34, Z(a.y) + Math.sin(t) * 24); o.material.color.set(DANGO[k % 3]); });
+  const mine = me.slot >= 0 ? (me.slot < 4 ? 1 : 2) : 0, full = d && me.slot >= 0 && d.hold[me.slot] > 0;
+  homePool(d ? [1, 2] : [], (o, t) => { const x = t === 1 ? 70 : W - 70, go = full && t === mine; o.position.set(X(x), ground(x, H / 2), 0); o.scale.y = go ? 260 : 14; o.material.color.set(COLOR[t]); o.material.opacity = go ? 0.3 + Math.sin(time * 6) * 0.1 : 0.4; });
+}
 function drawGear(list, time) {
   gearPool(list, (o, [k, x, y, z, team, t]) => {
     const u = o.userData, enemy = me.slot >= 0 && team !== (me.slot < 4 ? 1 : 2);
@@ -1146,6 +1180,8 @@ const keys = {}, stick = new Map();
 let yaw = 0, look = -0.35, jumpKey = false, fire = false, spKey = false, subKey = false, noLock = false, touchDive = false, dragging = false;
 // マウスの固定。通知や Esc で外れることがあるので、試合中にキーかクリックがあれば、そのつど固定しなおす。
 // 外れている間も、カーソルは見せずに、動かした分だけ向きを変える（画面のはしでは回り続ける）
+let lastKey = null, lostBy = "";                                // 窓が外れる直前に押していたキー（原因をさがす手がかりに、お知らせへ出す）
+addEventListener("blur", () => { const ago = lastKey && (performance.now() - lastKey[1]) / 1000; lostBy = ago !== null && ago < 3 ? `直前のキー：${lastKey[0]}` : "直前のキー：なし"; });
 let edge = 0;
 const locked = () => document.pointerLockElement === canvas, fighting = () => joined && snap?.state === "play" && !offer;
 // 窓が選ばれていないときに断られたのは、数えない（もどってきたら、また固定できる）
@@ -1172,7 +1208,7 @@ const canvas = $("view"), FOV = 62, slow = () => camera.fov / FOV;
 const tilt = (d) => { look = Math.max(-1.1, Math.min(0.7, look + d)); };
 canvas.addEventListener("pointerdown", (e) => {
   if (e.pointerType === "mouse") {
-    document.body.classList.remove("touching");                // 指でさわったあとでも、マウスを使えばマウスの操作にもどす
+    stick.clear(); document.body.classList.remove("touching");                // 指でさわったあとでも、マウスを使えばマウスの操作にもどす
     const held = locked() || noLock;   // 画面に入るための最初のクリックでは、サブを投げない
     lock();
     dragging = true;
@@ -1202,8 +1238,8 @@ addEventListener("pointerup", up); addEventListener("pointercancel", up);
 addEventListener("contextmenu", (e) => e.preventDefault());
 addEventListener("keydown", (e) => {
   if (e.target.tagName === "INPUT") { if (!fighting()) return; e.target.blur(); e.preventDefault(); }   // 試合中は、文字の欄にキーをとられないように
-  if (fighting() && (e.key === "Alt" || e.code === "Tab")) e.preventDefault();   // Alt や Tab で、メニューやボタンに移らないように
-  keys[e.code] = true;
+  if (fighting() && (e.key === "Alt" || e.code === "Tab" || e.code === "F10" || e.code === "F6" || e.code === "F7" || e.key === "ContextMenu")) e.preventDefault();   // Alt や Tab で、メニューやボタンに移らないように
+  keys[e.code] = true; lastKey = [e.key === " " ? "スペース" : e.key, performance.now()];
   if (e.code !== "Escape") lock();
   if (e.code === "KeyQ") spKey = true;
   if (e.code === "Space") jumpKey = true;
@@ -1272,7 +1308,7 @@ function sendInput() {
   const step = (v) => Math.round(v * 5) / 5, held = JSON.stringify([step(f), step(r), input.jump, shoot, weapon, kit, input.sub, input.dive, input.sp]);
   const turn = Math.max(Math.abs(Math.sin((aim - sentAim) / 2)) * 2, Math.abs(input.pitch - sentPitch)), now = performance.now();
   // 押しっぱなしのときは、念のため1.5秒ごとに送りなおす（どこかで抜けても、動けないままにならないように）
-  if (held !== lastInput || ((f || r || shoot) && now - sentAt > 1500) || (turn > 0.004 && snap?.state === "play" && now - sentAt >= (shoot || f || r ? 110 : 250))) {
+  if (held !== lastInput || ((f || r || shoot) && now - sentAt > (place === "solo" ? 300 : 1500)) || (turn > 0.004 && snap?.state === "play" && now - sentAt >= (shoot || f || r ? 110 : 250))) {
     lastInput = held; sentAim = aim; sentPitch = input.pitch; sentAt = now; post("input", input);
   }
   spKey = jumpKey = subKey = false;
@@ -1292,13 +1328,14 @@ function choices(id, title, items, first, pick) {
     $(id).appendChild(b);
   });
 }
-let stageNo = -1, teamNo = 0, level = 1, mode = 0;
+let stageNo = -1, teamNo = 0, level = 1, mode = 0, rule = 0;        // rule＝対戦のルール（0 ぬりあい / 2 おだんごあつめ）
 const wish = (more) => post("start", { stage: stageNo, level, mode, ...more });
 // ホームのどちらのボタンから来たかで、あそびかたが決まる（0 対戦 / 1 塔）
 function setMode(v) {
-  mode = v; for (const id of ["stages", "stages-note"]) $(id).hidden = !!v;
-  $("modes-note").textContent = v ? "ぬりぬりタワー：1〜4人で協力。部屋を選んで、すすのおばけをたおして10階まで" : "対戦：4人対4人で、どっちが広く塗れるか";
+  mode = v; for (const id of ["stages", "stages-note", "rules", "rules-note"]) $(id).hidden = v === 1;
+  $("modes-note").textContent = v === 2 ? "おだんごあつめ：拾って、自分の陣地へ運ぼう。先に40こ、または時間切れで多い方の勝ち。やられると全部落とす" : v ? "ぬりぬりタワー：1〜4人で協力。部屋を選んで、すすのおばけをたおして10階まで" : "対戦：4人対4人で、どっちが広く塗れるか";
 }
+choices("rules", "ルール", [["ぬりあい", "広く塗った方の勝ち", 0], ["おだんごあつめ", "たくさん運んだ方の勝ち", 2]], 0, (v) => { rule = v; setMode(v); if (isReady()) wish(); });
 choices("teams", "チーム", [["おまかせ", "人数の少ない方", 0], ["もちたぴ", "専用武器は大爆発のもちもち砲", 1], ["こーん", "専用武器は広い計算ふで", 2]], 0,
   (v) => { teamNo = v; if (joined) post("team", { team: v }); });
 // 初期武器と、買った新武器から選ぶ
@@ -1321,7 +1358,7 @@ choices("levels", "相手の強さ", [["よわい", "ねらいがあまく、ゆ
 // 画面の切りかえ。試合中と結果の間は、どれも出さない
 function show(free) { for (const id of ["home", "shop", "move", "friends"]) $(id).hidden = !free || screen !== id; $("menu").hidden = !free || screen !== "battle"; }
 function go(to) { screen = to; $("note").textContent = ""; show(true); drawShop(); }
-$("tobattle").onclick = () => { setMode(0); go("battle"); }; $("totower").onclick = () => { setMode(1); go("battle"); }; $("toshop").onclick = () => go("shop"); $("shopback").onclick = () => go("home");
+$("tobattle").onclick = () => { setMode(rule); go("battle"); }; $("totower").onclick = () => { setMode(1); go("battle"); }; $("toshop").onclick = () => go("shop"); $("shopback").onclick = () => go("home");
 $("back").onclick = () => { if (joined) { joined = false; reward = null; post("quit"); } waiting = false; go("home"); };
 
 // ---------- ショップ ----------
@@ -1460,13 +1497,14 @@ function frame(now) {
 // 試合のあと：真上から全体を眺め、シーソーで勝敗を見せる。終わったら true
 let finalT = -1, chargeView = 0;
 const COUNT_AT = 2, WIN_AT = 5.5, FINAL_END = 10;
+const KOS = 3;                                                  // 何人たおすと覚醒するか（game.js の AWAKE.kos と同じ）
 function finalScene(dt, result) {
   if (finalT < 0) finalT = 0;
   const before = finalT; finalT += dt;
   if (before < COUNT_AT && finalT >= COUNT_AT) Sound.play("drum");
-  if (before < WIN_AT && finalT >= WIN_AT) { const best = result[0] >= result[1] ? 1 : 2; Sound.play(me.slot >= 0 && (me.slot < 4 ? 1 : 2) !== best ? "lose" : "win"); }
-  if (reward && before < WIN_AT + 1.6 && finalT >= WIN_AT + 1.6 && reward.paint + reward.ko + reward.win) Sound.play("point");
-  const show = finalT < FINAL_END;
+  if (before < WIN_AT && finalT >= WIN_AT) { const best = result[3] || (result[0] >= result[1] ? 1 : 2); Sound.play(me.slot >= 0 && (me.slot < 4 ? 1 : 2) !== best ? "lose" : "win"); }
+  if (reward && before < WIN_AT + 1.6 && finalT >= WIN_AT + 1.6 && reward.paint + reward.ko + reward.win + (reward.dango || 0)) Sound.play("point");
+  const show = finalT < FINAL_END, byDango = result[2] === "dango";
   const tan = Math.tan(31 * Math.PI / 180), above = $("win").offsetHeight + 24, below = $("scale").offsetHeight + 34;
   const height = Math.max(H / 2 * innerHeight / Math.max(120, innerHeight - above - below), W / 2 / camera.aspect) / tan * 1.06;
   const shift = (below - above) / innerHeight * height * tan;
@@ -1480,11 +1518,11 @@ function finalScene(dt, result) {
   $("final").hidden = !show;
   const count = Math.max(0, Math.min(1, (finalT - COUNT_AT) / (WIN_AT - COUNT_AT))), done = finalT >= WIN_AT;
   $("scale").style.visibility = finalT > COUNT_AT - 0.5 ? "visible" : "hidden";
-  [1, 2].forEach((t) => { $("pc" + t).textContent = (result[t - 1] * count).toFixed(1) + "%"; });
-  const side = result[0] >= result[1] ? -1 : 1, after = finalT - WIN_AT;
+  [1, 2].forEach((t) => { $("pc" + t).textContent = byDango ? Math.round(result[t - 1] * count) + "こ" : (result[t - 1] * count).toFixed(1) + "%"; });
+  const side = (result[3] ? result[3] === 1 : result[0] >= result[1]) ? -1 : 1, after = finalT - WIN_AT;
   const angle = done ? side * 9 * (1 - Math.exp(-after * 5) * Math.cos(after * 12)) : Math.sin(finalT * 5) * 5 * Math.min(1, count * 4);
   $("beam").style.transform = `rotate(${angle}deg)`;
-  $("win").textContent = done ? (side < 0 ? "もちたぴの勝ち！" : "こーんの勝ち！") : finalT > 0.8 ? "どっちがたくさんぬった？" : "そこまで！";
+  $("win").textContent = done ? (side < 0 ? "もちたぴの勝ち！" : "こーんの勝ち！") : finalT > 0.8 ? (byDango ? "どっちがたくさんはこんだ？" : "どっちがたくさんぬった？") : "そこまで！";
   $("win").style.color = done ? COLOR[side < 0 ? 1 : 2] : "";
   $("win").style.webkitTextStroke = done ? "2px #1d2340" : "";
   return !show;
@@ -1510,9 +1548,9 @@ function apply(dt, time) {
     a.guns.forEach((g, n) => { g.visible = n === wp && !dive && !rolling; g.rotation.set(0, -face, ARMS[n].kind === 1 ? 0 : pitch * 0.7, "YZX"); g.scale.setScalar(1 + (ARMS[n].kind === 2 ? charge * 0.3 : 0)); });
     if (ARMS[wp].kind === 1) a.guns[wp].position.y = rollerOn ? 0 : 10;
     a.ring.visible = i === me.slot || safe;
-    a.aura.visible = streak >= 2 && !(dive && i !== me.slot);    // 溶けてかくれている間は光らない
+    a.aura.visible = streak >= KOS && !(dive && i !== me.slot);    // 溶けてかくれている間は光らない
     if (a.aura.visible) {
-      a.aura.scale.setScalar((rolling ? 1.5 : 1) * Math.min(1.6, 1 + (streak - 2) * 0.08) * (1 + Math.sin(time * 7 + i) * 0.07));
+      a.aura.scale.setScalar((rolling ? 1.5 : 1) * Math.min(1.6, 1 + (streak - KOS) * 0.08) * (1 + Math.sin(time * 7 + i) * 0.07));
       if (!dead && (a.spark -= dt) <= 0) {                       // 立ちのぼる光のつぶ
         a.spark = 0.09;
         const m = new THREE.Mesh(sphere, glow(COLOR[a.team])), t = Math.random() * 7;
@@ -1534,7 +1572,7 @@ function apply(dt, time) {
   });
 
   updateShots(s, time); hearSelf(s, dt, playing);
-  drawGear(s.gear || [], time);
+  drawGear(s.gear || [], time); drawDango(s.state === "play" ? s.dango : null, s, time);
   turretPool(s.turrets, (o, [x, y, aim, z, hp]) => { o.position.set(X(x), z, Z(y)); o.userData.head.rotation.y = -aim; o.userData.bar(s.state !== "result", hp); });
   fallPool(s.falls, (o, [x, y, t]) => { o.position.set(X(x), ground(x, y), Z(y)); o.userData.ball.position.y = 30 + t * 260; });
   const ev = s.event;
@@ -1581,7 +1619,7 @@ function apply(dt, time) {
   const away = fight && !document.hasFocus(), loose = fight && !locked() && !noLock && !document.body.classList.contains("touching") && !matchMedia("(pointer: coarse)").matches;
   freeAt = loose ? freeAt + dt : 0;
   $("away").hidden = !away && freeAt < 1.5;
-  $("away").lastChild.textContent = away ? "ほかの窓が選ばれているので、キーがきかなくなっています" : "マウスを画面の中に固定します";              // ほかの窓が選ばれるとキーが届かない。気づけるように知らせる
+  $("away").lastChild.textContent = away ? `キーがほかの窓に行っています（${lostBy || "直前のキー：なし"}）` : "マウスを画面の中に固定します";              // ほかの窓が選ばれるとキーが届かない。気づけるように知らせる
   updateGuide(playing && !c[3] && !c[4] && !c[13], c, a);
   drawTower(s, dt, playing, k, time);
   const watching = over && (s.tower ? resultT < 6 : !finalScene(dt, s.result));
@@ -1598,8 +1636,11 @@ function apply(dt, time) {
     let text = !joined ? "チームとぶきを選んで参加しよう（足りない分はCPU）" : team ? `あなたは ${TEAM[team]}チーム${teamNo && teamNo !== team ? `（${TEAM[teamNo]}は満員です）` : ""} ／ 参加中：${members}` : "満員なので観戦中です";
     if (joined && me.slot >= 0 && people.length > 1) text += `\n全員が「${s.result ? "もう一回" : "試合スタート"}」を押すと始まります（${people.length - wait.length}/${people.length}人）　待っている人：${wait.map((x) => x[7]).join("、")}`;
     if (joined && people.some((x) => x[17] === 2)) text += `\nぬりぬりタワーに行きたい人：${people.filter((x) => x[17] === 2).map((x) => x[7]).join("、")}（多い方のあそびかたになります）`;
-    if (joined && reward) text = `＋${reward.paint + reward.ko + reward.win}ポイント！（塗り ${reward.paint}・たおした ${reward.ko}・勝ち ${reward.win}）\n` + text;
-    if (joined && s.result) text = `${s.result[0] > s.result[1] ? "もちたぴ" : "こーん"}の勝ち！　もちたぴ ${s.result[0].toFixed(1)}%　こーん ${s.result[1].toFixed(1)}%\n` + text;
+    if (joined && people.length > 1 && people.some((x) => x[17] === 3)) text += `\nおだんごあつめをやりたい人：${people.filter((x) => x[17] === 3).map((x) => x[7]).join("、")}（多い方のあそびかたになります）`;
+    if (joined && reward) text = `＋${reward.paint + reward.ko + reward.win + (reward.dango || 0)}ポイント！（塗り ${reward.paint}・${reward.dango ? `おだんご ${reward.dango}・` : ""}たおした ${reward.ko}・勝ち ${reward.win}）\n` + text;
+    const byDango = s.result?.[2] === "dango";
+    if (joined && byDango) text = `${TEAM[s.result[3]]}の勝ち！　もちたぴ ${s.result[0]}こ　こーん ${s.result[1]}こ${s.result[0] === s.result[1] ? "（同じ数なので、広く塗った方の勝ち）" : ""}\n` + text;
+    else if (joined && s.result) text = `${s.result[0] > s.result[1] ? "もちたぴ" : "こーん"}の勝ち！　もちたぴ ${s.result[0].toFixed(1)}%　こーん ${s.result[1].toFixed(1)}%\n` + text;
     $("status").textContent = text; $("status").style.whiteSpace = "pre-line";
     if (document.pointerLockElement) document.exitPointerLock();
     fire = dragging = false;
@@ -1607,10 +1648,14 @@ function apply(dt, time) {
   }
   const t = Math.ceil(s.time);
   $("top").textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+  const dan = s.dango, hold = dan && me.slot >= 0 ? dan.hold[me.slot] : 0;
+  $("dscore").hidden = !dan; $("carry").hidden = !hold || !!c[3];
+  if (dan) { const [p, q, v] = $("dscore").children; p.textContent = dan.score[0]; q.textContent = `おだんご（先に${dan.goal}こ）`; v.textContent = dan.score[1]; }
+  if (hold) $("carry").textContent = `おだんご ×${hold}　${hold >= 5 ? "もう持てない！ " : ""}光っている自分の陣地へ運ぼう`;
   $("event").hidden = !ev;
   if (ev) $("event").textContent = EVENT[ev[0]];
   $("msg").textContent = c[3] > 99 ? "やられた！ なかまが次の階へ行けば復活" : c[3] ? `${killer} にやられた！ ${c[3]}` : "";
-  const awake = c[16] >= 2, max = c[18];
+  const awake = c[16] >= KOS, max = c[18];
   const left = c[3] ? 0 : Math.max(0, c[11] / max);
   $("hp").style.width = left * 100 + "%"; $("hpn").textContent = `HP ${c[3] ? 0 : c[11]} / ${max}`;
   hurt = Math.max(0, hurt - dt);                               // 減るほど画面のまわりが赤くなり、当たった瞬間は強く光る
@@ -1628,9 +1673,9 @@ function apply(dt, time) {
   $("awake").hidden = !c[16] || !!c[3];
   $("awake").className = awake ? "on" : "";
   $("awake").style.background = awake ? (mine < 4 ? "#0b6fc4" : "#b37a00") : "";
-  $("awake").textContent = awake ? `★ 覚醒 Lv${c[16] - 1} ★` : "あと1人で覚醒！";
+  $("awake").textContent = awake ? `★ 覚醒 Lv${c[16] - KOS + 1} ★` : `あと${KOS - c[16]}人で覚醒！`;
   $("aura").hidden = !awake || !!c[3];
-  $("aura").style.boxShadow = `inset 0 0 ${Math.min(130, 60 + c[16] * 8)}px 14px ${COLOR[mine < 4 ? 1 : 2]}`;
+  $("aura").style.boxShadow = `inset 0 0 ${Math.min(130, 52 + c[16] * 8)}px 14px ${COLOR[mine < 4 ? 1 : 2]}`;
   $("tea").style.width = c[6] + "%";
   // インク（エネルギー）が半分を切ったら照準のそばに残りを出し、1発分もなければ大きく知らせる
   const gun = Stage.arm(c[8], mine < 4 ? 1 : 2), need = gun.kind === 2 ? 6 : gun.cost, out = dried = c[20] < need || (dried && c[20] < need + 10), ink_ = !c[3] && !c[13] && ev?.[0] !== "rain";
@@ -1654,6 +1699,10 @@ function apply(dt, time) {
   for (const [x, y] of Stage.current.pads) spot(x, y, Stage.PAD, "#ff7aa8");
   mapCtx.fillStyle = Stage.current.wall;
   for (const [x, y, ww, hh] of Stage.current.walls) mapCtx.fillRect(x * MAP, y * MAP, ww * MAP, hh * MAP);
+  if (s.dango) {
+    const bx = (mine < 4 ? 70 : W - 70) * MAP; mapCtx.strokeStyle = COLOR[mine < 4 ? 1 : 2]; mapCtx.lineWidth = 3; mapCtx.beginPath(); mapCtx.arc(bx, 78, 80 * MAP, 0, 7); mapCtx.stroke(); mapCtx.lineWidth = 1;
+    for (const [, x, y, , n] of s.dango.list) { mapCtx.beginPath(); mapCtx.arc(x * MAP, y * MAP, n > 1 ? 7 : 4, 0, 7); mapCtx.fillStyle = n > 1 ? "#ffc928" : "#ff5f9d"; mapCtx.fill(); mapCtx.strokeStyle = "#1d2340"; mapCtx.stroke(); }
+  }
   s.chars.forEach((o, i) => {
     if (o[3] || (i >= 4) !== (mine >= 4)) return;
     mapCtx.beginPath(); mapCtx.arc(o[0] * MAP, o[1] * MAP, i === mine ? 6 : 4, 0, 7);

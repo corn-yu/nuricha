@@ -214,7 +214,7 @@ module.exports = (g) => {
     // 「ゆかをぬれ」の部屋では、線でしか塗れないストロー系だけ、太く塗れる
     wide: (c) => T && T.goal === "paint" && !c.foe && g.kind(c) === 2 ? STRAW : 1,
     // 目ざめ：1枚ごとに覚醒Lvが1上がった状態で出てくる
-    rise(c) { const n = chips(c, "awake"); if (n) { c.awake = true; c.streak = 1 + n; } },
+    rise(c) { const n = chips(c, "awake"); if (n) { c.awake = true; c.streak = 2 + n; } },
     felled(f, who) {                                           // 敵をたおした
       if (f.gone) return; f.gone = true; f.hp = 0;
       g.fx.push(["puff", f.x | 0, f.y | 0, f.big]);
