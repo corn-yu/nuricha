@@ -18,7 +18,7 @@
   #bars { position: absolute; left: 14px; bottom: 14px; width: 230px; font-size: 13px; }
   .bar { height: 14px; border: 2px solid var(--ink); border-radius: 99px; background: #fff; overflow: hidden; margin-bottom: 4px; }
   .bar i { display: block; height: 100%; width: 0; }
-  #wname { background: #fffc; border-radius: 8px; padding: 2px 8px; display: inline-block; margin-bottom: 4px; }
+  #wname { background: #fffc; border-radius: 8px; padding: 2px 8px; width: fit-content; margin-bottom: 4px; }
   #cross { position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px; border: 3px solid var(--ink); border-radius: 50%; }
   #charge { position: absolute; left: 50%; top: 50%; width: 92px; height: 92px; margin: -46px; border-radius: 50%;
     -webkit-mask: radial-gradient(transparent 33px, #000 34px); mask: radial-gradient(transparent 33px, #000 34px); }
@@ -27,7 +27,8 @@
   #charged.full { background: #ff5f6d; color: #fff; font-size: 24px; }
   #awake { position: absolute; left: 14px; bottom: 168px; background: #fffd; border: 3px solid var(--ink); border-radius: 99px; padding: 2px 14px; font-size: 15px; }
   #awake.on { color: #fff; font-size: 20px; box-shadow: 0 0 18px 6px currentColor; }
-  #aura { position: absolute; inset: 0; }
+  #aura, #hurt { position: absolute; inset: 0; }
+  #hurt { background: radial-gradient(ellipse at center, transparent 42%, #ff2038 125%); opacity: 0; }
   #map { position: absolute; right: 10px; top: 10px; width: 180px; height: 117px; border: 3px solid var(--ink); border-radius: 8px; background: #e6e2d6; }
   #msg { position: absolute; top: 34%; width: 100%; text-align: center; font-size: 34px; text-shadow: 0 0 8px #fff, 0 0 8px #fff; }
   #feed { position: absolute; left: 14px; top: 14px; font-size: 14px; line-height: 1.9; }
@@ -60,6 +61,7 @@
 <body>
 <canvas id="view"></canvas>
 <div id="hud" hidden>
+  <div id="hurt"></div>
   <div id="top"></div>
   <div id="event" hidden></div>
   <canvas id="map" width="240" height="156"></canvas>
@@ -72,7 +74,7 @@
   <div id="feed"></div>
   <div id="bars">
     <div id="wname"></div>
-    HP<div class="bar"><i id="hp" style="background:#ff5f6d"></i></div>
+    <span id="hpn">HP</span><div class="bar"><i id="hp" style="background:#ff5f6d"></i></div>
     <span id="enl">もちエネルギー</span><div class="bar"><i id="tea" style="background:#5cbf4a"></i></div>
     <span id="spl">SP</span><div class="bar"><i id="sp" style="background:#9b5fd0"></i></div>
   </div>
@@ -96,6 +98,7 @@
   <div id="teams-note"></div><div id="teams" class="choices"></div>
   <div id="weapons-note"></div><div id="weapons" class="choices"></div>
   <div id="stages-note"></div><div id="stages" class="choices"></div>
+  <div id="levels-note"></div><div id="levels" class="choices"></div>
   <input id="name" maxlength="8" placeholder="なまえ">
   <button id="go" disabled>じゅんび中…</button>
   <div id="help">移動 WASD ／ 上下左右を向く マウス（または矢印キー）／ こうげき 右クリック ／ ジャンプ スペース<br>
@@ -207,6 +210,23 @@ function buildStage(n) {
 }
 buildStage(0);
 
+// 頭の上のHPバー。遠くでも読めるように、離れるほど大きくする
+function hpBar(parent, y) {
+  const make = (color, order) => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ color, depthTest: false, fog: false }));
+    s.position.y = y; s.renderOrder = order; parent.add(s); return s;
+  };
+  const back = make("#1d2340", 10), fill = make("#ffffff", 11), at = new THREE.Vector3();
+  return (show, rate, color) => {
+    back.visible = show; fill.visible = show && rate > 0;
+    if (!show) return;
+    const k = Math.max(1, Math.min(2.6, camera.position.distanceTo(parent.getWorldPosition(at)) / 330)), w = 34 * k;
+    back.scale.set(w + 3 * k, 7.5 * k, 1); fill.scale.set(w * rate, 4.5 * k, 1);
+    fill.center.set(0.5 / Math.max(rate, 0.01), 0.5);          // 左はしをそろえて、右から減らす
+    fill.material.color.set(color || (rate > 0.6 ? "#4fc95a" : rate > 0.3 ? "#ff9d2e" : "#ff3348"));
+  };
+}
+
 // ---------- キャラ ----------
 const sphere = new THREE.SphereGeometry(1, 24, 18);
 function ball(parent, color, sx, sy, sz, x, y, z, mat) {
@@ -286,9 +306,16 @@ const actors = Array.from({ length: 8 }, (_, n) => {
   light(sphere, 0.3).scale.set(25, 27, 25); light(sphere, 0.16).scale.set(32, 36, 32);
   const halo = light(new THREE.RingGeometry(26, 40, 40), 0.6); halo.rotation.x = -Math.PI / 2; halo.position.y = -18;
   aura.position.y = 20; aura.visible = false;
+  // 減ったHPの分だけ、体に相手の色がつく
+  const stains = [[2.6, 0.2], [-2.4, -0.1], [0.7, 0.3], [3.1, 0.6], [-0.8, 0], [2, -0.3]].map(([t, up]) => {
+    const [rx, ry, rz, y] = team === 1 ? [15.5, 13, 15.5, 16] : [12.5, 15.5, 14, 24], flat = Math.cos(up);
+    const m = ball(model, COLOR[3 - team], 6, 5, 6, Math.cos(t) * flat * rx * 0.8, y + Math.sin(up) * ry * 0.8, Math.sin(t) * flat * rz * 0.8);
+    m.visible = false; return m;
+  });
+  const bar = hpBar(root, 41);
   const speech = label(1024); speech.position.y = 68; speech.visible = false;
   root.add(spin, tag, ring, aura, speech, ...guns); scene.add(root);
-  return { root, spin, model, tag, guns, big, ring, aura, speech, sayT: 0, spark: 0, team, x: 0, y: 0, z: 0, aim: 0, first: true };
+  return { root, spin, model, tag, guns, big, ring, aura, speech, stains, bar, hp: 100, hit: 0, sayT: 0, spark: 0, team, x: 0, y: 0, z: 0, aim: 0, first: true };
 });
 
 // ---------- 通信 ----------
@@ -341,7 +368,7 @@ function burst(x, z, color, n, size, speed) {
     add(m, 0.8, (e, dt) => { v.y -= 500 * dt; m.position.addScaledVector(v, dt); m.material.opacity = e.life / e.max; });
   }
 }
-let shake = 0, killer = "";
+let shake = 0, killer = "", hurt = 0;
 const nameOf = (i) => i < 0 ? "巨大もち" : i === me.slot ? "あなた" : snap?.chars[i][7] || `${TEAM[i < 4 ? 1 : 2]}CPU${i % 4 + 1}`;
 function knockout(victim, by) {
   const row = document.createElement("div"), mine = victim === me.slot || by === me.slot;
@@ -371,6 +398,11 @@ function say(who, first, n) {
 function effect([kind, a, b, c, d, t, u, v]) {
   if (kind === "ko") return knockout(a, b);
   if (kind === "say") return say(a, b, c);
+  if (kind === "break") {
+    burst(X(a), Z(b), "#ff9d2e", 26, 6, 220); burst(X(a), Z(b), "#1d2340", 12, 5, 170);
+    const row = document.createElement("div"); row.textContent = "計算された機械 がこわれた！";
+    $("feed").prepend(row); setTimeout(() => row.remove(), 5000); return;
+  }
   if (kind === "boom") {
     const m = new THREE.Mesh(sphere, glow(COLOR[d]));
     m.position.set(X(a), 10 + ground(a, b), Z(b));
@@ -404,15 +436,87 @@ function pool(make) {
     list.forEach((o, i) => { o.visible = i < items.length; if (o.visible) apply(o, items[i]); });
   };
 }
-const shotMats = [null, lambert(COLOR[1]), lambert(COLOR[2])];
-const shotPool = pool(() => new THREE.Mesh(sphere, shotMats[1]));
+// 弾：位置は1秒に15回届くので、間は速さから計算してなめらかに動かす。黒いふちと、飛んできた方へのびる尾をつける
+const shotMats = [null, lambert(COLOR[1]), lambert(COLOR[2])], tailMats = [null, glow(COLOR[1]), glow(COLOR[2])];
+const rim = new THREE.MeshBasicMaterial({ color: "#1d2340", side: THREE.BackSide });
+const tailGeo = new THREE.CylinderGeometry(0.1, 0.9, 1, 10, 1, true).translate(0, 0.5, 0), UP = new THREE.Vector3(0, 1, 0);
+tailMats.forEach((m) => { if (m) m.opacity = 0.55; });
+const flying = new Map(), spare = [];
+let seen = null, seenAt = 0;
+function makeShot() {
+  const root = new THREE.Group(), core = new THREE.Mesh(sphere, shotMats[1]), edge = new THREE.Mesh(sphere, rim), tail = new THREE.Mesh(tailGeo, tailMats[1]);
+  edge.scale.setScalar(1.22); core.add(edge); root.add(core, tail); scene.add(root);
+  return { root, core, tail, v: new THREE.Vector3(), at: new THREE.Vector3() };
+}
+// 弾の落ちる場所。start と v は画面の座標、step ごとの点も返す
+function fall(start, v, g, step = 0.02) {
+  const p = start.clone(), u = v.clone(), path = [];
+  for (let i = 0; i < 150; i++) {
+    u.y -= g * step; p.addScaledVector(u, step); path.push(p.clone());
+    if (p.y <= ground(p.x + W / 2, p.z + H / 2) || Stage.blocked(p.x + W / 2, p.z + H / 2, p.y)) break;
+  }
+  return path;
+}
+function updateShots(s, now) {
+  if (s !== seen) {
+    const gap = seen ? seen.time - s.time : 0, ids = new Set();
+    for (const [id, x, y, z, size, team] of s.shots) {
+      ids.add(id);
+      let f = flying.get(id);
+      const fresh = !f;
+      if (fresh) { f = spare.pop() || makeShot(); f.v.set(0, 0, 0); f.root.visible = true; flying.set(id, f); }
+      const next = new THREE.Vector3(X(x), z, Z(y));
+      if (!fresh && gap > 0.01) f.v.copy(next).sub(f.at).divideScalar(gap);
+      f.at.copy(next); f.size = size; f.team = team;
+      f.core.material = shotMats[team]; f.tail.material = tailMats[team]; f.core.scale.setScalar(size * 1.1);
+      const sp = f.v.length();
+      f.tail.visible = sp > 1;
+      if (f.tail.visible) { f.tail.quaternion.setFromUnitVectors(UP, f.v.clone().divideScalar(-sp)); f.tail.scale.set(size, sp * 0.17, size); }
+      f.mark = size >= 9 && sp > 1 ? fall(f.at, f.v, Stage.BALL[size > 12 ? 4 : 3].g).at(-1) : null;
+    }
+    for (const [id, f] of flying) if (!ids.has(id)) { f.root.visible = false; flying.delete(id); spare.push(f); }
+    seen = s; seenAt = now;
+  }
+  const ahead = Math.min(0.12, now - seenAt), mine = me.slot >= 4 ? 2 : 1;
+  for (const f of flying.values()) f.root.position.copy(f.at).addScaledVector(f.v, ahead);
+  // 大きな弾は、落ちる場所を輪で知らせる。敵のものは赤
+  markPool([...flying.values()].filter((f) => f.mark), (o, f) => {
+    o.position.set(f.mark.x, Math.max(f.mark.y, 0) + 3, f.mark.z); o.scale.setScalar(f.size > 12 ? Stage.BALL[4].blast : 36);
+    o.material.color.set(joined && f.team !== mine ? "#ff2038" : COLOR[f.team]); o.material.opacity = 0.6 + Math.sin(now * 14) * 0.25;
+  });
+}
+const flatRing = () => { const m = new THREE.Mesh(new THREE.RingGeometry(0.88, 1, 40).rotateX(-Math.PI / 2), glow("#ffffff")); m.material.depthTest = false; return m; };
+const markPool = pool(flatRing);
+
+// 自分のねらい：弾が通る道すじを点で、落ちる場所を輪で見せる
+const guide = new THREE.InstancedMesh(sphere, glow("#ffffff"), 26), goal = flatRing(), dot = new THREE.Matrix4();
+guide.material.color.set("#1d2340"); guide.material.opacity = 0.6; guide.frustumCulled = false; goal.material.color.set("#1d2340");
+const fan = new THREE.Mesh(new THREE.RingGeometry(18, Stage.FAN.reach, 24, 1, -Stage.FAN.half, Stage.FAN.half * 2).rotateX(-Math.PI / 2), glow("#1d2340"));
+fan.material.opacity = 0.16; scene.add(guide, goal, fan);
+function updateGuide(show, c, a) {
+  const w = show ? c[8] : -1, pen = w === 4 && me.slot > 3;
+  fan.visible = pen; guide.visible = goal.visible = show && !pen;
+  if (pen) { fan.position.set(X(a.x), a.z + 5, Z(a.y)); fan.rotation.y = -yaw; }
+  if (!guide.visible) return;
+  const pitch = aimPitch(), dir = new THREE.Vector3(Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch), Math.sin(yaw) * Math.cos(pitch));
+  const from = new THREE.Vector3(X(a.x), a.z + 18, Z(a.y)), b = Stage.BALL[w];
+  let path = b ? fall(from, dir.clone().multiplyScalar(b.v), b.g) : fall(from, dir, 0, 8);
+  if (!b) path = path.slice(0, Math.ceil((180 + 340 * c[9]) / 8));     // ストロー：ためた分だけのびる
+  const n = guide.count;
+  for (let i = 0; i < n; i++) {
+    const p = path[Math.min(path.length - 1, Math.floor((i + 1) / n * path.length))], k = 1.3 + i / n * 1.6;
+    guide.setMatrixAt(i, dot.makeScale(k, k, k).setPosition(p));
+  }
+  guide.instanceMatrix.needsUpdate = true;
+  const end = path.at(-1); goal.position.set(end.x, end.y + 3, end.z); goal.scale.setScalar(w === 4 ? Stage.BALL[4].blast : w === 3 ? 34 : 13);
+}
 const turretPool = pool(() => {                 // 計算された機械
   const g = new THREE.Group();
   box(22, 6, 22, "#14205a", 0, 3, 0, g); box(4, 14, 4, "#8d7760", 0, 12, 0, g);
   const head = new THREE.Group(); head.position.y = 24; g.add(head);
   box(20, 14, 18, "#ffc83d", 0, 0, 0, head); box(16, 5, 5, "#1d2340", 16, 0, 0, head);
   box(2, 6, 12, "#5cbf4a", 10.5, 3, 0, head); box(1, 9, 1, "#1d2340", -5, 11, 0, head); ball(head, "#ff5f6d", 3, 3, 3, -5, 16, 0);
-  g.userData.head = head; return g;
+  g.userData.head = head; g.userData.bar = hpBar(g, 58); return g;
 });
 const fallPool = pool(() => {
   const g = new THREE.Group();
@@ -518,16 +622,19 @@ function choices(id, title, items, first, pick) {
     $(id).appendChild(b);
   });
 }
-let stageNo = -1, teamNo = 0;
+let stageNo = -1, teamNo = 0, level = 1;
 choices("teams", "チーム", [["おまかせ", "人数の少ない方", 0], ["もちたぴ", "専用武器は大爆発のもちもち砲", 1], ["こーん", "専用武器は広い計算ふで", 2]], 0,
   (v) => { teamNo = v; if (joined) post("team", { team: v }); });
 choices("weapons", "ぶき", WEAPON.map((w, i) => [...w, i]), 0, (v) => { weapon = v; });
-choices("stages", "ステージ", [["おまかせ", "毎回ちがうステージ", -1], ...Stage.list.map((x, i) => [x.name, x.note, i])], -1, (v) => { stageNo = v; });
+choices("stages", "ステージ", [["おまかせ", "毎回ちがうステージ", -1], ...Stage.list.map((x, i) => [x.name, x.note, i])], -1, (v) => { stageNo = v; if (isReady()) post("start", { stage: v, level }); });
+choices("levels", "CPUの強さ", [["よわい", "ねらいがあまく、ゆっくり", 0], ["ふつう", "いい勝負", 1], ["つよい", "動きを読んで撃ち、あぶないと逃げて回復", 2]], 1,
+  (v) => { level = v; if (isReady()) post("start", { stage: stageNo, level }); });
+const isReady = () => !!snap?.chars[me.slot]?.[17];
 function enter() {
   waiting = source.readyState !== 1;                           // まだつながっていなければ、つながったときに入る
   if (waiting) { $("go").textContent = "つながったら入ります…"; return; }
   if (!joined) { joined = true; lastInput = ""; post("join", { name: $("name").value, weapon, team: teamNo }); }
-  else post("start", { stage: stageNo });
+  else post("start", { stage: stageNo, level, ready: !isReady() });       // もう一度押すと取り消し
 }
 $("go").onclick = enter; $("go").disabled = false; $("go").textContent = "参加する";
 
@@ -581,7 +688,8 @@ function finalScene(dt, result) {
   camera.position.lerp(new THREE.Vector3(0, height, shift), k);
   const top = new THREE.Object3D(); top.rotation.x = -Math.PI / 2;
   camera.quaternion.copy(from).slerp(top.quaternion, k);
-  actors.forEach((a) => { a.tag.visible = a.ring.visible = a.speech.visible = false; });
+  actors.forEach((a) => { a.tag.visible = a.ring.visible = a.speech.visible = false; a.bar(false); });
+  markPool([], () => {});
   $("final").hidden = !show;
   const count = Math.max(0, Math.min(1, (finalT - COUNT_AT) / (WIN_AT - COUNT_AT))), done = finalT >= WIN_AT;
   $("scale").style.visibility = finalT > COUNT_AT - 0.5 ? "visible" : "hidden";
@@ -599,7 +707,7 @@ function apply(dt, time) {
   const s = snap, playing = joined && s.state === "play", k = Math.min(1, dt * 16);
   const mine = me.slot >= 0 ? me.slot : 0;
   s.chars.forEach((c, i) => {
-    const [x, y, aim, dead, dive, safe, , name, wp, charge, rollerOn, hp, , rolling, z, pitch, streak] = c, a = actors[i];
+    const [x, y, aim, dead, dive, safe, , , wp, charge, rollerOn, hp, , rolling, z, pitch, streak] = c, a = actors[i];
     if (a.first || Math.hypot(x - a.x, y - a.y) > 80) { a.x = x; a.y = y; a.z = z; a.first = false; }
     a.x += (x - a.x) * k; a.y += (y - a.y) * k; a.z += (z - a.z) * k;
     const moving = Math.hypot(x - a.x, y - a.y) > 1;
@@ -625,13 +733,20 @@ function apply(dt, time) {
         add(m, 0.8, (e, d) => { m.position.y += 70 * d; m.material.opacity = e.life / e.max; });
       }
     }
+    // HPバー・体の汚れ・当たった瞬間のふくらみ。溶けてかくれている敵のバーは出さない
+    const health = Math.max(0, Math.min(1, hp / (streak >= 2 ? 180 : 100))), hidden = dive && i !== me.slot && !(me.slot >= 0 && (i < 4) === (me.slot < 4));
+    if (!dead && hp < a.hp - 7) { a.hit = 0.16; if (i === me.slot) hurt = 0.55; }
+    a.hp = dead ? 100 : hp; a.hit -= dt;
+    if (a.hit > 0) a.spin.scale.multiplyScalar(1.18);
+    a.bar(!dead && !hidden, rolling ? rolling / 2 : health, rolling ? "#ff7aa8" : null);
+    a.stains.forEach((m, n) => { m.visible = !rolling && (1 - health) * 7 >= n + 1; });
     a.sayT -= dt; a.speech.visible = a.sayT > 0;
     a.tag.visible = !dive || i === me.slot;
     a.tag.userData.set(i === me.slot ? "▼あなた" : nameOf(i), COLOR[a.team]);
   });
 
-  shotPool(s.shots, (o, [, x, y, z, size, team]) => { o.material = shotMats[team]; o.position.set(X(x), z, Z(y)); o.scale.setScalar(size); });
-  turretPool(s.turrets, (o, [x, y, aim, z]) => { o.position.set(X(x), z, Z(y)); o.userData.head.rotation.y = -aim; });
+  updateShots(s, time);
+  turretPool(s.turrets, (o, [x, y, aim, z, hp]) => { o.position.set(X(x), z, Z(y)); o.userData.head.rotation.y = -aim; o.userData.bar(s.state !== "result", hp); });
   fallPool(s.falls, (o, [x, y, t]) => { o.position.set(X(x), ground(x, y), Z(y)); o.userData.ball.position.y = 30 + t * 260; });
   const ev = s.event;
   rain.visible = !!ev && ev[0] === "rain";
@@ -656,16 +771,19 @@ function apply(dt, time) {
     camera.position.set(cx + jitter(), cy + jitter(), cz + jitter());
     camera.lookAt(camera.position.x + dx * flat, camera.position.y + up, camera.position.z + dz * flat);
   }
+  updateGuide(playing && !c[3] && !c[4] && !c[13], c, a);
   const watching = over && !finalScene(dt, s.result);
 
   $("menu").hidden = playing || !!watching;
   if (s.state !== "result" && finalT >= 0) { finalT = -1; $("final").hidden = true; scene.fog.near = 1200; scene.fog.far = 3000; }
   $("hud").hidden = !playing;
   if (!playing) {
-    $("go").textContent = !joined ? "参加する" : s.result ? "もう一回" : "試合スタート";
+    const people = s.chars.filter((x) => x[7]), wait = people.filter((x) => !x[17]);
+    if (!waiting) $("go").textContent = !joined ? "参加する" : isReady() ? "準備OK！（押すと取り消し）" : s.result ? "もう一回" : "試合スタート";
     const team = me.slot < 0 ? 0 : me.slot < 4 ? 1 : 2;
     const members = s.chars.map((x, i) => x[7] ? `${x[7]}(${TEAM[i < 4 ? 1 : 2]})` : null).filter(Boolean).join("、");
     let text = !joined ? "チームとぶきを選んで参加しよう（足りない分はCPU）" : team ? `あなたは ${TEAM[team]}チーム${teamNo && teamNo !== team ? `（${TEAM[teamNo]}は満員です）` : ""} ／ 参加中：${members}` : "満員なので観戦中です";
+    if (joined && me.slot >= 0 && people.length > 1) text += `\n全員が「${s.result ? "もう一回" : "試合スタート"}」を押すと始まります（${people.length - wait.length}/${people.length}人）　待っている人：${wait.map((x) => x[7]).join("、")}`;
     if (joined && s.result) text = `${s.result[0] > s.result[1] ? "もちたぴ" : "こーん"}の勝ち！　もちたぴ ${s.result[0].toFixed(1)}%　こーん ${s.result[1].toFixed(1)}%\n` + text;
     $("status").textContent = text; $("status").style.whiteSpace = "pre-line";
     if (document.pointerLockElement) document.exitPointerLock();
@@ -678,7 +796,10 @@ function apply(dt, time) {
   if (ev) $("event").textContent = EVENT[ev[0]];
   $("msg").textContent = c[3] ? `${killer} にやられた！ ${c[3]}` : "";
   const awake = c[16] >= 2, max = awake ? 180 : 100;
-  $("hp").style.width = Math.max(0, c[11] / max * 100) + "%";
+  const left = c[3] ? 0 : Math.max(0, c[11] / max);
+  $("hp").style.width = left * 100 + "%"; $("hpn").textContent = `HP ${c[3] ? 0 : c[11]} / ${max}`;
+  hurt = Math.max(0, hurt - dt);                               // 減るほど画面のまわりが赤くなり、当たった瞬間は強く光る
+  $("hurt").style.opacity = c[3] ? 0 : Math.min(1, Math.max(0, 0.75 - left) * 1.1 + hurt + (left < 0.3 ? Math.sin(time * 8) * 0.12 : 0));
   // ストロー鉄砲：照準のまわりの輪がたまり、いっぱいになると赤くなる
   const loading = c[8] === 2 && c[9] > 0 && !c[3], full = c[9] >= 1;
   $("charge").hidden = $("charged").hidden = !loading;
