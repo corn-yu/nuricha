@@ -264,7 +264,7 @@ function damage(c, amount, team, who) {
       who.calm = 0;
       who.streak = take ? level : who.streak + 1; who.did.ko++;
       if (take) fx.push(["take", slots.indexOf(who), level - AWAKE.kos + 1]);
-      if (who.awake) { who.hp = fullHp(who); say(who, 0); }   // Lv が上がり、全回復
+      if (who.awake) { who.hp = fullHp(who); who.tea = 100; say(who, 0); }   // Lv が上がり、HPもエネルギーも全回復
       else if (who.streak >= AWAKE.kos) { who.awake = true; who.hp = fullHp(who); who.tea = 100; say(who, 1); }
     }
   }
@@ -1122,6 +1122,7 @@ module.exports = (g) => {
       if (!who || who.foe) return;
       who.did.ko++; who.gauge = Math.min(g.SP_NEED, who.gauge + 25 * who.b.sp);
       who.hp = Math.min(g.fullHp(who), who.hp + 12 * chips(who, "drain") + (!who.awake ? 0 : f.big ? 1e6 : 20));   // 覚醒中：大きな敵なら全回復、小さな敵なら少し
+      if (who.awake) who.tea = Math.min(100, who.tea + (f.big ? 100 : 20));   // エネルギーも同じように
       g.paint(f.x, f.y, 30 + f.big, who.team, who);
       if (Math.random() < 0.35 * chips(who, "boom")) T.bang.push([f.x, f.y, who]);
     },

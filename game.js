@@ -261,7 +261,7 @@ function damage(c, amount, team, who) {
       who.calm = 0;
       who.streak = take ? level : who.streak + 1; who.did.ko++;
       if (take) fx.push(["take", slots.indexOf(who), level - AWAKE.kos + 1]);
-      if (who.awake) { who.hp = fullHp(who); say(who, 0); }   // Lv が上がり、全回復
+      if (who.awake) { who.hp = fullHp(who); who.tea = 100; say(who, 0); }   // Lv が上がり、HPもエネルギーも全回復
       else if (who.streak >= AWAKE.kos) { who.awake = true; who.hp = fullHp(who); who.tea = 100; say(who, 1); }
     }
   }
