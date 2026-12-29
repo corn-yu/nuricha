@@ -658,4 +658,6 @@ function connect(send) {
     },
   };
 }
-module.exports = { connect, useStore: (s) => { store = s; } };
+// 試合中でも、結果を見せている間でもないか
+const idle = () => state !== "play" && !(state === "result" && resultWait > 3);
+module.exports = { connect, idle, useStore: (s) => { store = s; } };
