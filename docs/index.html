@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>もちたぴ vs こーん ぬりあい</title>
+<link rel="modulepreload" href="https://unpkg.com/three@0.160.0/build/three.module.min.js" crossorigin>
 <style>
   :root { --ink:#1d2340; --mochi:#1597ff; --corn:#ffc83d; --paper:#fbfbf8; --hi:#fff27a; }
   * { box-sizing: border-box; }
@@ -96,7 +97,7 @@
   <div id="weapons-note"></div><div id="weapons" class="choices"></div>
   <div id="stages-note"></div><div id="stages" class="choices"></div>
   <input id="name" maxlength="8" placeholder="なまえ">
-  <button id="go">参加する</button>
+  <button id="go" disabled>じゅんび中…</button>
   <div id="help">移動 WASD ／ 上下左右を向く マウス（または矢印キー）／ こうげき 右クリック ／ ジャンプ スペース<br>
     溶ける 左クリック・Shift（自分の色の上で速く進み、エネルギーを補給）／ SP Q<br>
     スマホ：左半分ドラッグで移動、右半分ドラッグで見回しながらこうげき<br>
@@ -105,7 +106,7 @@
 
 <script src="stage.js"></script>
 <script type="module">
-import * as THREE from "https://unpkg.com/three@0.160.0/build/three.module.js";
+import * as THREE from "https://unpkg.com/three@0.160.0/build/three.module.min.js";
 
 const Stage = globalThis.Stage, { W, H, ground } = Stage, CELL = 8;
 const COLOR = [null, "#1597ff", "#ffc83d"];
@@ -121,8 +122,8 @@ const EVENT = { rain: "エネルギーの雨！ 使いほうだい", meteor: "�
 const $ = (id) => document.getElementById(id);
 
 // ---------- 舞台 ----------
-const renderer = new THREE.WebGLRenderer({ canvas: $("view"), antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ canvas: $("view"), antialias: devicePixelRatio < 2, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 const scene = new THREE.Scene();
 scene.background = new THREE.Color();
 scene.fog = new THREE.Fog("#fff", 1200, 3000);
@@ -132,12 +133,15 @@ const sun = new THREE.DirectionalLight("#ffffff", 1.2); sun.position.set(200, 50
 const X = (x) => x - W / 2, Z = (y) => y - H / 2;
 
 // 塗りはキャンバスに描いて、床の絵にする
-const ink = document.createElement("canvas"); ink.width = W; ink.height = H;
-const ictx = ink.getContext("2d");
+// 塗るたびに絵をまるごと送り直すので、半分の大きさで描いて軽くする
+const INK = 0.5, ink = document.createElement("canvas"); ink.width = W * INK; ink.height = H * INK;
+const ictx = ink.getContext("2d", { willReadFrequently: true });   // 切り抜きつきの絵は、GPUよりこちらの方が速い
+const tile = document.createElement("canvas"); tile.width = tile.height = 16;
 function clearInk(y = 0, h = H) {
-  ictx.fillStyle = Stage.current.floor; ictx.fillRect(0, y, W, h);
-  ictx.fillStyle = Stage.current.dot;
-  for (let gy = 8; gy < H; gy += 16) if (gy >= y && gy < y + h) for (let gx = 8; gx < W; gx += 16) ictx.fillRect(gx, gy, 2, 2);
+  const c = tile.getContext("2d");                             // 床の模様は1マスだけ描いて、一度に敷きつめる
+  c.fillStyle = Stage.current.floor; c.fillRect(0, 0, 16, 16);
+  c.fillStyle = Stage.current.dot; c.fillRect(8, 8, 2, 2);
+  ictx.fillStyle = ictx.createPattern(tile, "repeat"); ictx.fillRect(0, y, W, h);
 }
 const inkTex = new THREE.CanvasTexture(ink); inkTex.colorSpace = THREE.SRGBColorSpace;
 const floorMat = new THREE.MeshLambertMaterial({ map: inkTex, alphaTest: 0.5 });
@@ -153,7 +157,7 @@ function trace(c, { c: circle, p }) {
 }
 // ステージの形に合わせてキャンバスを切り抜く。外側は透明になり、床も見えなくなる
 function cutInk(st) {
-  ink.width = W;                                               // 絵と切り抜きをリセット
+  ink.width = W * INK; ictx.scale(INK, INK);                    // 絵と切り抜きをリセット
   ictx.fillStyle = ictx.strokeStyle = st.edge; ictx.lineWidth = 18; ictx.lineJoin = "round";
   ictx.beginPath(); st.pieces.forEach((q) => trace(ictx, q)); ictx.stroke(); ictx.fill();
   ictx.globalCompositeOperation = "destination-out";
@@ -288,7 +292,7 @@ const actors = Array.from({ length: 8 }, (_, n) => {
 });
 
 // ---------- 通信 ----------
-let me = { slot: -1 }, snap = null, source = null, weapon = 0, joined = false;
+let me = { slot: -1 }, snap = null, source = null, weapon = 0, joined = false, waiting = false;
 const post = (type, data) => { if (source?.readyState === 1) source.send(JSON.stringify({ type, ...data })); };
 // つないだだけなら見るだけ（後ろでCPUのデモ試合が流れる）。「参加する」で join を送る
 function connect() {
@@ -301,6 +305,7 @@ function connect() {
     if (m.type === "hello") {
       me = m; buildStage(m.stage);
       if (m.slot >= 0) yaw = m.slot < 4 ? 0 : Math.PI;
+      if (waiting) enter();
     } else if (m.type === "grid") {
       for (let i = 0; i < m.grid.length; i++) if (m.grid[i] !== "0") {
         ictx.fillStyle = COLOR[+m.grid[i]];
@@ -382,7 +387,7 @@ function effect([kind, a, b, c, d, t, u, v]) {
     add(m, 0.25, (e) => { m.material.opacity = e.life / e.max; });
   } else if (kind === "sweep") {
     const m = new THREE.Mesh(new THREE.RingGeometry(20, 135, 32, 1, -c - 1.25, 2.5), glow(COLOR[d]));
-    m.material.side = THREE.DoubleSide; m.rotation.x = -Math.PI / 2; m.position.set(X(a), 14 + ground(a, b), Z(b));
+    m.rotation.x = -Math.PI / 2; m.position.set(X(a), 14 + ground(a, b), Z(b));
     add(m, 0.3, (e) => { m.material.opacity = 0.6 * e.life / e.max; });
   } else if (kind === "sp") {
     burst(X(a), Z(b), COLOR[c], 24, 5, 200);
@@ -415,8 +420,9 @@ const fallPool = pool(() => {
   const ring = new THREE.Mesh(new THREE.TorusGeometry(90, 3, 8, 48), new THREE.MeshBasicMaterial({ color: "#ff5f6d" }));
   ring.rotation.x = Math.PI / 2; ring.position.y = 2; ring.material.depthTest = false; g.add(ring); return g;
 });
-const rainPool = pool(() => new THREE.Mesh(new THREE.BoxGeometry(1.2, 14, 1.2), glow("#8ad0ff")));
 const drops = Array.from({ length: 320 }, () => ({ x: Math.random() * W, y: Math.random() * H, z: Math.random() * 300 }));
+const rain = new THREE.InstancedMesh(new THREE.BoxGeometry(1.2, 14, 1.2), glow("#8ad0ff"), drops.length), dropAt = new THREE.Matrix4();
+rain.frustumCulled = rain.visible = false; scene.add(rain);
 const band = new THREE.Mesh(new THREE.BoxGeometry(W, 100, 280), glow("#ff5f6d")); band.material.opacity = 0.25; scene.add(band);
 
 // ---------- 操作 ----------
@@ -517,18 +523,29 @@ choices("teams", "チーム", [["おまかせ", "人数の少ない方", 0], ["�
   (v) => { teamNo = v; if (joined) post("team", { team: v }); });
 choices("weapons", "ぶき", WEAPON.map((w, i) => [...w, i]), 0, (v) => { weapon = v; });
 choices("stages", "ステージ", [["おまかせ", "毎回ちがうステージ", -1], ...Stage.list.map((x, i) => [x.name, x.note, i])], -1, (v) => { stageNo = v; });
-$("go").onclick = () => {
-  if (source.readyState !== 1) return;
+function enter() {
+  waiting = source.readyState !== 1;                           // まだつながっていなければ、つながったときに入る
+  if (waiting) { $("go").textContent = "つながったら入ります…"; return; }
   if (!joined) { joined = true; lastInput = ""; post("join", { name: $("name").value, weapon, team: teamNo }); }
   else post("start", { stage: stageNo });
-};
+}
+$("go").onclick = enter; $("go").disabled = false; $("go").textContent = "参加する";
 
 connect();
 
 // ---------- 毎フレーム ----------
-const mapCtx = $("map").getContext("2d"), MAP = 240 / W;
-let last = performance.now();
+const mapCtx = $("map").getContext("2d", { willReadFrequently: true }), MAP = 240 / W;
+let mapAt = 0;
+let last = performance.now(), slowness = 16;
+// 重いパソコンやスマホでは、画面の細かさを少しずつ下げてなめらかさを守る
+function lighten(ms) {
+  if (ms > 250) return;                                        // 裏にかくれていた間は数えない
+  slowness += (ms - slowness) * 0.03;
+  const ratio = renderer.getPixelRatio();
+  if (slowness > 24 && ratio > 0.75) { renderer.setPixelRatio(Math.max(0.75, ratio - 0.25)); slowness = 16; }
+}
 function frame(now) {
+  lighten(now - last);
   const dt = Math.min(0.05, (now - last) / 1000), time = now / 1000; last = now;
   if (keys.ArrowLeft) yaw -= 2.8 * dt;
   if (keys.ArrowRight) yaw += 2.8 * dt;
@@ -617,7 +634,11 @@ function apply(dt, time) {
   turretPool(s.turrets, (o, [x, y, aim, z]) => { o.position.set(X(x), z, Z(y)); o.userData.head.rotation.y = -aim; });
   fallPool(s.falls, (o, [x, y, t]) => { o.position.set(X(x), ground(x, y), Z(y)); o.userData.ball.position.y = 30 + t * 260; });
   const ev = s.event;
-  rainPool(ev && ev[0] === "rain" ? drops : [], (o, d) => { d.z -= 500 * dt; if (d.z < 0) d.z = 300; o.position.set(X(d.x), d.z, Z(d.y)); });
+  rain.visible = !!ev && ev[0] === "rain";
+  if (rain.visible) {
+    drops.forEach((d, i) => { d.z -= 500 * dt; if (d.z < 0) d.z = 300; rain.setMatrixAt(i, dropAt.makeTranslation(X(d.x), d.z, Z(d.y))); });
+    rain.instanceMatrix.needsUpdate = true;
+  }
   band.visible = !!ev && ev[0] === "wipe" && !ev[3];
   if (band.visible) band.position.set(0, 50, Z(ev[2]));
 
@@ -681,6 +702,8 @@ function apply(dt, time) {
   $("enl").textContent = team === 1 ? "もちエネルギー" : "こんエネルギー";
   $("wname").textContent = `${TEAM[team]}・${special(c[8], team)}`;
 
+  if (time - mapAt < 0.1) return;                              // 地図は1秒に10回で足りる
+  mapAt = time;
   mapCtx.clearRect(0, 0, 240, 156);
   mapCtx.drawImage(ink, 0, 0, 240, 156);
   const spot = (x, y, rr, color) => { mapCtx.fillStyle = color; mapCtx.beginPath(); mapCtx.arc(x * MAP, y * MAP, rr * MAP, 0, 7); mapCtx.fill(); };
@@ -694,7 +717,9 @@ function apply(dt, time) {
     mapCtx.fillStyle = i === mine ? "#ff5f6d" : "#fff"; mapCtx.fill(); mapCtx.strokeStyle = "#1d2340"; mapCtx.stroke();
   });
 }
-requestAnimationFrame(frame);
+// 描く準備を裏ですませてから動かす（そのあいだもメニューは押せる）
+const begin = () => { last = performance.now(); requestAnimationFrame(frame); };
+renderer.compileAsync(scene, camera).then(begin, begin);
 </script>
 </body>
 </html>
