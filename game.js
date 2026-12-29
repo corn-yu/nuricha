@@ -2,12 +2,14 @@
 // server.js（自分のパソコン）と worker.js（Cloudflare）の両方がこのファイルを使う。部屋は1つ
 const Stage = require("./docs/stage.js");
 const Up = require("./upgrades.js");
-const { W, H, BALL, solve, ground, inWall, inPond, blocked, support } = Stage;
+const { W, H, BALL, ARMS, arm, solve, ground, inWall, inPond, blocked, support } = Stage;
 const CELL = 8, COLS = W / CELL, ROWS = H / CELL;
 const MATCH = 120, DT = 1 / 30;
 const BASE = [null, { x: 70, y: H / 2 }, { x: W - 70, y: H / 2 }];
-// 0 バシャバシャ / 1 めんぼう / 2 ストロー鉄砲 / 3 おたま / 4 キャラ専用（もちたぴ=もちもち砲、こーん=計算ふで）
-const WEAPONS = 5;
+// 武器の表は docs/stage.js の ARMS。c.weapon はその番号で、armOf(c) が中身
+const armOf = (c) => arm(c.weapon, c.team);
+// その人が使える武器。持っていない新武器を選んでいたら、初期武器のバシャバシャ
+const chosen = (p) => Up.canUse(p.profile, p.input.weapon) ? p.input.weapon : 0;
 const ROLL = { time: 6, speed: 215, dmg: 60, gap: 0.6, guard: 0.3 };   // もちんもちんころころ：2回ひくと倒せる強さ。同じ相手は gap 秒あけてから次の1回。guard=転がっている間に受けるダメージの割合
 const SP_NEED = 800;              // この升目ぶん塗ると SP がたまる
 // 覚醒モード：やられずに KOS 人たおすと入り、やられるまで続く。数字は何倍になるか
@@ -43,7 +45,7 @@ function respawn(c) {
   const p = c.player && clients.get(c.player);
   c.b = Up.boosts(p && p.profile);
   Object.assign(c, { x: BASE[c.team].x, y: BASE[c.team].y + (c.i - 1.5) * 46, hp: 100 * c.b.hp, tea: 100,
-    weapon: p ? p.input.weapon : c.i,
+    weapon: p ? chosen(p) : c.i,
     cool: 0, dead: 0, dive: false, safe: 1.5, aim: c.team === 1 ? 0 : Math.PI,
     held: false, charge: 0, roll: 0, ran: 0, lit: 0, soft: 0, think: 0, pitch: 0, z: ground(BASE[c.team].x, H / 2), vz: 0, vx: 0, vy: 0, air: null, jump: false, onFloor: true, goal: null, route: null, resting: false, streak: 0, awake: false });
 }
@@ -130,6 +132,7 @@ async function login(client, id, key) {
   const profile = await profiles.get(key);
   if (!clients.has(id)) return forget(key);
   client.profile = profile; tell(client);
+  if (client.slot >= 0) slots[client.slot].weapon = chosen(client);   // 先に参加していても、買った武器を持てるように
 }
 function forget(key) { if (key && ![...clients.values()].some((c) => c.key === key)) profiles.delete(key); }
 
@@ -215,13 +218,13 @@ function hurtTurrets(x, y, r, amount, team, who) {
 function shoot(c, o, by) {
   const a = c.aim + rand(-o.spread, o.spread), sp = o.v * rand(0.97, 1.03), flat = Math.cos(c.pitch) * sp;
   shots.push({ id: shotId++, x: c.x, y: c.y, z: c.z + 18, vx: Math.cos(a) * flat, vy: Math.sin(a) * flat, vz: Math.sin(c.pitch) * sp, g: o.g,
-    dmg: o.dmg, paint: o.paint, trail: o.trail || 0, t: 0, blast: o.blast || 0, splash: !!o.splash, size: o.size,
+    dmg: o.dmg, paint: o.paint, trail: o.trail || 0, t: 0, blast: o.blast || 0, splash: !!o.splash, bounce: o.bounce || 0, split: o.split || 0, size: o.size,
     team: c.team, by, who: by || c.by });
 }
 const hits = (c, x, y, z, r) => Math.hypot(c.x - x, c.y - y) < r && Math.abs(c.z + 15 - z) < 17 + r / 2;
 
 function beam(c) {                                             // ストロー鉄砲：ためた分だけ遠く・強く。届いた先からは弾になって落ちる
-  const p = c.charge, len = 180 + 340 * p, flat = Math.cos(c.pitch), up = Math.sin(c.pitch);
+  const { len: long, power } = armOf(c), p = c.charge, len = long[0] + long[1] * p, flat = Math.cos(c.pitch), up = Math.sin(c.pitch);
   const hit = new Set();
   let x = c.x, y = c.y, z = c.z + 18, stopped = false;
   for (let d = 14; d <= len; d += 8) {
@@ -229,7 +232,7 @@ function beam(c) {                                             // ストロー�
     if (blocked(nx, ny, nz) || (nz < ground(nx, ny) && Stage.onFloor(nx, ny))) { stopped = !Stage.beyond(nx, ny); break; }
     x = nx; y = ny; z = nz;
     paint(x, y, 11 + 7 * p, c.team, c);                        // 高い所を通っても、真下の床に線がつく
-    for (const o of slots) if (!hit.has(o) && hits(o, x, y, z, 18)) { hit.add(o); damage(o, 35 + 70 * p, c.team, c); }
+    for (const o of slots) if (!hit.has(o) && hits(o, x, y, z, 18)) { hit.add(o); damage(o, power[0] + power[1] * p, c.team, c); }
     hurtTurrets(x, y, 4, 8, c.team, c);
   }
   if (stopped) paint(x, y, 20, c.team, c);
@@ -239,8 +242,8 @@ function beam(c) {                                             // ストロー�
 }
 
 function brush(c) {                                            // 計算ふで：広い扇をなぎはらう。壁の向こうには届かない
-  const { reach, half, dmg } = Stage.FAN;
-  for (let k = -half; k <= half + 0.01; k += half / 5)
+  const { reach, half, dmg } = armOf(c);
+  for (let k = -half; k <= half + 0.01; k += 0.18)
     for (let r = 25; r <= reach; r += 16) {
       const x = c.x + Math.cos(c.aim + k) * r, y = c.y + Math.sin(c.aim + k) * r;
       if (blocked(x, y, c.z + 18)) break;
@@ -249,13 +252,13 @@ function brush(c) {                                            // 計算ふで�
   const inFan = (o) => {
     const d = Math.hypot(o.x - c.x, o.y - c.y);
     if (d > reach + 12 || Math.abs(o.z - c.z) > 45) return false;
-    if (d > 20 && Math.cos(Math.atan2(o.y - c.y, o.x - c.x) - c.aim) < Math.cos(half + 0.08)) return false;
+    if (half < 3 && d > 20 && Math.cos(Math.atan2(o.y - c.y, o.x - c.x) - c.aim) < Math.cos(half + 0.08)) return false;
     for (let t = 12; t < d; t += 12) if (blocked(c.x + (o.x - c.x) * t / d, c.y + (o.y - c.y) * t / d, c.z + 18)) return false;
     return true;
   };
   for (const o of slots) if (inFan(o)) damage(o, dmg, c.team, c);
   for (const t of turrets) if (t.team !== c.team && inFan(t)) hurtTurret(t, dmg, c.team, c);
-  fx.push(["sweep", c.x | 0, c.y | 0, +c.aim.toFixed(2), c.team]);
+  fx.push(["sweep", c.x | 0, c.y | 0, +c.aim.toFixed(2), c.team, c.weapon]);
 }
 
 // 武器ごとの動き。held=ボタンを押している / moving=動いている
@@ -266,37 +269,32 @@ function weapon(c, held, moving) {
   const free = eventIs("rain");                                // エネルギーの雨のあいだは使いほうだい
   const can = (cost) => c.cool <= 0 && (free || c.tea >= cost / c.b.tea);
   const use = (cost, cool) => { if (!free) c.tea -= cost / c.b.tea; c.cool = cool; };
-  if (c.weapon === 0) {
-    if (held && can(2)) { use(2, 0.11); shoot(c, { spread: 0.07, ...BALL[0], dmg: 24, paint: 22, trail: 9, size: 6 }, c); }
-  } else if (c.weapon === 1) {
-    if (pressed && can(8)) {                                   // ふりおろし
-      use(8, 0.55);
-      for (let i = -2; i <= 2; i++) shoot({ ...c, aim: c.aim + i * 0.2 }, { spread: 0.04, ...BALL[1], dmg: 34, paint: 18, size: 5 }, c);
+  const a = armOf(c);
+  const spray = () => { for (const k of a.fan) shoot({ ...c, aim: c.aim + k }, { ...a, ...a.ball, splash: a.kind === 3 }, c); };
+  if (a.kind === 0 || a.kind === 3) {
+    if (held && can(a.cost)) { use(a.cost, a.cool); spray(); }
+  } else if (a.kind === 1) {
+    if (pressed && can(a.cost)) {                              // ふりおろし
+      use(a.cost, a.cool); spray();
     } else if (held && moving && c.tea > 1) {                  // ころがす
-      if (!free) c.tea -= 9 * DT / c.b.tea;
+      if (!free) c.tea -= a.eat * DT / c.b.tea;
       const fx_ = c.x + Math.cos(c.aim) * 20, fy = c.y + Math.sin(c.aim) * 20;
-      for (const k of [-18, 0, 18]) {
+      for (const k of a.wide) {
         const px = fx_ - Math.sin(c.aim) * k, py = fy + Math.cos(c.aim) * k;
         if (!inWall(px, py)) paint(px, py, 15, c.team, c);
       }
-      for (const o of slots) if (Math.hypot(o.x - fx_, o.y - fy) < 28) o.team === c.team ? mend(o, 50 * DT, c) : damage(o, 250 * DT, c.team, c);
-      hurtTurrets(fx_, fy, 14, 250 * DT, c.team, c);
+      for (const o of slots) if (Math.hypot(o.x - fx_, o.y - fy) < a.touch) o.team === c.team ? mend(o, 50 * DT, c) : damage(o, a.press * DT, c.team, c);
+      hurtTurrets(fx_, fy, a.touch - 14, a.press * DT, c.team, c);
     }
-  } else if (c.weapon === 2) {
-    if (held && can(6)) c.charge = Math.min(1, c.charge + DT * awake(c, "rate") * c.b.rate);
+  } else if (a.kind === 2) {
+    if (held && can(6)) c.charge = Math.min(1, c.charge + DT * a.speed * awake(c, "rate") * c.b.rate);
     else if (!held && c.charge > 0) {
       if (c.charge > 0.15) { use(Math.min(c.tea * c.b.tea, 6 + 12 * c.charge), 0.25); beam(c); }
       c.charge = 0;
     }
-  } else if (c.weapon === 3) {
-    if (held && can(8)) {
-      use(8, 0.6);
-      for (const k of [-0.1, 0.1]) shoot({ ...c, aim: c.aim + k }, { spread: 0.03, ...BALL[3], splash: true, dmg: 52, paint: 34, size: 9 }, c);
-    }
-  } else if (c.team === 1) {                                   // もちもち砲：大きく爆発する
-    if (held && can(35)) { use(35, 1.35); shoot(c, { spread: 0.01, ...BALL[4], dmg: 0, paint: 0, size: 17 }, c); }
-  } else if (held && can(12)) {
-    use(12, 0.55); brush(c);
+  } else if (held && can(a.cost)) {                            // 専用：もちたぴは爆発する弾、こーんはふで
+    use(a.cost, a.cool);
+    if (c.team === 1) shoot(c, { spread: 0.01, ...a.ball, split: a.split, dmg: 0, paint: 0, size: 17 }, c); else brush(c);
   }
 }
 
@@ -331,6 +329,7 @@ function updateTurrets() {
 }
 
 function explode(s, x, y) {
+  const k = s.power || 1;
   paint(x, y, s.blast, s.team, s.by);
   for (let i = 0; i < 10; i++) {
     const a = i / 10 * Math.PI * 2 + rand(-0.2, 0.2), d = s.blast * rand(1, 1.25);
@@ -338,9 +337,9 @@ function explode(s, x, y) {
   }
   for (const o of slots) {
     const d = Math.hypot(o.x - x, o.y - y);
-    if (d < s.blast + 10) damage(o, d < s.blast * 0.45 ? 110 : 50, s.team, s.who);
+    if (d < s.blast + 10) damage(o, (d < s.blast * 0.45 ? 110 : 50) * k, s.team, s.who);
   }
-  hurtTurrets(x, y, s.blast, 110, s.team, s.who);
+  hurtTurrets(x, y, s.blast, 110 * k, s.team, s.who);
   fx.push(["boom", x | 0, y | 0, s.blast, s.team]);
 }
 
@@ -354,9 +353,10 @@ function move(c, dx, dy) {
   }
   const f = under(c), len = Math.hypot(dx, dy);
   let sp = c.dive && f === c.team ? 310 : 185;
-  if (c.weapon === 1 && c.held) sp = 205;
-  if (c.weapon === 2 && c.charge > 0) sp = 115;
-  if (c.weapon === 4 && c.team === 1) sp *= 0.88;
+  const a = armOf(c);
+  if (a.kind === 1 && c.held) sp = a.run;
+  if (a.kind === 2 && c.charge > 0) sp = 115;
+  if (a.kind === 4 && c.team === 1) sp *= 0.88;
   if (f && f !== c.team) sp = 85;
   sp *= c.b.speed;
   sp *= awake(c, "speed");
@@ -429,7 +429,6 @@ function follow(c, dist) {
 }
 
 // CPU：射程に敵がいれば戦い、いなければ塗られていない場所へ向かう
-const RANGE = [190, 110, 380, 170, 230];
 // 強さ：0 よわい / 1 ふつう / 2 つよい。err=ねらいのずれ、fire=攻撃している時間の割合、see=敵に気づく距離、
 // lead=動く先を読んで撃つ、quick=つぎを撃つまでが早い、flee=この HP を切ったら逃げて回復する
 const LEVELS = [{ err: 0.38, speed: 0.75, fire: 0.45, see: 0.75, lead: 0, flee: 0 }, { err: 0.1, speed: 1, fire: 1, see: 1, lead: 0, flee: 0 },
@@ -444,7 +443,7 @@ function levelOf(c) {
 function cpu(c) {
   const lv = levelOf(c);
   if (lv.quick) c.cool -= DT * lv.quick;
-  const range = c.weapon === 4 && c.team === 2 ? Stage.FAN.reach : RANGE[c.weapon];
+  const a = armOf(c), range = a.range;
   let foe = null, foeD = (range + 30) * lv.see;
   for (const o of slots) {
     if (o.team === c.team || o.dead > 0 || (o.dive && under(o) === o.team)) continue;
@@ -461,13 +460,13 @@ function cpu(c) {
     c.route = route(c.goal.x, c.goal.y);
   }
   if (c.gauge >= SP_NEED && (foe || Math.random() < 0.01) && Math.random() < lv.fire * lv.fire) special(c);
-  if (c.tea < (c.weapon === 4 ? (c.team === 1 ? 35 : 12) : 8)) c.resting = true;
+  if (c.tea < (a.kind === 4 ? a.cost : 8)) c.resting = true;
   if (c.hp < lv.flee) c.resting = true;
   if (c.tea > 75 && c.hp > lv.flee * 2) c.resting = false;
   let tx = foe ? foe.x : c.goal.x, ty = foe ? foe.y : c.goal.y;
-  const ball = c.weapon === 4 && c.team === 2 ? null : BALL[c.weapon];
+  const ball = a.ball;
   if (foe && lv.lead && ball) { const t = foeD / ball.v; tx += foe.vx * t; ty += foe.vy * t; }
-  const sway = c.weapon === 0 ? Math.sin(time * 7 + c.i * 2) * 0.6 : 0;
+  const sway = a.kind === 0 ? Math.sin(time * 7 + c.i * 2) * 0.6 : 0;
   c.aim = Math.atan2(ty - c.y, tx - c.x) + (foe ? rand(-0.03, 0.03) + Math.sin(time * 2.3 + c.i * 2) * lv.err : sway);
   const far = foe ? foeD : Math.min(160, Math.hypot(tx - c.x, ty - c.y));
   const tz = foe ? foe.z + 14 : ground(c.x + Math.cos(c.aim) * far, c.y + Math.sin(c.aim) * far);
@@ -482,8 +481,8 @@ function cpu(c) {
   const moving = move(c, dx, dy);
   if (c.roll > 0) return rolling(c);
   let held = !c.resting && ((time * 0.8 + c.i * 0.3) % 1) < lv.fire;
-  if (c.weapon === 2) held = held && c.charge < 0.9;           // たまったら撃つ
-  if (c.weapon === 1 && foe && c.cool <= 0 && foeD < 100) c.held = false;
+  if (a.kind === 2) held = held && c.charge < 0.9;           // たまったら撃つ
+  if (a.kind === 1 && foe && c.cool <= 0 && foeD < 100) c.held = false;
   weapon(c, held, moving);
 }
 
@@ -517,6 +516,7 @@ function update() {
     explode({ blast: 90, team: m.team }, m.x, m.y);
     return false;
   });
+  const born = [];                                             // このとき新しく生まれた弾
   shots = shots.filter((s) => {
     s.t -= DT; s.vz -= s.g * DT;
     const px = s.x, py = s.y;
@@ -534,6 +534,10 @@ function update() {
     if (s.blast) {
       if (!land && !target && !machine) return true;
       explode(s, lx, ly);
+      for (let i = 0; i < s.split; i++) {                      // ぶんれつもち砲：小さなもちが四方へ飛んで、もう一度爆発する
+        const t = (i + 0.5) / s.split * Math.PI * 2;
+        born.push({ ...s, id: shotId++, x: lx, y: ly, z: Math.max(s.z, floor) + 6, vx: Math.cos(t) * 120, vy: Math.sin(t) * 120, vz: 240, blast: 32, power: 0.35, split: 0, size: 10, healed: null });
+      }
       return false;
     }
     if (target) { damage(target, s.dmg, s.team, s.who); paint(s.x, s.y, 14, s.team, s.by); return false; }
@@ -544,8 +548,10 @@ function update() {
       for (const o of slots) if (Math.hypot(o.x - lx, o.y - ly) < 36) damage(o, s.dmg * 0.6, s.team, s.who);
       if (!Stage.outside(lx, ly)) fx.push(["splash", lx | 0, ly | 0, s.paint, s.team]);
     }
+    if (s.bounce > 0 && !hitWall) { s.bounce--; s.z = floor + 1; s.vz = 230; s.vx *= 0.75; s.vy *= 0.75; s.healed = null; return true; }   // はねる
     return false;
   });
+  shots.push(...born);
 }
 
 function snapshot() {
@@ -556,7 +562,7 @@ function snapshot() {
       const p = c.player && clients.get(c.player);
       return [Math.round(c.x), Math.round(c.y), +c.aim.toFixed(2), Math.ceil(c.dead),
         c.dive && under(c) === c.team ? 1 : 0, c.safe > 0 ? 1 : 0, Math.round(c.tea), p ? p.name : "",
-        c.weapon, +c.charge.toFixed(2), c.weapon === 1 && c.held ? 1 : 0, Math.round(c.hp),
+        c.weapon, +c.charge.toFixed(2), armOf(c).kind === 1 && c.held ? 1 : 0, Math.round(c.hp),
         +(c.gauge / SP_NEED).toFixed(2), c.roll > 0 ? 1 : 0, Math.round(c.z), +c.pitch.toFixed(2),
         c.streak, p && p.ready ? 1 : 0, Math.round(fullHp(c))];
     }),
@@ -627,12 +633,12 @@ function connect(send) {
       if (m.type === "join" && !client.joined) {
         client.joined = true;
         client.name = String(m.name || "").slice(0, 8) || "ゲスト" + id;
-        client.input.weapon = Math.floor(num(m.weapon, 0, WEAPONS - 1));
+        client.input.weapon = Math.floor(num(m.weapon, 0, ARMS.length - 1));
         client.slot = takeSlot(id, m.team);
         if (client.slot >= 0) {
           const c = slots[client.slot];
           client.input.aim = c.aim;
-          c.weapon = client.input.weapon; c.charge = 0; c.did = { paint: 0, ko: 0 };
+          c.weapon = chosen(client); c.charge = 0; c.did = { paint: 0, ko: 0 };
         }
         hello(client);
       } else if (m.type === "team") {                              // 試合と試合の間は、チームを変えられる
@@ -642,7 +648,7 @@ function connect(send) {
         if (!slots.some((c) => c.team === want && !c.player)) return;   // 満員なら今のまま
         if (old >= 0) slots[old].player = null;
         client.slot = takeSlot(id, want);
-        slots[client.slot].weapon = client.input.weapon;
+        slots[client.slot].weapon = chosen(client);
         hello(client);
       } else if (m.type === "login") {
         login(client, id, m.key).catch((e) => { client.key = null; profiles.delete(m.key); console.error("login", e.message); });
@@ -650,6 +656,11 @@ function connect(send) {
         const p = client.profile;
         if (!p) return;
         if (m.type === "buy" ? Up.buy(p, m.kind, m.n) : m.type === "merge" ? Up.merge(p, m.kind, m.lv) : Up.equip(p, m.list)) save(client);
+        for (const c of clients.values()) if (c.profile === p) tell(c);
+      } else if (m.type === "arm") {                               // 新武器を買う
+        const p = client.profile;
+        if (!p) return;
+        if (Up.buyArm(p, m.id)) save(client);
         for (const c of clients.values()) if (c.profile === p) tell(c);
       } else if (m.type === "quit") {                              // 入口にもどる（見るだけにもどる）
         if (client.slot >= 0) slots[client.slot].player = null;
@@ -663,9 +674,9 @@ function connect(send) {
         startWhenReady();
       } else if (m.type === "input") {
         client.input = { dx: num(m.dx, -1, 1), dy: num(m.dy, -1, 1), aim: num(m.aim, -7, 7), shoot: !!m.shoot, dive: !!m.dive,
-          sp: !!m.sp, jump: !!m.jump, pitch: num(m.pitch, -1.4, 1.4), weapon: Math.floor(num(m.weapon, 0, WEAPONS - 1)) };
+          sp: !!m.sp, jump: !!m.jump, pitch: num(m.pitch, -1.4, 1.4), weapon: Math.floor(num(m.weapon, 0, ARMS.length - 1)) };
         // 試合中の持ちかえは、次に出てくるときから
-        if (state !== "play" && client.slot >= 0) slots[client.slot].weapon = client.input.weapon;
+        if (state !== "play" && client.slot >= 0) slots[client.slot].weapon = chosen(client);
       }
     },
     leave() {

@@ -1,4 +1,5 @@
 // 強化とポイント。買う・合体・つけるの計算と、強化の効き目
+const { ARMS } = require("./docs/stage.js");
 const NEED = 30, SLOTS = 5, PRICE = 100;          // NEED 個で1つ上へ、つけられる数、Lv1 の値段
 const STARS = 2, STAR = 1.5;                     // はじめの2わくは、効き目が1.5倍
 // 種類ごとの、Lv1 の効き目と上限。cap があるものは、上げるほど近づくが超えない（速くなりすぎて壊れないように）
@@ -8,7 +9,7 @@ const KINDS = {
 };
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const power = (kind, lv) => KINDS[kind].base * lv * (lv + 1) / 2;   // Lv1=1倍、Lv2=3倍、Lv3=6倍…と、いくらでも伸びる
-const blank = () => ({ points: 0, items: {}, equip: [] });          // equip はわくの順。あいている所は null          // items[種類][Lv-1] = 持っている数
+const blank = () => ({ points: 0, items: {}, equip: [], arms: [] });          // equip はわくの順。あいている所は null          // items[種類][Lv-1] = 持っている数
 const count = (p, kind, lv) => (own(p.items, kind) && p.items[kind][lv - 1]) || 0;
 
 // つけている強化を合わせた倍率
@@ -42,4 +43,12 @@ function equip(p, list) {
   p.equip = list.map((e) => e && [e[0], e[1]]);
   return true;
 }
-module.exports = { blank, boosts, buy, merge, equip, KINDS, NEED, SLOTS, PRICE };
+// 新武器。前からいる人のデータには arms がない
+const canUse = (p, id) => !!ARMS[id] && (!ARMS[id].price || !!p?.arms?.includes(id));
+function buyArm(p, id) {
+  if (!whole(id, 0, ARMS.length - 1) || canUse(p, id) || p.points < ARMS[id].price) return false;
+  p.points -= ARMS[id].price;
+  (p.arms ||= []).push(id);
+  return true;
+}
+module.exports = { canUse, buyArm, blank, boosts, buy, merge, equip, KINDS, NEED, SLOTS, PRICE };

@@ -77,6 +77,27 @@
   }
 
   const near = ([wx, wy, ww, wh], x, y, r) => x > wx - r && x < wx + ww + r && y > wy - r && y < wy + wh + r;
+  // 武器の表。番号 0〜4 は初期武器、5 からはショップで買う新武器（price がある）
+  // kind＝動きの種類：0 連射 / 1 ころがす / 2 ためて撃つ / 3 山なりの大つぶ / 4 専用
+  // ball＝弾の速さと重力、cost＝使うエネルギー、cool＝次を撃つまでの秒、fan＝一度に出る弾の向き、range＝CPUが近づく距離
+  const splash = { v: 350, g: 620, high: true }, cannon = { v: 380, g: 600, high: true };
+  const ARMS = [
+    { kind: 0, name: "バシャバシャ", about: "連射しやすい基本の武器", ball: { v: 470, g: 600 }, cost: 2, cool: 0.11, spread: 0.07, dmg: 24, paint: 22, trail: 9, size: 6, fan: [0], range: 190 },
+    { kind: 1, name: "めんぼう", about: "ころがして太く塗る。ふりおろしも", ball: { v: 380, g: 700 }, cost: 8, cool: 0.55, spread: 0.04, dmg: 34, paint: 18, size: 5, fan: [-0.4, -0.2, 0, 0.2, 0.4], wide: [-18, 0, 18], touch: 28, press: 250, eat: 9, run: 205, range: 110 },
+    { kind: 2, name: "ストロー鉄砲", about: "長押しでためて、遠くを撃つ", ball: null, len: [180, 340], power: [35, 70], speed: 1, range: 380 },
+    { kind: 3, name: "おたま", about: "山なりに飛ぶ大つぶ", ball: splash, cost: 8, cool: 0.6, spread: 0.03, dmg: 52, paint: 34, size: 9, fan: [-0.1, 0.1], range: 170 },
+    { kind: 4, name: "専用武器", about: "もちたぴ：大爆発のもちもち砲／こーん：広い計算ふで", by: [null,
+      { name: "もちもち砲", ball: { ...cannon, blast: 80 }, cost: 35, cool: 1.35, range: 230 },
+      { name: "計算ふで", ball: null, reach: 105, half: 0.9, dmg: 42, cost: 12, cool: 0.55, range: 105 }] },
+    { kind: 2, price: 2000, name: "スコープストロー", about: "ためると画面が拡大。射程がとても長いけど、ためるのはゆっくり", from: "ストロー鉄砲", ball: null, len: [200, 500], power: [30, 80], speed: 0.85, scope: true, range: 480 },
+    { kind: 0, price: 1000, name: "シャワーバシャ", about: "こまかい弾をまきちらして、すごい速さで塗る。1発は弱い", from: "バシャバシャ", ball: { v: 400, g: 640 }, cost: 1.5, cool: 0.07, spread: 0.2, dmg: 13, paint: 20, trail: 9, size: 5, fan: [0], range: 150 },
+    { kind: 0, price: 1500, name: "みつまたバシャ", about: "3方向に同時に撃つ。近くで全部当てると強い", from: "バシャバシャ", ball: { v: 440, g: 640 }, cost: 5, cool: 0.32, spread: 0.02, dmg: 27, paint: 20, trail: 8, size: 6, fan: [-0.16, 0, 0.16], range: 150 },
+    { kind: 1, price: 1500, name: "でかめんぼう", about: "塗るはばが約2倍。でも足がおそく、ふりおろしもゆっくり", from: "めんぼう", ball: { v: 400, g: 700 }, cost: 12, cool: 0.85, spread: 0.04, dmg: 44, paint: 20, size: 7, fan: [-0.5, -0.25, 0, 0.25, 0.5], wide: [-40, -20, 0, 20, 40], touch: 42, press: 300, eat: 13, run: 165, range: 110 },
+    { kind: 3, price: 2000, name: "ぴょんぴょんおたま", about: "床で2回はねて、はねるたびに塗って攻撃する", from: "おたま", ball: { v: 300, g: 620, high: false }, cost: 8, cool: 0.6, spread: 0.03, dmg: 46, paint: 30, size: 9, fan: [0], bounce: 2, range: 150 },
+    { kind: 4, price: 3000, name: "専用武器・改", about: "もちたぴ：分裂するもち砲／こーん：まわり全部をなぎはらうふで", from: "専用武器", by: [null,
+      { name: "ぶんれつもち砲", ball: { ...cannon, blast: 58 }, split: 3, cost: 38, cool: 1.35, range: 230 },
+      { name: "ぐるぐる計算ふで", ball: null, reach: 82, half: Math.PI, dmg: 38, cost: 14, cool: 0.6, range: 78 }] },
+  ];
   const Stage = {
     W, H, PAD, list, index: 0, current: list[0],
     set(i) { Stage.index = i; Stage.current = list[i]; },
@@ -109,8 +130,10 @@
       return b;
     },
     // 武器ごとの弾の速さ v と重力 g。high は山なり。null はまっすぐ
-    BALL: Object.assign([{ v: 470, g: 600 }, { v: 380, g: 700 }, null, { v: 350, g: 620, high: true }, { v: 380, g: 600, high: true, blast: 80 }], { tip: { v: 420, g: 600 } }),   // tip＝ストローの先から落ちる弾
-    FAN: { reach: 105, half: 0.9, dmg: 42 },     // 計算ふでが届く距離、開きの半分、強さ
+    BALL: { tip: { v: 420, g: 600 } },            // tip＝ストローの先から落ちる弾
+    ARMS,
+    // 専用武器はチームでちがう
+    arm: (id, team) => ARMS[id].by ? { ...ARMS[id], ...ARMS[id].by[team] } : ARMS[id],
     // 水平距離 d、高さの差 dz に当てるための上下の角度
     solve(d, dz, ball) {
       d = Math.max(d, 1);

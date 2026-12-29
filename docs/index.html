@@ -31,6 +31,11 @@
   #charged.full { background: #ff5f6d; color: #fff; font-size: 24px; }
   #awake { position: absolute; left: 14px; bottom: 168px; background: #fffd; border: 3px solid var(--ink); border-radius: 99px; padding: 2px 14px; font-size: 15px; }
   #awake.on { color: #fff; font-size: 20px; box-shadow: 0 0 18px 6px currentColor; }
+  /* スコープ：まるい窓の外を暗くして、十字の線を出す */
+  #scope { position: absolute; inset: 0; opacity: 0; background: linear-gradient(#1d2340, #1d2340) 50% 50% / 1px 76vmin no-repeat, linear-gradient(#1d2340, #1d2340) 50% 50% / 76vmin 1px no-repeat, radial-gradient(circle, transparent 38vmin, #1d2340 38.4vmin, #0b0e1cd9 41vmin); }
+  #hud.scoped #top, #hud.scoped #bars span { color: #fff; text-shadow: 0 0 4px #000; } #hud.scoped #charged { top: calc(50% + 40vmin); }
+  #tabs { display: flex; gap: 10px; } #tabs button.on { background: var(--hi); }
+  .card.mine { background: #fff6c9; }
   /* 決め台詞のカットイン（自分のときだけ）と、たおしたときの光 */
   #cutin { position: absolute; left: -4%; right: -4%; top: 15%; height: 118px; display: flex; align-items: center; justify-content: center; gap: 22px; color: #fff; overflow: hidden;
     border-top: 6px solid #fff; border-bottom: 6px solid #fff; box-shadow: 0 0 0 4px var(--ink); opacity: 0; transform: rotate(-3deg);
@@ -60,7 +65,8 @@
   .big { font-size: 28px; padding: 16px 20px; width: min(340px, 86vw); border-radius: 99px; } .big.main { background: var(--hi); }
   .points { background: var(--ink); color: #fff; border-radius: 99px; padding: 5px 22px; font-size: 18px; }
   #shop { background: #fbfbf8f2; gap: 12px; } #shop h2 { margin: 0; } #shopbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center; }
-  #worn, #cards { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; max-width: 1000px; }
+  #ups { display: contents; }
+  #worn, #cards, #arms { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; max-width: 1000px; }
   #worn button { width: 150px; min-height: 58px; font-size: 14px; } #worn .empty { border-style: dashed; opacity: .55; cursor: default; }
   #worn .star { border-color: #e8a400; background: #fff6c9; box-shadow: 0 0 0 3px #ffd84d; } #worn small { display: block; color: #a86f00; }
   #worn .over { outline: 5px solid var(--mochi); outline-offset: 3px; } .chip { touch-action: none; cursor: grab; border: 2px solid var(--ink); border-radius: 99px; padding: 3px 8px; background: #fff; }
@@ -89,6 +95,7 @@
 <body>
 <canvas id="view"></canvas>
 <div id="hud" hidden>
+  <div id="scope"></div>
   <div id="hurt"></div><div id="flash"></div><div id="ko"></div>
   <div id="cutin"></div>
   <div id="top"></div>
@@ -130,11 +137,15 @@
 </div>
 <div id="shop" hidden>
   <div id="shopbar"><button id="shopback">← もどる</button><h2>ショップ</h2><div class="points"></div></div>
+  <div id="tabs"><button id="tab-arms">新武器</button><button id="tab-ups">強化</button></div>
   <div id="note"></div>
+  <div id="arms"></div>
+  <div id="ups">
   <div>下の強化をつかんで、わくに入れよう（★のわくは効果1.5倍・押すとはずす）</div>
   <div id="worn"></div>
   <div>同じ強化を30個あつめると、1つ上のレベルに合体できます（レベルに上限なし）</div>
   <div id="cards"></div>
+  </div>
 </div>
 <div id="menu" hidden>
   <button id="back">← もどる</button>
@@ -163,12 +174,8 @@ import * as THREE from "https://unpkg.com/three@0.160.0/build/three.module.min.j
 const Stage = globalThis.Stage, { W, H, ground } = Stage, CELL = 8;
 const COLOR = [null, "#1597ff", "#ffc83d"];
 const TEAM = [null, "もちたぴ", "こーん"];
-const WEAPON = [
-  ["バシャバシャ", "連射しやすい基本の武器"], ["めんぼう", "ころがして太く塗る。ふりおろしも"],
-  ["ストロー鉄砲", "長押しでためて、遠くを撃つ"], ["おたま", "山なりに飛ぶ大つぶ"],
-  ["専用武器", "もちたぴ：大爆発のもちもち砲／こーん：広い計算ふで"],
-];
-const special = (w, t) => w < 4 ? WEAPON[w][0] : t === 1 ? "もちもち砲" : "計算ふで";
+const ARMS = Stage.ARMS;
+const special = (w, t) => Stage.arm(w, t).name;
 const EVENT = { rain: "エネルギーの雨！ 使いほうだい", meteor: "巨大もちが落ちてくる！（負けている方の味方）",
   fever: "もちもちフィーバー！ 全員はやい", wipe: "おそうじ注意！ 帯の中の色が消える" };
 const $ = (id) => document.getElementById(id);
@@ -319,7 +326,14 @@ function gunModel(w, team) {
     if (axis === "x") m.rotation.z = Math.PI / 2; else if (axis === "z") m.rotation.x = Math.PI / 2;
     m.position.set(x, y, z); g.add(m);
   };
-  if (w === 0) { ball(g, c, 6, 5, 6, 14, 15, 13); cyl(1.6, 12, c, 22, 17, 13, "x"); }
+  if (w === 5) { cyl(2.2, 50, c, 24, 17, 13, "x"); cyl(3.4, 10, "#1d2340", 6, 17, 13, "x"); cyl(2.6, 13, "#1d2340", 11, 23, 13, "x"); cyl(2.7, 1, "#8ad0ff", 18, 23, 13, "x"); }
+  else if (w === 6) { cyl(1.8, 14, "#8d7760", 12, 15, 13, "x"); cyl(8, 4, c, 21, 16, 13, "x"); cyl(6, 1, "#ffffff", 23.5, 16, 13, "x"); }
+  else if (w === 7) { ball(g, c, 7, 6, 8, 12, 16, 13); for (const k of [-5, 0, 5]) cyl(1.5, 13, c, 22, 17, 13 + k, "x"); }
+  else if (w === 8) { cyl(8, 80, "#d9a066", 26, 9, 0, "z"); for (const k of [-36, 36]) cyl(8.5, 9, c, 26, 9, k, "z"); cyl(1.6, 22, "#8d7760", 14, 15, 12, "x"); }
+  else if (w === 9) { cyl(1.2, 18, "#8d7760", 14, 16, 13, "x"); ball(g, "#ff8fb8", 7, 5, 7, 25, 16, 13); ball(g, c, 5, 5, 5, 25, 21, 13); }
+  else if (w === 10 && team === 1) { cyl(8, 24, "#7a3fb0", 8, 33, 0, "x"); for (const [y, z] of [[29, -4], [29, 4], [37, -4], [37, 4]]) ball(g, "#ffffff", 4.5, 4.5, 4.5, 21, y, z); }
+  else if (w === 10) { cyl(2, 34, "#7a3fb0", 16, 17, 14, "x"); ball(g, "#1d2340", 8, 5, 5, 36, 17, 14); ball(g, "#1d2340", 8, 5, 5, -4, 17, 14); }
+  else if (w === 0) { ball(g, c, 6, 5, 6, 14, 15, 13); cyl(1.6, 12, c, 22, 17, 13, "x"); }
   else if (w === 1) { cyl(5, 36, "#d9a066", 22, 6, 0, "z"); cyl(1.2, 18, "#8d7760", 16, 12, 12, "x"); }
   else if (w === 2) { cyl(2.2, 38, c, 18, 17, 13, "x"); cyl(3.4, 8, "#1d2340", 6, 17, 13, "x"); }
   else if (w === 3) { cyl(1.2, 18, "#8d7760", 14, 16, 13, "x"); ball(g, c, 7, 5, 7, 25, 16, 13); }
@@ -343,7 +357,7 @@ function label(wide = 256) {
 }
 const actors = Array.from({ length: 8 }, (_, n) => {
   const team = n < 4 ? 1 : 2, root = new THREE.Group(), model = team === 1 ? mochiModel() : cornModel();
-  const tag = label(), guns = [0, 1, 2, 3, 4].map((w) => gunModel(w, team));
+  const tag = label(), guns = ARMS.map((_, w) => gunModel(w, team));
   const spin = new THREE.Group(); spin.position.y = 18; model.position.y = -18; spin.add(model);
   const big = ball(root, COLOR[1], 30, 30, 30, 0, 30, 0, lambert("#ffffff"));   // ころころ中の大玉
   for (const [dx, dy, dz] of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0]]) ball(big, COLOR[1], .14, .14, .14, dx, dy, dz);
@@ -599,7 +613,8 @@ function effect([kind, a, b, c, d, t, u, v]) {
     m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.sub(from).normalize());
     add(m, 0.25, (e) => { m.material.opacity = e.life / e.max; });
   } else if (kind === "sweep") {
-    const m = new THREE.Mesh(new THREE.RingGeometry(20, 135, 32, 1, -c - 1.25, 2.5), glow(COLOR[d]));
+    const { reach, half } = Stage.arm(t, d), wide = Math.min(Math.PI, half + 0.35);
+    const m = new THREE.Mesh(new THREE.RingGeometry(20, reach + 30, 32, 1, -c - wide, wide * 2), glow(COLOR[d]));
     m.rotation.x = -Math.PI / 2; m.position.set(X(a), 14 + ground(a, b), Z(b));
     add(m, 0.3, (e) => { m.material.opacity = 0.6 * e.life / e.max; });
   } else if (kind === "sp") {
@@ -622,7 +637,7 @@ const shotMats = [null, lambert(COLOR[1]), lambert(COLOR[2])], tailMats = [null,
 const rim = new THREE.MeshBasicMaterial({ color: "#1d2340", side: THREE.BackSide });
 const tailGeo = new THREE.CylinderGeometry(0.1, 0.9, 1, 10, 1, true).translate(0, 0.5, 0), UP = new THREE.Vector3(0, 1, 0);
 tailMats.forEach((m) => { if (m) m.opacity = 0.32; });
-const flying = new Map(), spare = [];
+const flying = new Map(), spare = [], cannon = Stage.arm(4, 1).ball;
 let seen = null, seenAt = 0;
 function makeShot() {
   const root = new THREE.Group(), core = new THREE.Mesh(sphere, shotMats[1]), edge = new THREE.Mesh(sphere, rim), tail = new THREE.Mesh(tailGeo, tailMats[1]);
@@ -654,7 +669,7 @@ function updateShots(s, now) {
       const sp = f.v.length();
       f.tail.visible = sp > 1;
       if (f.tail.visible) { f.tail.quaternion.setFromUnitVectors(UP, f.v.clone().divideScalar(-sp)); f.tail.scale.set(size * 0.8, sp * 0.1, size * 0.8); }
-      f.mark = size > 12 && sp > 1 && me.slot >= 0 && team !== (me.slot < 4 ? 1 : 2) ? fall(f.at, f.v, Stage.BALL[4].g).at(-1) : null;
+      f.mark = size > 12 && sp > 1 && me.slot >= 0 && team !== (me.slot < 4 ? 1 : 2) ? fall(f.at, f.v, cannon.g).at(-1) : null;
       const own = snap?.chars[me.slot];
       if (f.mark && (f.mark.y < -100 || Math.hypot(f.mark.x - X(own[0]), f.mark.z - Z(own[1])) > 260)) f.mark = null;
     }
@@ -665,7 +680,7 @@ function updateShots(s, now) {
   for (const f of flying.values()) f.root.position.copy(f.at).addScaledVector(f.v, ahead);
   // 近くに落ちてくる敵の大きな弾だけ、落ちる場所を赤い輪で知らせる
   markPool([...flying.values()].filter((f) => f.mark), (o, f) => {
-    o.position.set(f.mark.x, Math.max(f.mark.y, 0) + 3, f.mark.z); o.scale.setScalar(Stage.BALL[4].blast);
+    o.position.set(f.mark.x, Math.max(f.mark.y, 0) + 3, f.mark.z); o.scale.setScalar(cannon.blast);
     o.material.color.set("#ff2038"); o.material.opacity = 0.6 + Math.sin(now * 14) * 0.25;
   });
 }
@@ -676,25 +691,26 @@ const markPool = pool(flatRing);
 // 山なりに飛ぶ武器（おたま・もちもち砲）だけ、道すじを小さな点、当たる場所を輪で見せる
 const guide = new THREE.InstancedMesh(sphere, glow("#1d2340"), 9), goal = flatRing(), dot = new THREE.Matrix4();
 guide.material.opacity = 0.35; guide.frustumCulled = false; goal.material.color.set("#1d2340"); goal.material.opacity = 0.45;
-const fan = new THREE.Mesh(new THREE.RingGeometry(Stage.FAN.reach - 4, Stage.FAN.reach, 24, 1, -Stage.FAN.half, Stage.FAN.half * 2).rotateX(-Math.PI / 2), glow("#1d2340"));
+const fans = [4, 10].map((w) => { const { reach, half } = Stage.arm(w, 2); return new THREE.RingGeometry(reach - 4, reach, 48, 1, -half, half * 2).rotateX(-Math.PI / 2); });
+const fan = new THREE.Mesh(fans[0], glow("#1d2340"));
 fan.material.opacity = 0.35; scene.add(guide, goal, fan);
 function updateGuide(show, c, a) {
-  const w = show ? c[8] : -1, pen = w === 4 && me.slot > 3;
+  const arm = show ? Stage.arm(c[8], me.slot < 4 ? 1 : 2) : null, pen = !!arm?.reach;
   fan.visible = pen; guide.visible = goal.visible = false;
   if (!show) { $("cross").className = ""; return; }
   const pitch = aimPitch(), from = new THREE.Vector3(X(a.x), a.z + 18, Z(a.y)), far = from.distanceTo(aimAt);
   let reach = aimHit;
-  if (pen) { fan.position.set(X(a.x), a.z + 5, Z(a.y)); fan.rotation.y = -yaw; reach = far < Stage.FAN.reach + 12; }
-  else if (w === 2) reach = reach && far < 180 + 340 * (c[9] || 1);      // ためている間は、今とどく所まで
+  if (pen) { fan.geometry = fans[c[8] === 4 ? 0 : 1]; fan.position.set(X(a.x), a.z + 5, Z(a.y)); fan.rotation.y = -yaw; reach = far < arm.reach + 12; }
+  else if (arm.kind === 2) reach = reach && far < arm.len[0] + arm.len[1] * (c[9] || 1);      // ためている間は、今とどく所まで
   else {
     const dir = new THREE.Vector3(Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch), Math.sin(yaw) * Math.cos(pitch));
-    const path = fall(from, dir.multiplyScalar(Stage.BALL[w].v), Stage.BALL[w].g), end = path.at(-1);
+    const path = fall(from, dir.multiplyScalar(arm.ball.v), arm.ball.g), end = path.at(-1);
     reach = reach && end.distanceTo(aimAt) < 45;                         // ほんとうに落ちる場所と、ねらった場所をくらべる
-    if (reach && w >= 3) {
+    if (reach && arm.kind >= 3) {
       guide.visible = goal.visible = true;
       for (let i = 0; i < guide.count; i++) guide.setMatrixAt(i, dot.makeScale(1.5, 1.5, 1.5).setPosition(path[Math.floor((i + 1) / (guide.count + 1) * path.length)]));
       guide.instanceMatrix.needsUpdate = true;
-      goal.position.set(end.x, end.y + 3, end.z); goal.scale.setScalar(w === 4 ? Stage.BALL[4].blast * 0.5 : 20);
+      goal.position.set(end.x, end.y + 3, end.z); goal.scale.setScalar(arm.ball.blast ? arm.ball.blast * 0.5 : 20);
     }
   }
   $("cross").className = reach ? "" : "far";
@@ -721,7 +737,7 @@ const band = new THREE.Mesh(new THREE.BoxGeometry(W, 100, 280), glow("#ff5f6d"))
 // ---------- 操作 ----------
 const keys = {}, stick = new Map();
 let yaw = 0, look = -0.35, jumpKey = false, fire = false, diveKey = false, spKey = false, touchDive = false, dragging = false;
-const canvas = $("view");
+const canvas = $("view"), FOV = 62, slow = () => camera.fov / FOV;
 const tilt = (d) => { look = Math.max(-1.1, Math.min(0.7, look + d)); };
 canvas.addEventListener("pointerdown", (e) => {
   if (e.pointerType === "mouse") {
@@ -736,12 +752,12 @@ canvas.addEventListener("pointerdown", (e) => {
 });
 addEventListener("pointermove", (e) => {
   if (e.pointerType === "mouse") {
-    if (document.pointerLockElement === canvas || dragging) { yaw += e.movementX * 0.004; tilt(-e.movementY * 0.003); }
+    if (document.pointerLockElement === canvas || dragging) { yaw += e.movementX * 0.004 * slow(); tilt(-e.movementY * 0.003 * slow()); }
     return;
   }
   const t = stick.get(e.pointerId);
   if (!t) return;
-  if (!t.left) { yaw += (e.clientX - t.last) * 0.01; tilt((t.lastY - e.clientY) * 0.007); }
+  if (!t.left) { yaw += (e.clientX - t.last) * 0.01 * slow(); tilt((t.lastY - e.clientY) * 0.007 * slow()); }
   Object.assign(t, { x: e.clientX, y: e.clientY, last: e.clientX, lastY: e.clientY });
 });
 const up = (e) => {
@@ -780,7 +796,7 @@ function aimPitch() {
   }
   aimAt.copy(p);
   const d = Math.hypot(p.x + W / 2 - c[0], p.z + H / 2 - c[1]);
-  return Stage.solve(d, p.y - c[14] - 18, c[8] === 4 && me.slot > 3 ? null : Stage.BALL[c[8]]);
+  return Stage.solve(d, p.y - c[14] - 18, Stage.arm(c[8], me.slot < 4 ? 1 : 2).ball);
 }
 let lastInput = "";
 function sendInput() {
@@ -805,6 +821,7 @@ setInterval(sendInput, 66);
 
 // ---------- メニュー ----------
 function choices(id, title, items, first, pick) {
+  $(id).replaceChildren();
   const note = (value) => { const it = items.find((x) => x[2] === value); $(id + "-note").textContent = `${title}：${it[0]}（${it[1]}）`; };
   note(first);
   items.forEach(([name, , value]) => {
@@ -818,7 +835,15 @@ function choices(id, title, items, first, pick) {
 let stageNo = -1, teamNo = 0, level = 1;
 choices("teams", "チーム", [["おまかせ", "人数の少ない方", 0], ["もちたぴ", "専用武器は大爆発のもちもち砲", 1], ["こーん", "専用武器は広い計算ふで", 2]], 0,
   (v) => { teamNo = v; if (joined) post("team", { team: v }); });
-choices("weapons", "ぶき", WEAPON.map((w, i) => [...w, i]), 0, (v) => { weapon = v; });
+// 初期武器と、買った新武器から選ぶ
+function drawWeapons() {
+  if (!bag && $("weapons").children.length) return;            // 通信が切れている間は、選んだ武器をそのままにする
+  const have = ARMS.map((w, i) => [w.name, w.about, i]).filter(([, , i]) => !ARMS[i].price || bag?.arms?.includes(i));
+  if (have.length === $("weapons").children.length) return;
+  if (!have.some((x) => x[2] === weapon)) weapon = 0;
+  choices("weapons", "ぶき", have, weapon, (v) => { weapon = v; });
+}
+drawWeapons();
 choices("stages", "ステージ", [["おまかせ", "毎回ちがうステージ", -1], ...Stage.list.map((x, i) => [x.name, x.note, i])], -1, (v) => { stageNo = v; if (isReady()) post("start", { stage: v, level }); });
 choices("levels", "CPUの強さ", [["よわい", "ねらいがあまく、ゆっくり", 0], ["ふつう", "いい勝負", 1], ["つよい", "動きを読んで撃ち、あぶないと逃げて回復", 2]], 1,
   (v) => { level = v; if (isReady()) post("start", { stage: stageNo, level }); });
@@ -869,10 +894,23 @@ function letGo(e, cancel) {
 }
 addEventListener("pointerup", (e) => letGo(e, false)); addEventListener("pointercancel", (e) => letGo(e, true));
 
+let tab = "arms";
+for (const t of ["arms", "ups"]) $("tab-" + t).onclick = () => { tab = t; drawShop(); };
+function drawArms() {
+  $("arms").replaceChildren(...ARMS.map((w, id) => [w, id]).filter(([w]) => w.price).map(([w, id]) => {
+    const card = document.createElement("div"), mine = !!bag?.arms?.includes(id); card.className = mine ? "card mine" : "card";
+    card.append(make("b", w.name), make("div", `${w.from}の仲間`), make("div", w.about),
+      mine ? make("div", "★ 持っている（ぶきえらびで選べます）") : make("button", `${w.price.toLocaleString()}P で買う`, () => { Sound.play("merge"); post("arm", { id }); }, !bag || bag.points < w.price));
+    return card;
+  }));
+}
 function drawShop() {
+  drawWeapons();
   for (const e of document.querySelectorAll(".points")) e.textContent = bag ? `${bag.points.toLocaleString()} ポイント` : "つないでいます…";
   if (screen !== "shop") return;
   if (drag) { drag = null; $("ghost").hidden = true; }
+  for (const t of ["arms", "ups"]) { $("tab-" + t).className = t === tab ? "on" : ""; $(t).hidden = t !== tab; }
+  drawArms();
   $("worn").replaceChildren(...Array.from({ length: SLOTS }, (_, i) => {
     const e = bag?.equip[i], star = i < 2, b = make("button", e ? `${UPS[e[0]][0]} Lv${e[1]}（${effectOf(...e, star ? 1.5 : 1)}）` : "あき");
     if (star) b.prepend(make("small", "★ 1.5倍"));
@@ -925,10 +963,10 @@ function lighten(ms) {
 function frame(now) {
   lighten(now - last);
   const dt = Math.min(0.05, (now - last) / 1000), time = now / 1000; last = now;
-  if (keys.ArrowLeft) yaw -= 2.8 * dt;
-  if (keys.ArrowRight) yaw += 2.8 * dt;
-  if (keys.ArrowUp) tilt(1.4 * dt);
-  if (keys.ArrowDown) tilt(-1.4 * dt);
+  if (keys.ArrowLeft) yaw -= 2.8 * dt * slow();
+  if (keys.ArrowRight) yaw += 2.8 * dt * slow();
+  if (keys.ArrowUp) tilt(1.4 * dt * slow());
+  if (keys.ArrowDown) tilt(-1.4 * dt * slow());
   const w = innerWidth, h = innerHeight;
   if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || canvas.height !== Math.floor(h * renderer.getPixelRatio())) {
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
@@ -994,8 +1032,8 @@ function apply(dt, time) {
     a.spin.scale.set(dive ? 1.25 : 1, dive ? 0.18 : 1 + (moving ? Math.sin(time * 14 + i) * 0.08 : 0), dive ? 1.25 : 1);
     a.spin.position.y = dive ? 3 : 18;
     a.spin.visible = a.spin.visible && !(dive && i !== me.slot && Math.floor(time * 3) % 3);
-    a.guns.forEach((g, n) => { g.visible = n === wp && !dive && !rolling; g.rotation.set(0, -face, n === 1 ? 0 : pitch * 0.7, "YZX"); g.scale.setScalar(1 + (n === 2 ? charge * 0.3 : 0)); });
-    if (wp === 1) a.guns[1].position.y = rollerOn ? 0 : 10;
+    a.guns.forEach((g, n) => { g.visible = n === wp && !dive && !rolling; g.rotation.set(0, -face, ARMS[n].kind === 1 ? 0 : pitch * 0.7, "YZX"); g.scale.setScalar(1 + (ARMS[n].kind === 2 ? charge * 0.3 : 0)); });
+    if (ARMS[wp].kind === 1) a.guns[wp].position.y = rollerOn ? 0 : 10;
     a.ring.visible = i === me.slot || safe;
     a.aura.visible = streak >= 2 && !(dive && i !== me.slot);    // 溶けてかくれている間は光らない
     if (a.aura.visible) {
@@ -1046,6 +1084,11 @@ function apply(dt, time) {
     camera.position.set(cx + jitter(), cy + jitter(), cz + jitter());
     camera.lookAt(camera.position.x + dx * flat, camera.position.y + up, camera.position.z + dz * flat);
   }
+  const zoom = playing && !c[3] && ARMS[c[8]].scope && c[9] > 0.04, want = zoom ? 20 : FOV;
+  if (Math.abs(camera.fov - want) > 0.05) { camera.fov += (want - camera.fov) * Math.min(1, dt * (zoom ? 9 : 16)); camera.updateProjectionMatrix(); }
+  $("hud").classList.toggle("scoped", zoom);
+  if (zoom) actors[mine].root.visible = false;                 // 自分の体や武器が、のぞき窓に映らないように
+  $("scope").style.opacity = zoom ? Math.min(1, (FOV - camera.fov) / 30) : 0;
   updateGuide(playing && !c[3] && !c[4] && !c[13], c, a);
   const watching = over && !finalScene(dt, s.result);
 
@@ -1078,7 +1121,7 @@ function apply(dt, time) {
   hurt = Math.max(0, hurt - dt);                               // 減るほど画面のまわりが赤くなり、当たった瞬間は強く光る
   $("hurt").style.opacity = c[3] ? 0 : Math.min(1, Math.max(0, 0.75 - left) * 1.1 + hurt + (left < 0.3 ? Math.sin(time * 8) * 0.12 : 0));
   // ストロー鉄砲：照準のまわりの輪がたまり、いっぱいになると赤くなる
-  const loading = c[8] === 2 && c[9] > 0 && !c[3], full = c[9] >= 1;
+  const loading = ARMS[c[8]].kind === 2 && c[9] > 0 && !c[3], full = c[9] >= 1;
   $("charge").hidden = $("charged").hidden = !loading;
   if (loading) {
     chargeView = c[9] < chargeView - 0.2 ? c[9] : chargeView + (c[9] - chargeView) * k;
