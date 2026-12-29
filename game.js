@@ -451,8 +451,8 @@ function updateGear() {
 function special(c) {
   if (c.gauge < SP_NEED) return;
   c.gauge = 0; c.tea = 100; c.charge = 0; c.dive = false;
-  if (c.team === 1) { c.roll = ROLL.time; c.hp = Math.max(c.hp, fullHp(c)); }                             // もちんもちんコロコロ
-  else turrets = [...turrets.filter((t) => t.by !== c), { x: c.x, y: c.y, z: support(c.x, c.y, c.z), hp: MACHINE, lit: 0, t: dango.on || koshi.on ? 2.4 : 3.6, cool: 0, aim: c.aim, team: 2, by: c }];   // 計算された機械。置けるのは1人1台で、前のは消える
+  if (c.team === 1) { c.roll = ROLL.time * (koshi.on ? 0.6 : 1); c.hp = Math.max(c.hp, fullHp(c)); }                             // もちんもちんコロコロ
+  else turrets = [...turrets.filter((t) => t.by !== c), { x: c.x, y: c.y, z: support(c.x, c.y, c.z), hp: MACHINE, lit: 0, t: dango.on ? 2.4 : 3.6, cool: 0, aim: c.aim, team: 2, by: c }];   // 計算された機械。置けるのは1人1台で、前のは消える
   fx.push(["sp", c.x | 0, c.y | 0, c.team]);
 }
 

@@ -45,6 +45,8 @@
   .card.mine { background: #fff6c9; }
   /* 本物のカーソルはいつも消し、メニューではゲームの絵のカーソル(#cur)を出す */
   *, *::before, *::after { cursor: none !important; }
+  /* 上と同じく見えないカーソル（すきとおった絵）。交互に切りかえて、Windows に消しなおさせる */
+  html.clear, html.clear *, html.clear *::before, html.clear *::after { cursor: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAEklEQVR4nGNgGAWjYBSMAggAAAQQAAFVN1rQAAAAAElFTkSuQmCC") 0 0, none !important; }
   #cur { position: fixed; left: 0; top: 0; z-index: 99; width: 30px; height: 34px; pointer-events: none; } #cur.down { filter: brightness(.8); }
   body.fighting #install, body.fighting #full, body.fighting #cur, body.touching #cur { display: none; }
   /* ぬりぬりタワー */
@@ -999,6 +1001,7 @@ function effect([kind, a, b, c, d, t, u, v]) {
   if (kind === "calm") { if (joined && a === me.slot) { Sound.play("off"); cheer("覚醒が切れた…", actors[a].team); } return; }
   if (kind === "dpick") { if (joined && a === me.slot) Sound.play(b > 1 ? "take" : "grab"); burst(X(actors[a].x), Z(actors[a].y), b > 1 ? "#ffc928" : "#ff9dbb", b > 1 ? 20 : 7, 3, 130); return; }
   if (kind === "ddrop") { burst(X(actors[a].x), Z(actors[a].y), "#ff9dbb", 8 + b * 3, 4, 190); return; }
+  if (kind === "kgate") { if (joined) { const good = me.slot >= 0 && (me.slot < 4) === (a === 1); Sound.play("boom"); Sound.play(good ? "win" : "drum"); const row = document.createElement("div"); row.textContent = `${TEAM[a]}が ${b + 1}つ目の関門をこわした！`; row.className = good ? "mine" : ""; $("feed").prepend(row); while ($("feed").children.length > 4) $("feed").lastChild.remove(); setTimeout(() => row.remove(), 6000); } return; }
   if (kind === "kgo") { if (joined) { Sound.play("drum"); const row = document.createElement("div"); row.textContent = `${TEAM[a]}が みこしを進めている！`; row.className = me.slot >= 0 && (me.slot < 4) === (a === 1) ? "mine" : ""; $("feed").prepend(row); while ($("feed").children.length > 4) $("feed").lastChild.remove(); setTimeout(() => row.remove(), 4000); } return; }
   if (kind === "dgold" || kind === "dbank") {
     const gold = kind === "dgold", row = document.createElement("div"); row.textContent = gold ? "★金のおだんごが出た！（3こ分）" : `${nameOf(a)} が ${b}こ とどけた！`;
@@ -1181,17 +1184,29 @@ const koshiBox = new THREE.Group(), koshiRing = new THREE.Mesh(new THREE.Cylinde
   for (const side of [1, -1]) for (const x of [-11, 11]) add(new THREE.SphereGeometry(4, 10, 8), "#1d2340", side * 41, 98, x);
   koshiLight.position.y = 200; koshiLight.material.opacity = 0.16; koshiLight.material.side = THREE.DoubleSide; g.add(koshiLight); g.visible = false; scene.add(g);
 }
-let track = null, trackOf = null;
+let track = null, trackOf = null, arches = [];
+// 関門：通せんぼの棒がある門。壊すと棒がなくなって、門だけがうすく残る
+function makeArch(team, i) {
+  const road = Stage.road(), go = team === 1 ? 1 : -1, p = Stage.along(road, road.long / 2 * (1 + go * Stage.GATES[i])), g = new THREE.Group(), color = COLOR[3 - team];
+  const add = (geo, c, x, y, z) => { const m = new THREE.Mesh(geo, lambert(c)); m.position.set(x, y, z); g.add(m); return m; };
+  for (const z of [-86, 86]) { add(new THREE.CylinderGeometry(7, 9, 236, 12), "#fff4d6", 0, 118, z); add(new THREE.SphereGeometry(13, 14, 10), color, 0, 240, z); }
+  add(new THREE.BoxGeometry(12, 26, 190), color, 0, 214, 0);
+  const bars = new THREE.Group(); for (const y of [40, 80, 120]) { const m = new THREE.Mesh(new THREE.BoxGeometry(7, 13, 166), lambert(color)); m.position.set(0, y, 0); bars.add(m); }
+  bars.position.x = go * 66; g.add(bars);                       // みこしの前をふさぐ
+  g.position.set(X(p.x), ground(p.x, p.y), Z(p.y)); g.rotation.y = -p.aim; scene.add(g);
+  return { g, bars, team, i };
+}
 function drawKoshi(k, dt, time) {
   koshiBox.visible = !!k;
-  if (!k || trackOf !== Stage.current) { if (track) { scene.remove(track); track.geometry.dispose(); track.material.dispose(); track = null; } trackOf = null; }
+  if (!k || trackOf !== Stage.current) { if (track) { scene.remove(track); track.geometry.dispose(); track.material.dispose(); track = null; } for (const o of arches) { scene.remove(o.g); o.g.traverse((m) => m.geometry?.dispose()); } arches = []; trackOf = null; }
   if (!k) return;
   if (!track) {
     const road = Stage.road(), n = Math.floor(road.long / 44), at = new THREE.Object3D(), c = new THREE.Color();
     track = new THREE.InstancedMesh(new THREE.CylinderGeometry(7, 7, 2, 14), new THREE.MeshBasicMaterial(), n); trackOf = Stage.current;
     for (let i = 0; i < n; i++) { const p = Stage.along(road, (i + 0.5) * 44); at.position.set(X(p.x), ground(p.x, p.y) + 2.5, Z(p.y)); at.updateMatrix(); track.setMatrixAt(i, at.matrix); track.setColorAt(i, c.set(i < n / 2 ? "#0b6fc4" : "#d08a00")); }
-    scene.add(track);
+    scene.add(track); arches = [1, 2].flatMap((t) => Stage.GATES.map((_, i) => makeArch(t, i)));
   }
+  for (const o of arches) { const v = k.gates[o.team - 1][o.i], busy = k.stuck && k.who === o.team && k.gates[o.team - 1].findIndex((x) => x < 1) === o.i; o.bars.visible = v < 1; o.bars.scale.y = 1 - v * 0.7; o.bars.position.z = busy ? Math.sin(time * 45) * 3 : 0; }
   const o = koshiBox.position, jump = Math.hypot(o.x - X(k.x), o.z - Z(k.y)) > 60, q = jump ? 1 : 1 - Math.exp(-dt * 14);
   o.x += (X(k.x) - o.x) * q; o.z += (Z(k.y) - o.z) * q; o.y += (k.z - o.y) * q;
   koshiBox.rotation.y = -k.aim; koshiBox.rotation.x = k.who === 1 || k.who === 2 ? Math.sin(time * 7) * 0.02 : 0;
@@ -1254,7 +1269,12 @@ for (const type of ["pointermove", "pointerdown", "pointerup"]) addEventListener
   if (!locked()) $("cur").style.transform = `translate(${e.clientX - 3}px, ${e.clientY - 2}px)`;
 }, true);
 document.documentElement.addEventListener("mouseleave", () => $("cur").setAttribute("hidden", ""));
-document.addEventListener("pointerlockchange", () => { edge = 0; if (locked()) noLock = false; });
+// ほかの窓（たまり場の小窓など）の上を通ると、もどっても Windows の白い矢印が残ることがある。もどった時と、動いている間は1秒ごとに消しなおす
+let wiped = 0;
+const wipeCursor = () => { wiped = performance.now(); document.documentElement.classList.toggle("clear"); };
+document.documentElement.addEventListener("mouseenter", wipeCursor);
+addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" && !locked() && performance.now() - wiped > 1000) wipeCursor(); });
+document.addEventListener("pointerlockchange", () => { wipeCursor(); edge = 0; if (locked()) noLock = false; });
 // 固定できないまま画面の外へ出たら、出た方向へ回り続ける（向きが変えられなくならないように）
 document.documentElement.addEventListener("mouseleave", (e) => { edge = locked() || !fighting() ? 0 : e.clientX <= 4 ? -1 : e.clientX >= innerWidth - 5 ? 1 : 0; });
 // 固定が外れていたら、1秒ごとに自動で固定しなおす
@@ -1400,7 +1420,7 @@ const wish = (more) => post("start", { stage: stageNo, level, mode, ...more });
 // ホームのどちらのボタンから来たかで、あそびかたが決まる（0 対戦 / 1 塔）
 function setMode(v) {
   mode = v; for (const id of ["stages", "stages-note", "rules", "rules-note"]) $(id).hidden = v === 1;
-  $("modes-note").textContent = v === 3 ? "コーンみこし：真ん中のみこしに自分のチームだけが乗ると、相手の陣地へ進む。何人か乗ると速い。着いたら勝ち、時間切れなら遠くまで運べた方の勝ち" : v === 2 ? "おだんごあつめ：拾って、自分の陣地へ運ぼう。先に90こ、または時間切れで多い方の勝ち。やられると全部落とす" : v ? "ぬりぬりタワー：1〜4人で協力。部屋を選んで、すすのおばけをたおして10階まで" : "対戦：4人対4人で、どっちが広く塗れるか";
+  $("modes-note").textContent = v === 3 ? "コーンみこし：真ん中のみこしに自分のチームだけが乗ると、相手の陣地へ進む。とちゅうの関門は、乗ったままこわす。何人か乗ると速い。着いたら勝ち、時間切れなら遠くまで運べた方の勝ち" : v === 2 ? "おだんごあつめ：拾って、自分の陣地へ運ぼう。先に90こ、または時間切れで多い方の勝ち。やられると全部落とす" : v ? "ぬりぬりタワー：1〜4人で協力。部屋を選んで、すすのおばけをたおして10階まで" : "対戦：4人対4人で、どっちが広く塗れるか";
 }
 choices("rules", "ルール", [["ぬりあい", "広く塗った方の勝ち", 0], ["おだんごあつめ", "たくさん運んだ方の勝ち", 2], ["コーンみこし", "みこしに乗って相手の陣地へ", 3]], 0, (v) => { rule = v; setMode(v); if (isReady()) wish(); });
 choices("teams", "チーム", [["おまかせ", "人数の少ない方", 0], ["もちたぴ", "専用武器は大爆発のもちもち砲", 1], ["こーん", "専用武器は広い計算ふで", 2]], 0,
@@ -1791,8 +1811,9 @@ function apply(dt, time) {
   const ko = s.koshi, side = me.slot < 4 ? 1 : 2, on = ko && me.slot >= 0 && !c[3] && Math.hypot(c[0] - ko.x, c[1] - ko.y) < 56 && Math.abs(a.z - ko.z) < 28;
   $("dscore").hidden = !dan && !ko; $("carry").hidden = !(hold || on) || !!c[3];
   if (dan) { const [p, q, v] = $("dscore").children; p.textContent = dan.score[0]; q.textContent = `おだんご（先に${dan.goal}こ）`; v.textContent = dan.score[1]; }
-  if (ko) { const [p, q, v] = $("dscore").children; p.textContent = Math.floor(ko.score[0]) + "%"; v.textContent = Math.floor(ko.score[1]) + "%"; q.textContent = ko.who === 3 ? "とりあい中！" : ko.who ? `${ko.who === 1 ? "▶ " : ""}${TEAM[ko.who]}が進めている${ko.who === 2 ? " ◀" : ""}` : "みこしに乗ろう"; }
-  if (on) $("carry").textContent = ko.who === 3 ? "敵も乗っている！ 追い出そう" : ko.who === side ? `みこしを進めている！（${ko.n}人）` : "";
+  const gate = ko?.stuck ? Math.floor(ko.gates[ko.who - 1].find((x) => x < 1) * 100) : 0;
+  if (ko) { const [p, q, v] = $("dscore").children; p.textContent = Math.floor(ko.score[0]) + "%"; v.textContent = Math.floor(ko.score[1]) + "%"; q.textContent = ko.who === 3 ? "とりあい中！" : ko.stuck ? `${TEAM[ko.who]}が関門をこわしている ${gate}%` : ko.who ? `${ko.who === 1 ? "▶ " : ""}${TEAM[ko.who]}が進めている${ko.who === 2 ? " ◀" : ""}` : "みこしに乗ろう"; }
+  if (on) $("carry").textContent = ko.who === 3 ? "敵も乗っている！ 追い出そう" : ko.who === side ? ko.stuck ? `関門をこわしている！ ${gate}%　乗ったまま守ろう` : `みこしを進めている！（${ko.n}人）` : "";
   if (hold) $("carry").textContent = `おだんご ×${hold}　${hold >= 5 ? "もう持てない！ " : ""}光っている自分の陣地へ運ぼう`;
   $("event").hidden = !ev;
   if (ev) $("event").textContent = EVENT[ev[0]];
@@ -1843,6 +1864,7 @@ function apply(dt, time) {
   for (const [x, y, ww, hh] of Stage.current.walls) mapCtx.fillRect(x * MAP, y * MAP, ww * MAP, hh * MAP);
   if (s.koshi) {                                               // みこしの道と、今いる場所
     mapCtx.strokeStyle = "#1d2340aa"; mapCtx.lineWidth = 2; mapCtx.setLineDash([4, 3]); mapCtx.beginPath(); for (const [x, y] of Stage.road().p) mapCtx.lineTo(x * MAP, y * MAP); mapCtx.stroke(); mapCtx.setLineDash([]); mapCtx.lineWidth = 1;
+    for (const t of [1, 2]) Stage.GATES.forEach((g, i) => { if (s.koshi.gates[t - 1][i] >= 1) return; const road = Stage.road(), p = Stage.along(road, road.long / 2 * (1 + (t === 1 ? g : -g))); mapCtx.fillStyle = COLOR[3 - t]; mapCtx.fillRect(p.x * MAP - 4, p.y * MAP - 4, 8, 8); mapCtx.strokeStyle = "#1d2340"; mapCtx.strokeRect(p.x * MAP - 4, p.y * MAP - 4, 8, 8); });
     const x = s.koshi.x * MAP, y = s.koshi.y * MAP; mapCtx.beginPath(); mapCtx.moveTo(x, y - 11); mapCtx.lineTo(x + 8, y + 5); mapCtx.lineTo(x - 8, y + 5); mapCtx.closePath(); mapCtx.fillStyle = s.koshi.who === 1 || s.koshi.who === 2 ? COLOR[s.koshi.who] : "#fff"; mapCtx.fill(); mapCtx.strokeStyle = "#1d2340"; mapCtx.lineWidth = 2; mapCtx.stroke(); mapCtx.lineWidth = 1;
   }
   if (s.dango) {

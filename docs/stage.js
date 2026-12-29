@@ -240,6 +240,7 @@
       }
       return st.track = best || { p: [[Stage.DOCK[1].x, H / 2], [Stage.DOCK[2].x, H / 2]], long: Stage.DOCK[2].x - Stage.DOCK[1].x, gap: 0 };
     },
+    GATES: [0.34, 0.7],                          // コーンみこしの関門。真ん中から相手の陣地までのどこにあるか
     // 道の始まりから d 進んだ場所と向き
     along({ p }, d) {
       for (let i = 1; ; i++) {
