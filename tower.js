@@ -71,7 +71,7 @@ module.exports = (g) => {
   function place(far) {
     let x = g.W / 2, y = g.H / 2;
     for (let i = 0; i < 80; i++) {
-      x = rand(380, g.W - 380); y = rand(60, g.H - 60);
+      x = g.W / 2 + rand(-500, 500); y = g.H / 2 + rand(-500, 500);   // 広間は真ん中にある
       if (!g.Stage.outside(x, y, 45) && !g.inWall(x, y, 30) && climbers().every((c) => Math.hypot(c.x - x, c.y - y) > far) &&
         foes.every((f) => f.kind !== 4 || Math.hypot(f.x - x, f.y - y) > 170)) break;
     }

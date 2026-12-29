@@ -49,6 +49,7 @@
   body.fighting #install, body.fighting #full, body.fighting #cur, body.touching #cur { display: none; }
   /* ぬりぬりタワー */
   #dscore { position: absolute; left: 50%; top: 54px; transform: translateX(-50%); display: flex; gap: 14px; align-items: center; background: #fffd; border: 3px solid var(--ink); border-radius: 99px; padding: 2px 18px; font-size: 15px; white-space: nowrap; } #dscore b { font-size: 28px; min-width: 34px; text-align: center; } #dscore[hidden], #carry[hidden] { display: none; }
+  #dscore:not([hidden]) ~ #event { top: 112px; }
   #carry { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); background: #fff27af2; border: 3px solid var(--ink); border-radius: 99px; padding: 5px 22px; font-size: 20px; white-space: nowrap; }
   #tower { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); width: min(420px, 60vw); text-align: center; background: #fffd; border: 3px solid var(--ink); border-radius: 14px; padding: 4px 12px 8px; font-size: 16px; }
   #tower .bar { width: 100%; } #tower b { font-size: 20px; }
@@ -998,6 +999,7 @@ function effect([kind, a, b, c, d, t, u, v]) {
   if (kind === "calm") { if (joined && a === me.slot) { Sound.play("off"); cheer("覚醒が切れた…", actors[a].team); } return; }
   if (kind === "dpick") { if (joined && a === me.slot) Sound.play(b > 1 ? "take" : "grab"); burst(X(actors[a].x), Z(actors[a].y), b > 1 ? "#ffc928" : "#ff9dbb", b > 1 ? 20 : 7, 3, 130); return; }
   if (kind === "ddrop") { burst(X(actors[a].x), Z(actors[a].y), "#ff9dbb", 8 + b * 3, 4, 190); return; }
+  if (kind === "kgo") { if (joined) { Sound.play("drum"); const row = document.createElement("div"); row.textContent = `${TEAM[a]}が みこしを進めている！`; row.className = me.slot >= 0 && (me.slot < 4) === (a === 1) ? "mine" : ""; $("feed").prepend(row); while ($("feed").children.length > 4) $("feed").lastChild.remove(); setTimeout(() => row.remove(), 4000); } return; }
   if (kind === "dgold" || kind === "dbank") {
     const gold = kind === "dgold", row = document.createElement("div"); row.textContent = gold ? "★金のおだんごが出た！（3こ分）" : `${nameOf(a)} が ${b}こ とどけた！`;
     if (gold) { burst(X(a), Z(b), "#ffc928", 26, 5, 240); if (joined) Sound.play("event"); }
@@ -1164,6 +1166,38 @@ const DANGO = ["#ff9dbb", "#ffffff", "#8fce6a"], dangoPool = pool(() => {
 });
 const heldPool = pool(() => { const m = new THREE.Mesh(sphere, lambert("#ffffff")), r = new THREE.Mesh(sphere, rim); r.scale.setScalar(1.16); m.add(r); m.scale.setScalar(5); return m; });
 const homePool = pool(() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(80, 80, 1, 40, 1, true).translate(0, 0.5, 0), glow("#ffffff")); m.material.side = THREE.DoubleSide; return m; });
+// コーンみこし：4本の柱にのった大きなコーンの屋根。押しているチームの色に光る。道は床の点線
+const koshiBox = new THREE.Group(), koshiRing = new THREE.Mesh(new THREE.CylinderGeometry(55, 55, 5, 40), lambert("#ffffff")), koshiLight = new THREE.Mesh(new THREE.CylinderGeometry(20, 40, 420, 24, 1, true), glow("#ffffff"));
+{
+  const g = koshiBox, add = (geo, color, x, y, z) => { const m = new THREE.Mesh(geo, lambert(color)); m.position.set(x, y, z); g.add(m); return m; };
+  add(new THREE.CylinderGeometry(52, 56, 20, 40), "#fff4d6", 0, -12, 0); koshiRing.position.y = -4; g.add(koshiRing);
+  add(new THREE.CylinderGeometry(50, 50, 2, 40), "#ffe9b0", 0, -1, 0);
+  for (const z of [-30, 30]) add(new THREE.BoxGeometry(170, 7, 7), "#b9774f", 0, -10, z);          // かつぎ棒
+  for (const [x, z] of [[-34, -34], [34, -34], [-34, 34], [34, 34]]) add(new THREE.CylinderGeometry(3, 3, 66, 8), "#d0573f", x, 32, z);
+  add(new THREE.CylinderGeometry(58, 62, 7, 40), "#d0573f", 0, 67, 0);
+  add(new THREE.ConeGeometry(54, 92, 40), "#ffc83d", 0, 116, 0);
+  for (const y of [84, 104, 124]) { const w = 54 * (162 - y) / 92; add(new THREE.TorusGeometry(w, 1.6, 6, 40), "#e09a1f", 0, y, 0).rotation.x = Math.PI / 2; }   // ワッフルのもよう
+  add(new THREE.SphereGeometry(15, 20, 14), "#fffaf0", 0, 166, 0);
+  for (const side of [1, -1]) for (const x of [-11, 11]) add(new THREE.SphereGeometry(4, 10, 8), "#1d2340", side * 41, 98, x);
+  koshiLight.position.y = 200; koshiLight.material.opacity = 0.16; koshiLight.material.side = THREE.DoubleSide; g.add(koshiLight); g.visible = false; scene.add(g);
+}
+let track = null, trackOf = null;
+function drawKoshi(k, dt, time) {
+  koshiBox.visible = !!k;
+  if (!k || trackOf !== Stage.current) { if (track) { scene.remove(track); track.geometry.dispose(); track.material.dispose(); track = null; } trackOf = null; }
+  if (!k) return;
+  if (!track) {
+    const road = Stage.road(), n = Math.floor(road.long / 44), at = new THREE.Object3D(), c = new THREE.Color();
+    track = new THREE.InstancedMesh(new THREE.CylinderGeometry(7, 7, 2, 14), new THREE.MeshBasicMaterial(), n); trackOf = Stage.current;
+    for (let i = 0; i < n; i++) { const p = Stage.along(road, (i + 0.5) * 44); at.position.set(X(p.x), ground(p.x, p.y) + 2.5, Z(p.y)); at.updateMatrix(); track.setMatrixAt(i, at.matrix); track.setColorAt(i, c.set(i < n / 2 ? "#0b6fc4" : "#d08a00")); }
+    scene.add(track);
+  }
+  const o = koshiBox.position, jump = Math.hypot(o.x - X(k.x), o.z - Z(k.y)) > 60, q = jump ? 1 : 1 - Math.exp(-dt * 14);
+  o.x += (X(k.x) - o.x) * q; o.z += (Z(k.y) - o.z) * q; o.y += (k.z - o.y) * q;
+  koshiBox.rotation.y = -k.aim; koshiBox.rotation.x = k.who === 1 || k.who === 2 ? Math.sin(time * 7) * 0.02 : 0;
+  const color = k.who === 1 || k.who === 2 ? COLOR[k.who] : k.who === 3 ? "#ff5f6d" : "#ffffff";
+  koshiRing.material.color.set(color); koshiLight.material.color.set(color);
+}
 function drawDango(d, s, time) {
   dangoPool(d ? d.list : [], (o, [id, x, y, z, n]) => {
     const u = o.userData, gold = n > 1; o.position.set(X(x), z, Z(y)); o.scale.setScalar(gold ? 1.5 : 1);
@@ -1351,14 +1385,14 @@ function choices(id, title, items, first, pick) {
     $(id).appendChild(b);
   });
 }
-let stageNo = -1, teamNo = 0, level = 1, mode = 0, rule = 0;        // rule＝対戦のルール（0 ぬりあい / 2 おだんごあつめ）
+let stageNo = -1, teamNo = 0, level = 1, mode = 0, rule = 0;        // rule＝対戦のルール（0 ぬりあい / 2 おだんごあつめ / 3 コーンみこし）
 const wish = (more) => post("start", { stage: stageNo, level, mode, ...more });
 // ホームのどちらのボタンから来たかで、あそびかたが決まる（0 対戦 / 1 塔）
 function setMode(v) {
   mode = v; for (const id of ["stages", "stages-note", "rules", "rules-note"]) $(id).hidden = v === 1;
-  $("modes-note").textContent = v === 2 ? "おだんごあつめ：拾って、自分の陣地へ運ぼう。先に90こ、または時間切れで多い方の勝ち。やられると全部落とす" : v ? "ぬりぬりタワー：1〜4人で協力。部屋を選んで、すすのおばけをたおして10階まで" : "対戦：4人対4人で、どっちが広く塗れるか";
+  $("modes-note").textContent = v === 3 ? "コーンみこし：真ん中のみこしに自分のチームだけが乗ると、相手の陣地へ進む。何人か乗ると速い。着いたら勝ち、時間切れなら遠くまで運べた方の勝ち" : v === 2 ? "おだんごあつめ：拾って、自分の陣地へ運ぼう。先に90こ、または時間切れで多い方の勝ち。やられると全部落とす" : v ? "ぬりぬりタワー：1〜4人で協力。部屋を選んで、すすのおばけをたおして10階まで" : "対戦：4人対4人で、どっちが広く塗れるか";
 }
-choices("rules", "ルール", [["ぬりあい", "広く塗った方の勝ち", 0], ["おだんごあつめ", "たくさん運んだ方の勝ち", 2]], 0, (v) => { rule = v; setMode(v); if (isReady()) wish(); });
+choices("rules", "ルール", [["ぬりあい", "広く塗った方の勝ち", 0], ["おだんごあつめ", "たくさん運んだ方の勝ち", 2], ["コーンみこし", "みこしに乗って相手の陣地へ", 3]], 0, (v) => { rule = v; setMode(v); if (isReady()) wish(); });
 choices("teams", "チーム", [["おまかせ", "人数の少ない方", 0], ["もちたぴ", "専用武器は大爆発のもちもち砲", 1], ["こーん", "専用武器は広い計算ふで", 2]], 0,
   (v) => { teamNo = v; if (joined) post("team", { team: v }); });
 // 初期武器と、買った新武器から選ぶ
@@ -1534,7 +1568,7 @@ function introScene(s, before, mine) {
   if (step === 4) {
     $("intro").hidden = false; num.textContent = "";
     $("ititle").firstChild.textContent = Stage.current.name;
-    $("ititle").lastChild.textContent = s.dango ? "おだんごあつめ：拾って、自分の陣地へ運べ！" : "ぬりあい：広く塗った方の勝ち！";
+    $("ititle").lastChild.textContent = s.koshi ? "コーンみこし：みこしに乗って、相手の陣地まで運べ！" : s.dango ? "おだんごあつめ：拾って、自分の陣地へ運べ！" : "ぬりあい：広く塗った方の勝ち！";
     document.querySelectorAll(".iside").forEach((side, t) => {
       const h = document.createElement("h3"); h.textContent = TEAM[t + 1];
       side.replaceChildren(h, ...s.chars.slice(t * 4, t * 4 + 4).map((c, i) => { const e = document.createElement("div"), n = t * 4 + i; e.textContent = (n === mine && me.slot >= 0 ? "▶ " : "") + (c[7] || nameOf(n)) + "　" + special(c[8], t + 1); if (n === me.slot) e.className = "me"; return e; }), document.querySelectorAll("#beam svg")[t].cloneNode(true));
@@ -1582,14 +1616,14 @@ function finalScene(dt, result) {
     const v = $("verdict"), m = $("mvp"), b = snap.best;
     v.hidden = !team; v.className = team === champ ? "won" : ""; v.textContent = team === champ ? "やったー！ 大勝利！！" : "くやしい… つぎは勝とう！";
     if (team) v.animate([{ opacity: 0, transform: "translateY(40px) rotate(8deg)" }, { opacity: 1, transform: "rotate(-2deg)" }], { duration: 350, delay: 500, fill: "backwards", easing: "ease-out" });
-    m.hidden = !b; if (b) { m.textContent = `★ MVP ★ ${nameOf(b[0])}　たおした ${b[1]}　ぬった ${b[2].toLocaleString()}マス${b[3] ? `　おだんご ${b[3]}こ` : ""}`; m.animate([{ opacity: 0, transform: "scale(0)" }, { opacity: 1, transform: "scale(1.15)", offset: 0.7 }, { transform: "scale(1)" }], { duration: 420, delay: 1100, fill: "backwards" }); }
+    m.hidden = !b; if (b) { m.textContent = `★ MVP ★ ${nameOf(b[0])}　たおした ${b[1]}　ぬった ${b[2].toLocaleString()}マス${b[3] ? `　おだんご ${b[3]}こ` : ""}${b[4] ? `　みこし ${b[4]}秒` : ""}`; m.animate([{ opacity: 0, transform: "scale(0)" }, { opacity: 1, transform: "scale(1.15)", offset: 0.7 }, { transform: "scale(1)" }], { duration: 420, delay: 1100, fill: "backwards" }); }
   }
   if (finalT >= popAt && finalT < FINAL_END - 1) {             // 勝ったチームの色の花火
     popAt += 0.32; let x, y; for (let i = 0; i < 30; i++) { x = 120 + Math.random() * (W - 240); y = 100 + Math.random() * (H - 200); if (Stage.onFloor(x, y)) break; }
     fireworks(x, y, COLOR[champ], true); burst(X(x), Z(y), COLOR[champ], 16, 12, 330); burst(X(x), Z(y), "#fff27a", 8, 9, 280); Sound.play("ko", 0.5, (x / W - 0.5) * 1.4);
   }
-  if (reward && before < WIN_AT + 1.6 && finalT >= WIN_AT + 1.6 && reward.paint + reward.ko + reward.win + (reward.dango || 0)) Sound.play("point");
-  const show = finalT < FINAL_END, byDango = result[2] === "dango";
+  if (reward && before < WIN_AT + 1.6 && finalT >= WIN_AT + 1.6 && reward.paint + reward.ko + reward.win + (reward.dango || 0) + (reward.ride || 0)) Sound.play("point");
+  const show = finalT < FINAL_END, byDango = result[2] === "dango", byKoshi = result[2] === "koshi";
   const tan = Math.tan(31 * Math.PI / 180), above = Math.min($("ftop").offsetHeight + 24, innerHeight * 0.26), below = $("fend").offsetHeight + 34;
   const height = Math.max(H / 2 * innerHeight / Math.max(120, innerHeight - above - below), W / 2 / camera.aspect) / tan * 1.06;
   const shift = (below - above) / innerHeight * height * tan;
@@ -1609,7 +1643,7 @@ function finalScene(dt, result) {
   const side = (result[3] ? result[3] === 1 : result[0] >= result[1]) ? -1 : 1, after = finalT - WIN_AT;
   const angle = done ? side * 9 * (1 - Math.exp(-after * 5) * Math.cos(after * 12)) : Math.sin(finalT * 5) * 5 * Math.min(1, count * 4);
   $("beam").style.transform = `rotate(${angle}deg)`;
-  $("win").textContent = done ? (side < 0 ? "もちたぴの勝ち！" : "こーんの勝ち！") : finalT > 0.8 ? (byDango ? "どっちがたくさんはこんだ？" : "どっちがたくさんぬった？") : "そこまで！";
+  $("win").textContent = done ? (side < 0 ? "もちたぴの勝ち！" : "こーんの勝ち！") : finalT > 0.8 ? (byKoshi ? "どっちが遠くまではこんだ？" : byDango ? "どっちがたくさんはこんだ？" : "どっちがたくさんぬった？") : "そこまで！";
   $("win").style.color = done ? COLOR[side < 0 ? 1 : 2] : "";
   return !show;
 }
@@ -1658,7 +1692,7 @@ function apply(dt, time) {
   });
 
   updateShots(s, time); hearSelf(s, dt, playing);
-  drawGear(s.gear || [], time); drawDango(s.state === "play" ? s.dango : null, s, time);
+  drawGear(s.gear || [], time); drawDango(s.state === "play" ? s.dango : null, s, time); drawKoshi(s.state === "play" ? s.koshi : null, dt, time);
   turretPool(s.turrets, (o, [x, y, aim, z, hp]) => { o.position.set(X(x), z, Z(y)); o.userData.head.rotation.y = -aim; o.userData.bar(s.state !== "result", hp); });
   fallPool(s.falls, (o, [x, y, t]) => { o.position.set(X(x), ground(x, y), Z(y)); o.userData.ball.position.y = 30 + t * 260; });
   const ev = s.event;
@@ -1730,9 +1764,11 @@ function apply(dt, time) {
     if (joined && me.slot >= 0 && people.length > 1) text += `\n全員が「${s.result ? "もう一回" : "試合スタート"}」を押すと始まります（${people.length - wait.length}/${people.length}人）　待っている人：${wait.map((x) => x[7]).join("、")}`;
     if (joined && people.some((x) => x[17] === 2)) text += `\nぬりぬりタワーに行きたい人：${people.filter((x) => x[17] === 2).map((x) => x[7]).join("、")}（多い方のあそびかたになります）`;
     if (joined && people.length > 1 && people.some((x) => x[17] === 3)) text += `\nおだんごあつめをやりたい人：${people.filter((x) => x[17] === 3).map((x) => x[7]).join("、")}（多い方のあそびかたになります）`;
-    if (joined && reward) text = `＋${reward.paint + reward.ko + reward.win + (reward.dango || 0)}ポイント！（塗り ${reward.paint}・${reward.dango ? `おだんご ${reward.dango}・` : ""}たおした ${reward.ko}・勝ち ${reward.win}）\n` + text;
+    if (joined && people.length > 1 && people.some((x) => x[17] === 4)) text += `\nコーンみこしをやりたい人：${people.filter((x) => x[17] === 4).map((x) => x[7]).join("、")}（多い方のあそびかたになります）`;
+    if (joined && reward) text = `＋${reward.paint + reward.ko + reward.win + (reward.dango || 0) + (reward.ride || 0)}ポイント！（塗り ${reward.paint}・${reward.dango ? `おだんご ${reward.dango}・` : ""}${reward.ride ? `みこし ${reward.ride}・` : ""}たおした ${reward.ko}・勝ち ${reward.win}）\n` + text;
     const byDango = s.result?.[2] === "dango";
     if (joined && byDango) text = `${TEAM[s.result[3]]}の勝ち！　もちたぴ ${s.result[0]}こ　こーん ${s.result[1]}こ${s.result[0] === s.result[1] ? "（同じ数なので、広く塗った方の勝ち）" : ""}\n` + text;
+    else if (joined && s.result?.[2] === "koshi") text = `${TEAM[s.result[3]]}の勝ち！　みこしを運んだ所　もちたぴ ${s.result[0]}%　こーん ${s.result[1]}%${s.result[0] === s.result[1] ? "（同じなので、広く塗った方の勝ち）" : ""}\n` + text;
     else if (joined && s.result) text = `${s.result[0] > s.result[1] ? "もちたぴ" : "こーん"}の勝ち！　もちたぴ ${s.result[0].toFixed(1)}%　こーん ${s.result[1].toFixed(1)}%\n` + text;
     $("status").textContent = text; $("status").style.whiteSpace = "pre-line";
     if (document.pointerLockElement) document.exitPointerLock();
@@ -1742,8 +1778,11 @@ function apply(dt, time) {
   const t = Math.ceil(s.time);
   $("top").textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
   const dan = s.dango, hold = dan && me.slot >= 0 ? dan.hold[me.slot] : 0;
-  $("dscore").hidden = !dan; $("carry").hidden = !hold || !!c[3];
+  const ko = s.koshi, side = me.slot < 4 ? 1 : 2, on = ko && me.slot >= 0 && !c[3] && Math.hypot(c[0] - ko.x, c[1] - ko.y) < 56 && Math.abs(a.z - ko.z) < 28;
+  $("dscore").hidden = !dan && !ko; $("carry").hidden = !(hold || on) || !!c[3];
   if (dan) { const [p, q, v] = $("dscore").children; p.textContent = dan.score[0]; q.textContent = `おだんご（先に${dan.goal}こ）`; v.textContent = dan.score[1]; }
+  if (ko) { const [p, q, v] = $("dscore").children; p.textContent = Math.floor(ko.score[0]) + "%"; v.textContent = Math.floor(ko.score[1]) + "%"; q.textContent = ko.who === 3 ? "とりあい中！" : ko.who ? `${ko.who === 1 ? "▶ " : ""}${TEAM[ko.who]}が進めている${ko.who === 2 ? " ◀" : ""}` : "みこしに乗ろう"; }
+  if (on) $("carry").textContent = ko.who === 3 ? "敵も乗っている！ 追い出そう" : ko.who === side ? `みこしを進めている！（${ko.n}人）` : "";
   if (hold) $("carry").textContent = `おだんご ×${hold}　${hold >= 5 ? "もう持てない！ " : ""}光っている自分の陣地へ運ぼう`;
   $("event").hidden = !ev;
   if (ev) $("event").textContent = EVENT[ev[0]];
@@ -1792,6 +1831,10 @@ function apply(dt, time) {
   for (const [x, y] of Stage.current.pads) spot(x, y, Stage.PAD, "#ff7aa8");
   mapCtx.fillStyle = Stage.current.wall;
   for (const [x, y, ww, hh] of Stage.current.walls) mapCtx.fillRect(x * MAP, y * MAP, ww * MAP, hh * MAP);
+  if (s.koshi) {                                               // みこしの道と、今いる場所
+    mapCtx.strokeStyle = "#1d2340aa"; mapCtx.lineWidth = 2; mapCtx.setLineDash([4, 3]); mapCtx.beginPath(); for (const [x, y] of Stage.road().p) mapCtx.lineTo(x * MAP, y * MAP); mapCtx.stroke(); mapCtx.setLineDash([]); mapCtx.lineWidth = 1;
+    const x = s.koshi.x * MAP, y = s.koshi.y * MAP; mapCtx.beginPath(); mapCtx.moveTo(x, y - 11); mapCtx.lineTo(x + 8, y + 5); mapCtx.lineTo(x - 8, y + 5); mapCtx.closePath(); mapCtx.fillStyle = s.koshi.who === 1 || s.koshi.who === 2 ? COLOR[s.koshi.who] : "#fff"; mapCtx.fill(); mapCtx.strokeStyle = "#1d2340"; mapCtx.lineWidth = 2; mapCtx.stroke(); mapCtx.lineWidth = 1;
+  }
   if (s.dango) {
     const bx = Stage.DOCK[mine < 4 ? 1 : 2].x * MAP; mapCtx.strokeStyle = COLOR[mine < 4 ? 1 : 2]; mapCtx.lineWidth = 3; mapCtx.beginPath(); mapCtx.arc(bx, H / 2 * MAP, 95 * MAP, 0, 7); mapCtx.stroke(); mapCtx.lineWidth = 1;
     for (const [, x, y, , n] of s.dango.list) { mapCtx.beginPath(); mapCtx.arc(x * MAP, y * MAP, n > 1 ? 7 : 4, 0, 7); mapCtx.fillStyle = n > 1 ? "#ffc928" : "#ff5f9d"; mapCtx.fill(); mapCtx.strokeStyle = "#1d2340"; mapCtx.stroke(); }
