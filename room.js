@@ -1,7 +1,7 @@
 // ページの中の部屋。ページとは [つなぎ番号, 種類, 中身] でやりとりする（bundle.js が docs/local.js に入れる）
 const game = need("./game.js"), Up = need("./upgrades.js"), { ARMS, SUBS } = need("./docs/stage.js");
 const bags = new Map(), players = new Map();
-game.useStore({ get: (key) => bags.get(key), put: () => {} });   // ここでのポイントは残さない
+game.useStore({ get: (key) => bags.get(key), put: () => {}, noPay: true });   // ここでの試合では、ポイントは増えない
 // ほかの人のPCから来る持ちものなので、形をたしかめてから使う
 function clean(v) {
   const p = Up.blank(), ids = (list, all) => (Array.isArray(list) ? [...new Set(list)] : []).filter((n) => Number.isInteger(n) && n >= 0 && n < all.length);
@@ -12,6 +12,7 @@ function clean(v) {
   }
   p.arms = ids(v.arms, ARMS); p.subs = ids(v.subs, SUBS);
   Up.equip(p, v.equip);
+  if (Number.isSafeInteger(v.points) && v.points > 0) p.points = v.points;   // お休み中の買い物のため。本物の部屋は、あとで自分の記録でたしかめる
   return p;
 }
 onmessage = ({ data: [id, kind, text] }) => {

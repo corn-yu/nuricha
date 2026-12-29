@@ -127,7 +127,7 @@ function reward() {
     if (!p || !p.profile || paid.has(p.profile)) continue;
     const paint = Math.floor(c.did.paint / PAY.paint), ko = c.did.ko * PAY.ko;
     const win = paint + ko > 0 && result[c.team - 1] > result[2 - c.team] ? PAY.win : 0;   // 何もしなければ 0
-    paid.add(p.profile); p.profile.points += paint + ko + win;
+    paid.add(p.profile); if (!store.noPay) p.profile.points += paint + ko + win;
     if (paint + ko + win) save(p);
     p.send(JSON.stringify({ type: "reward", paint, ko, win }));
     tell(p);
@@ -160,7 +160,7 @@ const tower = makeTower({
   send(id, m) { clients.get(id)?.send(JSON.stringify(m)); },
   pay(list, n) {
     const paid = new Set();
-    for (const c of list) { const p = clients.get(c.player); if (p?.profile && !paid.has(p.profile)) { paid.add(p.profile); p.profile.points += n; save(p); tell(p); } }
+    for (const c of list) { const p = clients.get(c.player); if (p?.profile && !paid.has(p.profile)) { paid.add(p.profile); if (store.noPay) continue; p.profile.points += n; save(p); tell(p); } }
   },
   end() { shots = []; falls = []; gear = []; turrets = []; state = "result"; time = 0; resultWait = 9; },
 });
@@ -1364,7 +1364,7 @@ const need = (k) => { if (!made[k]) { made[k] = { exports: {} }; defs[k](made[k]
 // ページの中の部屋。ページとは [つなぎ番号, 種類, 中身] でやりとりする（bundle.js が docs/local.js に入れる）
 const game = need("./game.js"), Up = need("./upgrades.js"), { ARMS, SUBS } = need("./docs/stage.js");
 const bags = new Map(), players = new Map();
-game.useStore({ get: (key) => bags.get(key), put: () => {} });   // ここでのポイントは残さない
+game.useStore({ get: (key) => bags.get(key), put: () => {}, noPay: true });   // ここでの試合では、ポイントは増えない
 // ほかの人のPCから来る持ちものなので、形をたしかめてから使う
 function clean(v) {
   const p = Up.blank(), ids = (list, all) => (Array.isArray(list) ? [...new Set(list)] : []).filter((n) => Number.isInteger(n) && n >= 0 && n < all.length);
@@ -1375,6 +1375,7 @@ function clean(v) {
   }
   p.arms = ids(v.arms, ARMS); p.subs = ids(v.subs, SUBS);
   Up.equip(p, v.equip);
+  if (Number.isSafeInteger(v.points) && v.points > 0) p.points = v.points;   // お休み中の買い物のため。本物の部屋は、あとで自分の記録でたしかめる
   return p;
 }
 onmessage = ({ data: [id, kind, text] }) => {

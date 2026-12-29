@@ -124,7 +124,7 @@ function reward() {
     if (!p || !p.profile || paid.has(p.profile)) continue;
     const paint = Math.floor(c.did.paint / PAY.paint), ko = c.did.ko * PAY.ko;
     const win = paint + ko > 0 && result[c.team - 1] > result[2 - c.team] ? PAY.win : 0;   // 何もしなければ 0
-    paid.add(p.profile); p.profile.points += paint + ko + win;
+    paid.add(p.profile); if (!store.noPay) p.profile.points += paint + ko + win;
     if (paint + ko + win) save(p);
     p.send(JSON.stringify({ type: "reward", paint, ko, win }));
     tell(p);
@@ -157,7 +157,7 @@ const tower = makeTower({
   send(id, m) { clients.get(id)?.send(JSON.stringify(m)); },
   pay(list, n) {
     const paid = new Set();
-    for (const c of list) { const p = clients.get(c.player); if (p?.profile && !paid.has(p.profile)) { paid.add(p.profile); p.profile.points += n; save(p); tell(p); } }
+    for (const c of list) { const p = clients.get(c.player); if (p?.profile && !paid.has(p.profile)) { paid.add(p.profile); if (store.noPay) continue; p.profile.points += n; save(p); tell(p); } }
   },
   end() { shots = []; falls = []; gear = []; turrets = []; state = "result"; time = 0; resultWait = 9; },
 });

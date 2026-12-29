@@ -616,13 +616,35 @@ function soloLink() { const l = link((t) => p.say(t), () => p.close()), p = port
 function moveTo(to) {
   if (source) { source.onmessage = source.onclose = source.onopen = null; try { source.close(); } catch {} }
   if (to !== "solo" && room) { room.terminate(); room = null; ports.clear(); }
-  place = to; joined = waiting = false; snap = null; reward = null; me = { slot: -1 }; if (to === "online") bag = null;
+  place = to; joined = waiting = false; snap = null; reward = null; me = { slot: -1 }; bag = null;
   drawPlace(); connect();
+}
+// お休み中の買い物。このPCの部屋で買えたものを順番に覚えておき、オンラインにもどったら本物の部屋へ送る（買えるかどうかは、本物の部屋がもう一度たしかめる）
+const todo = () => { try { return JSON.parse(localStorage.getItem("nuricha-todo")) || []; } catch { return []; } };
+let asked = [], first = true;
+function trade(type, data) {
+  if (place === "solo") asked.push({ type, ...data });
+  post(type, data);
+}
+const same = (a, b) => ["points", "items", "equip", "arms", "subs"].every((k) => JSON.stringify(a?.[k]) === JSON.stringify(b?.[k]));
+function gotBag(m) {
+  const old = bag; bag = m;
+  try {
+    if (place === "online") {
+      localStorage.setItem("nuricha-bag", JSON.stringify(m));
+      const list = first ? todo() : []; first = false;
+      if (list.length) { localStorage.removeItem("nuricha-todo"); for (const { type, ...data } of list) post(type, data); }
+    } else if (place === "solo" && asked.length) {
+      const deed = asked.shift();
+      if (!same(old, m)) { localStorage.setItem("nuricha-bag", JSON.stringify(m)); localStorage.setItem("nuricha-todo", JSON.stringify([...todo(), deed])); }
+    }
+  } catch {}
 }
 const savedBag = () => { try { return JSON.parse(localStorage.getItem("nuricha-bag")); } catch { return null; } };
 function drawPlace() {
-  $("tofriends").hidden = place === "online"; $("toshop").hidden = place !== "online";
+  $("tofriends").hidden = place === "online"; $("toshop").hidden = place === "friend";
   if (place !== "online") for (const x of document.querySelectorAll(".points")) x.textContent = placeText();
+  if (place === "solo") $("shop").querySelector(".points").textContent = savedBag() ? `${(bag?.points ?? 0).toLocaleString()} ポイント（お休み中の買い物は、オンラインにもどると本物の部屋にもとどきます）` : "ポイントは、オンラインに一度つながると出ます。今は見るだけ";
   const on = !!code || place === "friend";
   $("hostbox").hidden = $("joinbox").hidden = on; $("codebox").hidden = !code; $("leaveroom").hidden = !on; $("roomcode").textContent = code;
 }
@@ -690,6 +712,7 @@ const SERVER = location.hostname.endsWith(".github.io") ? "wss://nuricha.tamarib
 function connect() {
   const ws = source = place === "online" ? new WebSocket(SERVER + "/ws") : place === "friend" ? guest : soloLink();
   // ひみつの番号を送るのは、本物のサーバーにだけ。ほかの部屋には、買った武器と強化だけを見せる
+  asked = []; first = true;
   source.onopen = () => post("login", place === "online" ? { key: myKey } : { bag: savedBag() });
   source.onmessage = (e) => {
     const m = JSON.parse(e.data); retry = 3; fails = 0;
@@ -710,7 +733,7 @@ function connect() {
     } else if (m.type === "paint") {
       for (const [x, y, r, t] of m.ops) { ictx.fillStyle = COLOR[t]; ictx.beginPath(); ictx.arc(x, y, r, 0, 7); ictx.fill(); touch(x, y, r); }
     } else if (m.type === "me") {
-      bag = m; if (place === "online") try { localStorage.setItem("nuricha-bag", JSON.stringify(m)); } catch {}
+      gotBag(m);
       drawShop();
     } else if (m.type === "reward") reward = place === "online" ? m : null;
     else if (m.type === "pick") { offer = m.rooms; prize = m.got; if (m.floor === 1) myChips = {}; if (document.pointerLockElement) document.exitPointerLock(); fire = dragging = false; drawPick(); }
@@ -755,7 +778,7 @@ $("usekey").onclick = () => {
   if (!KEY.test(key)) { $("movenote").textContent = "コードがちがうみたい。もう一度コピーしてみてね"; return; }
   if (key === myKey) { $("movenote").textContent = "もう同じコードを使っています"; return; }
   // 今までのカギも残しておく（まちがえたときに戻せるように）
-  try { localStorage.setItem("nuricha-key-old", myKey); localStorage.setItem("nuricha-key", key); } catch { $("movenote").textContent = "保存できませんでした"; return; }
+  try { localStorage.setItem("nuricha-key-old", myKey); localStorage.removeItem("nuricha-bag"); localStorage.removeItem("nuricha-todo"); localStorage.setItem("nuricha-key", key); } catch { $("movenote").textContent = "保存できませんでした"; return; }
   location.reload();
 };
 // Windows アプリ版（app/）で開いているとき
@@ -1316,7 +1339,7 @@ function make(tag, text, click, off) {
 function wear(item, from, to) {
   const list = Array.from({ length: SLOTS }, (_, i) => bag.equip[i] || null);
   if (to >= 0) { if (from >= 0) list[from] = list[to]; list[to] = item; } else list[from] = null;
-  Sound.play(to >= 0 ? "drop" : "off"); post("equip", { list });
+  Sound.play(to >= 0 ? "drop" : "off"); trade("equip", { list });
 }
 // つかんで動かす（マウスも指も）。動かさずにはなしたら、わくの強化ははずれる
 let drag = null;
@@ -1349,7 +1372,7 @@ function drawArms() {
     $(box).replaceChildren(...list.map((w, id) => [w, id]).filter(([w]) => w.price || type === "sub").map(([w, id]) => {
       const card = document.createElement("div"), mine = !w.price || !!bag?.[box]?.includes(id); card.className = mine ? "card mine" : "card";
       card.append(make("b", w.name), make("div", w.from ? `${w.from}の仲間` : `エネルギー ${w.cost}`), make("div", w.about),
-        mine ? make("div", w.price ? "★ 持っている（戦いに行く で選べます）" : "★ みんなが最初から持っている") : make("button", `${w.price.toLocaleString()}P で買う`, () => { Sound.play("merge"); post(type, { id }); }, !bag || bag.points < w.price));
+        mine ? make("div", w.price ? "★ 持っている（戦いに行く で選べます）" : "★ みんなが最初から持っている") : make("button", `${w.price.toLocaleString()}P で買う`, () => { Sound.play("merge"); trade(type, { id }); }, !bag || bag.points < w.price));
       return card;
     }));
 }
@@ -1370,7 +1393,7 @@ function drawShop() {
   $("cards").replaceChildren(...Object.entries(UPS).map(([k, [name, about]]) => {
     const card = document.createElement("div"), have = bag?.items[k] || []; card.className = "card";
     const buy = document.createElement("div"); buy.className = "row";
-    for (const n of [1, 10, 30]) buy.append(make("button", `${n}個 ${PRICE * n}P`, () => { Sound.play("buy"); post("buy", { kind: k, n }); }, !bag || bag.points < PRICE * n));
+    for (const n of [1, 10, 30]) buy.append(make("button", `${n}個 ${PRICE * n}P`, () => { Sound.play("buy"); trade("buy", { kind: k, n }); }, !bag || bag.points < PRICE * n));
     card.append(make("b", name), make("div", `${about}　Lv1で ${effectOf(k, 1)}`), buy);
     have.forEach((n, i) => {
       const lv = i + 1, worn = bag.equip.filter((e) => e && e[0] === k && e[1] === lv).length;
@@ -1380,7 +1403,7 @@ function drawShop() {
       if (worn < n) grab(chip, [k, lv], -1);
       const room = Array.from({ length: SLOTS }, (_, q) => q).find((q) => !bag.equip[q]);
       row.append(chip, make("button", "つける", () => wear([k, lv], -1, room), worn >= n || room === undefined),
-        make("button", n >= NEED ? `Lv${lv + 1}に合体` : `合体 ${n}/${NEED}`, () => { Sound.play("merge"); post("merge", { kind: k, lv }); }, n < NEED));
+        make("button", n >= NEED ? `Lv${lv + 1}に合体` : `合体 ${n}/${NEED}`, () => { Sound.play("merge"); trade("merge", { kind: k, lv }); }, n < NEED));
       card.append(row);
     });
     return card;
