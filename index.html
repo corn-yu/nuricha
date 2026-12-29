@@ -112,7 +112,7 @@ const renderer = new THREE.WebGLRenderer({ canvas: $("view"), antialias: true })
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 const scene = new THREE.Scene();
 scene.background = new THREE.Color();
-scene.fog = new THREE.Fog("#fff", 900, 2200);
+scene.fog = new THREE.Fog("#fff", 1200, 3000);
 const camera = new THREE.PerspectiveCamera(62, 1, 1, 6000);
 scene.add(new THREE.HemisphereLight("#ffffff", "#8a8070", 2.2));
 const sun = new THREE.DirectionalLight("#ffffff", 1.2); sun.position.set(200, 500, 300); scene.add(sun);
@@ -127,20 +127,35 @@ function clearInk(y = 0, h = H) {
   for (let gy = 8; gy < H; gy += 16) if (gy >= y && gy < y + h) for (let gx = 8; gx < W; gx += 16) ictx.fillRect(gx, gy, 2, 2);
 }
 const inkTex = new THREE.CanvasTexture(ink); inkTex.colorSpace = THREE.SRGBColorSpace;
-const floorMat = new THREE.MeshLambertMaterial({ map: inkTex });
+const floorMat = new THREE.MeshLambertMaterial({ map: inkTex, alphaTest: 0.5 });
 const lambert = (c) => new THREE.MeshLambertMaterial({ color: c });
 function box(w, h, d, color, x, y, z, parent = scene) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lambert(color));
   m.position.set(x, y, z); parent.add(m); return m;
 }
 let land = null;
+function trace(c, { c: circle, p }) {
+  if (circle) { c.moveTo(circle[0] + circle[2], circle[1]); c.arc(...circle, 0, Math.PI * 2); }
+  else { p.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); }
+}
+// ステージの形に合わせてキャンバスを切り抜く。外側は透明になり、床も見えなくなる
+function cutInk(st) {
+  ink.width = W;                                               // 絵と切り抜きをリセット
+  ictx.fillStyle = ictx.strokeStyle = st.edge; ictx.lineWidth = 18; ictx.lineJoin = "round";
+  ictx.beginPath(); st.pieces.forEach((q) => trace(ictx, q)); ictx.stroke(); ictx.fill();
+  ictx.globalCompositeOperation = "destination-out";
+  for (const [x, y, rr] of st.holes) { ictx.beginPath(); ictx.arc(x, y, rr - 9, 0, 7); ictx.fill(); }
+  ictx.globalCompositeOperation = "source-over";
+  ictx.beginPath(); st.pieces.forEach((q) => trace(ictx, q)); ictx.clip();
+  ictx.beginPath(); ictx.rect(0, 0, W, H); st.holes.forEach((c) => trace(ictx, { c })); ictx.clip("evenodd");
+}
 function buildStage(n) {
   Stage.set(n);
   const st = Stage.current;
   if (land) { scene.remove(land); land.traverse((o) => { o.geometry?.dispose(); if (o.material && o.material !== floorMat) o.material.dispose(); }); }
   land = new THREE.Group(); scene.add(land);
   scene.background.set(st.sky); scene.fog.color.set(st.sky);
-  const geo = new THREE.PlaneGeometry(W, H, 160, 104), pos = geo.attributes.position;
+  const geo = new THREE.PlaneGeometry(W, H, 208, 136), pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) pos.setZ(i, ground(pos.getX(i) + W / 2, H / 2 - pos.getY(i)));   // 丘の形にもちあげる
   geo.computeVertexNormals();
   const floor = new THREE.Mesh(geo, floorMat); floor.rotation.x = -Math.PI / 2; land.add(floor);
@@ -149,19 +164,29 @@ function buildStage(n) {
     box(ww, top, hh, st.wall, X(x + ww / 2), top / 2, Z(y + hh / 2), land);
     box(ww + 4, 3, hh + 4, st.edge, X(x + ww / 2), top - 1, Z(y + hh / 2), land);
   }
-  for (const [w, d, x, z] of [[W + 40, 20, 0, -H/2 - 10], [W + 40, 20, 0, H/2 + 10], [20, H, -W/2 - 10, 0], [20, H, W/2 + 10, 0]])
-    box(w, 10, d, st.edge, x, 5, z, land);
+  const under = lambert(st.edge);                              // 床の厚み
+  for (const q of st.pieces) {
+    const shape = new THREE.Shape(); trace({ moveTo: (x, y) => shape.moveTo(X(x), -Z(y)), lineTo: (x, y) => shape.lineTo(X(x), -Z(y)),
+      arc: (x, y, rr) => shape.absarc(X(x), -Z(y), rr, 0, Math.PI * 2), closePath() {} }, q);
+    if (q.p) for (const [x, y, rr] of st.holes) shape.holes.push(new THREE.Path().absarc(X(x), -Z(y), rr, 0, Math.PI * 2, true));
+    const slab = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 50, bevelEnabled: false, curveSegments: 40 }), under);
+    slab.rotation.x = -Math.PI / 2; slab.position.y = -52; land.add(slab);
+  }
+  if (st.sea) {                                                // 川や海の水面
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshBasicMaterial({ color: st.sea }));
+    sea.rotation.x = -Math.PI / 2; sea.position.y = -30; land.add(sea);
+  }
   const disc = (geo, color, x, y, h) => {
     const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color })); m.rotation.x = -Math.PI / 2; m.position.set(X(x), h, Z(y)); land.add(m); return m;
   };
   for (const [x, y, rr] of st.ponds) { disc(new THREE.CircleGeometry(rr + 4, 40), st.edge, x, y, 1); disc(new THREE.CircleGeometry(rr, 40), st.pond, x, y, 1.6); }
   for (const [x, y, tx, ty] of st.pads) {                      // もちトランポリン。矢印の方へ飛ぶ
     const h = ground(x, y), a = Math.atan2(ty - y, tx - x);
-    const pad = new THREE.Mesh(new THREE.CylinderGeometry(24, 27, 7, 28), lambert("#ffffff")); pad.position.set(X(x), h + 3, Z(y)); land.add(pad);
-    disc(new THREE.RingGeometry(18, 24, 28), "#ff7aa8", x, y, h + 7);
-    const arrow = disc(new THREE.CircleGeometry(13, 3), "#ff7aa8", x, y, h + 7.2); arrow.rotation.z = -a;
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(Stage.PAD, Stage.PAD + 4, 7, 28), lambert("#ffffff")); pad.position.set(X(x), h + 3, Z(y)); land.add(pad);
+    disc(new THREE.RingGeometry(Stage.PAD - 7, Stage.PAD, 28), "#ff7aa8", x, y, h + 7);
+    const arrow = disc(new THREE.CircleGeometry(19, 3), "#ff7aa8", x, y, h + 7.2); arrow.rotation.z = -a;
   }
-  clearInk(); inkTex.needsUpdate = true;
+  cutInk(st); clearInk(); inkTex.needsUpdate = true;
 }
 buildStage(0);
 
@@ -404,7 +429,7 @@ function aimPitch() {
   const p = camera.position.clone().addScaledVector(dir, 150);  // カメラと自分の間は飛ばす
   for (let i = 0; i < 90; i++) {
     const x = p.x + W / 2, y = p.z + H / 2;
-    if (Stage.outside(x, y) || p.y < ground(x, y) || Stage.blocked(x, y, p.y)) break;
+    if (Stage.beyond(x, y) || p.y < ground(x, y) || Stage.blocked(x, y, p.y)) break;
     p.addScaledVector(dir, 6);
   }
   const d = Math.hypot(p.x + W / 2 - c[0], p.z + H / 2 - c[1]);
@@ -542,7 +567,7 @@ function apply(dt, time) {
   const cx = X(a.x) - dx * 150 * flat, cz = Z(a.y) - dz * 150 * flat;
   const cy = Math.max(ground(cx + W / 2, cz + H / 2) + 12, a.z + 58 - up * 150);
   if (!playing && !over) {                                     // メニュー：デモ試合のまわりをゆっくり回る
-    camera.position.set(Math.sin(time * 0.1) * 640, 330, Math.cos(time * 0.1) * 520);
+    camera.position.set(Math.sin(time * 0.1) * 820, 430, Math.cos(time * 0.1) * 680);
     camera.lookAt(0, 20, 0);
   } else if (!over) {
     camera.position.set(cx + jitter(), cy + jitter(), cz + jitter());
@@ -551,7 +576,7 @@ function apply(dt, time) {
   const watching = over && !finalScene(dt, s.result);
 
   $("menu").hidden = playing || !!watching;
-  if (s.state !== "result" && finalT >= 0) { finalT = -1; $("final").hidden = true; scene.fog.near = 900; scene.fog.far = 2200; }
+  if (s.state !== "result" && finalT >= 0) { finalT = -1; $("final").hidden = true; scene.fog.near = 1200; scene.fog.far = 3000; }
   $("hud").hidden = !playing;
   if (!playing) {
     $("go").textContent = !joined ? "参加する" : s.result ? "もう一回" : "試合スタート";
@@ -581,7 +606,7 @@ function apply(dt, time) {
   mapCtx.drawImage(ink, 0, 0, 240, 156);
   const spot = (x, y, rr, color) => { mapCtx.fillStyle = color; mapCtx.beginPath(); mapCtx.arc(x * MAP, y * MAP, rr * MAP, 0, 7); mapCtx.fill(); };
   for (const [x, y, rr] of Stage.current.ponds) spot(x, y, rr, Stage.current.pond);
-  for (const [x, y] of Stage.current.pads) spot(x, y, 24, "#ff7aa8");
+  for (const [x, y] of Stage.current.pads) spot(x, y, Stage.PAD, "#ff7aa8");
   mapCtx.fillStyle = Stage.current.wall;
   for (const [x, y, ww, hh] of Stage.current.walls) mapCtx.fillRect(x * MAP, y * MAP, ww * MAP, hh * MAP);
   s.chars.forEach((o, i) => {

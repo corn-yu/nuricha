@@ -14,7 +14,7 @@ const WEAPONS = 5;
 const SP_NEED = 800;              // この升目ぶん塗ると SP がたまる
 const EVENTS = ["rain", "meteor", "fever", "wipe"];
 
-const owner = new Uint8Array(COLS * ROWS);
+const owner = new Uint8Array(COLS * ROWS), open = new Uint8Array(COLS * ROWS);   // open=塗れる升目
 const clients = new Map();        // id -> { res, key, name, slot, input }
 let state = "lobby", time = 0, shots = [], ops = [], fx = [], turrets = [], falls = [], result = null;
 let resultWait = 0, event = null, eventTimes = [], lastEvent = "", nextId = 1, shotId = 1, tick = 0;
@@ -34,7 +34,7 @@ function respawn(c) {
   Object.assign(c, { x: BASE[c.team].x, y: BASE[c.team].y + (c.i - 1.5) * 46, hp: 100, tea: 100,
     weapon: p ? p.input.weapon : (c.i + (c.team - 1) * 2) % WEAPONS,
     cool: 0, dead: 0, dive: false, safe: 1.5, aim: c.team === 1 ? 0 : Math.PI,
-    held: false, charge: 0, roll: 0, think: 0, pitch: 0, z: ground(BASE[c.team].x, H / 2), vz: 0, vx: 0, vy: 0, air: null, jump: false, onFloor: true, goal: null, resting: false });
+    held: false, charge: 0, roll: 0, think: 0, pitch: 0, z: ground(BASE[c.team].x, H / 2), vz: 0, vx: 0, vy: 0, air: null, jump: false, onFloor: true, goal: null, route: null, resting: false });
 }
 slots.forEach(respawn);
 
@@ -49,8 +49,9 @@ function paint(x, y, r, team, by) {
     ops.push([Math.round(bx), Math.round(by_), Math.round(br), team]);
     for (let cy = Math.max(0, (by_ - br) / CELL | 0); cy <= Math.min(ROWS - 1, (by_ + br) / CELL | 0); cy++)
       for (let cx = Math.max(0, (bx - br) / CELL | 0); cx <= Math.min(COLS - 1, (bx + br) / CELL | 0); cx++) {
-        if (Math.hypot(cx * CELL + 4 - bx, cy * CELL + 4 - by_) > br || inPond(cx * CELL + 4, cy * CELL + 4)) continue;
+        if (Math.hypot(cx * CELL + 4 - bx, cy * CELL + 4 - by_) > br ) continue;
         const k = cy * COLS + cx;
+        if (!open[k]) continue;
         if (by && owner[k] !== team) by.gauge = Math.min(SP_NEED, by.gauge + 1);
         owner[k] = team;
       }
@@ -65,6 +66,11 @@ function broadcast(msg) { for (const c of clients.values()) send(c.res, msg); }
 function start(n, demo = false) {
   if (n < 0) n = (Stage.index + 1 + (Math.random() * (Stage.list.length - 1) | 0)) % Stage.list.length;
   Stage.set(n);
+  for (let k = 0; k < open.length; k++) {
+    const x = k % COLS * CELL + 4, y = (k / COLS | 0) * CELL + 4;
+    open[k] = Stage.outside(x, y) || inPond(x, y) ? 0 : 1;
+  }
+  makeRoutes();
   owner.fill(0); shots = []; ops = []; fx = []; turrets = []; falls = []; event = null;
   if (!demo) result = null;                                    // デモの間は、前の試合の結果を残す
   time = MATCH; state = demo ? "demo" : "play";
@@ -79,7 +85,7 @@ function ratio() {
   let total = 0;
   for (let y = 0; y < ROWS; y++)
     for (let x = 0; x < COLS; x++) {
-      if (inWall(x * CELL + 4, y * CELL + 4) || inPond(x * CELL + 4, y * CELL + 4)) continue;
+      if (!open[y * COLS + x] || inWall(x * CELL + 4, y * CELL + 4)) continue;
       total++; n[owner[y * COLS + x]]++;
     }
   return [n[1] / total * 100, n[2] / total * 100];
@@ -96,7 +102,11 @@ function startEvent() {
   event = { kind, t: kind === "meteor" || kind === "wipe" ? 6 : 12, next: 0 };
   if (kind === "meteor") {                                    // 巨大もちは、負けているチームの色で落ちる
     const r = ratio(), team = r[0] <= r[1] ? 1 : 2;
-    for (let i = 0; i < 8; i++) falls.push({ x: rand(140, W - 140), y: rand(90, H - 90), t: 1.6 + i * 0.5, team });
+    for (let i = 0; i < 10; i++) {
+      let x, y;
+      do { x = rand(140, W - 140); y = rand(90, H - 90); } while (Stage.outside(x, y, 30));
+      falls.push({ x, y, t: 1.6 + i * 0.4, team });
+    }
   }
   if (kind === "wipe") event.y = rand(H * 0.3, H * 0.7);
 }
@@ -254,9 +264,9 @@ function explode(s, x, y) {
 
 function move(c, dx, dy) {
   if (c.air) {                                                 // もちトランポリンで飛んでいる
-    const a = c.air, k = Math.min(1, a.t += DT / 1.1);
+    const a = c.air, k = Math.min(1, a.t += DT / 1.3);
     c.x = a.x + (a.tx - a.x) * k; c.y = a.y + (a.ty - a.y) * k;
-    c.z = a.z + (ground(a.tx, a.ty) - a.z) * k + Math.sin(Math.PI * k) * 150;
+    c.z = a.z + (ground(a.tx, a.ty) - a.z) * k + Math.sin(Math.PI * k) * 190;
     if (k >= 1) { c.air = null; c.vz = c.vx = c.vy = 0; paint(c.x, c.y, 45, c.team, c); }
     return false;
   }
@@ -289,7 +299,7 @@ function move(c, dx, dy) {
     if (c.onFloor) { c.z = base; c.vz = 0; }
   }
   if (c.onFloor) for (const [x, y, tx, ty] of Stage.current.pads)
-    if (Math.hypot(c.x - x, c.y - y) < 24) { c.air = { t: 0, x: c.x, y: c.y, z: c.z, tx, ty }; c.onFloor = false; fx.push(["splash", x, y, 30, c.team]); break; }
+    if (Math.hypot(c.x - x, c.y - y) < Stage.PAD) { c.air = { t: 0, x: c.x, y: c.y, z: c.z, tx, ty }; c.onFloor = false; fx.push(["splash", x, y, 30, c.team]); break; }
   return len > 0.01;
 }
 
@@ -298,6 +308,40 @@ function rolling(c) {
   paint(c.x, c.y, 42, c.team);
   for (const o of slots) if (o.team !== c.team && Math.hypot(o.x - c.x, o.y - c.y) < 40) damage(o, 110, c.team, c);
   hurtTurrets(c.x, c.y, 30, 200 * DT, c.team);
+}
+
+// ---- CPU の道さがし（26ピクセルの升目で、目的地までの歩数を数える）
+const NAV = 26, NC = W / NAV, NR = H / NAV, walk = new Uint8Array(NC * NR);
+let homeRoute = [];
+const navAt = (x, y) => clamp(y / NAV | 0, 0, NR - 1) * NC + clamp(x / NAV | 0, 0, NC - 1);
+function route(x, y) {
+  const dist = new Int16Array(NC * NR).fill(-1), queue = [navAt(x, y)];
+  dist[queue[0]] = 0;
+  for (let q = 0; q < queue.length; q++) {
+    const k = queue[q], cx = k % NC;
+    for (const n of [cx > 0 ? k - 1 : -1, cx < NC - 1 ? k + 1 : -1, k - NC, k + NC])
+      if (n >= 0 && n < walk.length && walk[n] && dist[n] < 0) { dist[n] = dist[k] + 1; queue.push(n); }
+  }
+  return dist;
+}
+function makeRoutes() {
+  for (let k = 0; k < walk.length; k++) walk[k] = inWall(k % NC * NAV + NAV / 2, (k / NC | 0) * NAV + NAV / 2, 14) ? 0 : 1;
+  homeRoute = [null, route(BASE[1].x, BASE[1].y), route(BASE[2].x, BASE[2].y)];
+}
+// 3升先まで見て、まっすぐ行ける中でいちばん目的地に近い升目へ向かう
+function follow(c, dist) {
+  const at = navAt(c.x, c.y), cx = at % NC, cy = at / NC | 0;
+  let best = Infinity, to = null;
+  for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) {
+    const x = cx + i, y = cy + j, k = y * NC + x;
+    if (x < 0 || y < 0 || x >= NC || y >= NR || dist[k] < 0) continue;
+    const px = x * NAV + NAV / 2, py = y * NAV + NAV / 2, score = dist[k] + Math.hypot(px - c.x, py - c.y) / NAV * 0.5;
+    if (score >= best) continue;
+    let clear = true;
+    for (let s = 0.2; s <= 1 && clear; s += 0.2) clear = !blocked(c.x + (px - c.x) * s, c.y + (py - c.y) * s, c.z, 13);
+    if (clear) { best = score; to = [px - c.x, py - c.y]; }
+  }
+  return to;
 }
 
 // CPU：射程に敵がいれば戦い、いなければ塗られていない場所へ向かう
@@ -312,11 +356,12 @@ function cpu(c) {
   }
   c.think -= DT;
   if (c.think <= 0 || !c.goal || Math.hypot(c.goal.x - c.x, c.goal.y - c.y) < 30) {
-    c.think = rand(1, 2.5);
+    c.think = rand(2.5, 5);
     for (let n = 0; n < 20; n++) {
       c.goal = { x: rand(30, W - 30), y: rand(30, H - 30) };
       if (!inWall(c.goal.x, c.goal.y, 16) && !inPond(c.goal.x, c.goal.y) && ownerAt(c.goal.x, c.goal.y) !== c.team) break;
     }
+    c.route = route(c.goal.x, c.goal.y);
   }
   if (c.gauge >= SP_NEED && (foe || Math.random() < 0.01)) special(c);
   if (c.tea < (c.weapon === 4 ? 30 : 8)) c.resting = true;
@@ -329,7 +374,8 @@ function cpu(c) {
   c.pitch = solve(far, tz - c.z - 18, c.weapon === 4 && c.team === 2 ? null : BALL[c.weapon]);
   c.dive = c.resting && c.roll <= 0 && under(c) === c.team;
   let dx = tx - c.x, dy = ty - c.y;
-  if (c.resting && !c.dive) { dx = BASE[c.team].x - c.x; dy = BASE[c.team].y - c.y; }
+  const way = c.resting && !c.dive ? follow(c, homeRoute[c.team]) : foe ? null : follow(c, c.route);
+  if (way) [dx, dy] = way;
   const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
   if (blocked(c.x + dx * 26, c.y + dy * 26, c.z, 13) && Math.random() < 0.06) c.jump = true;   // ときどき壁をとびこえる
   if (c.onFloor && !c.jump && blocked(c.x + dx * 26, c.y + dy * 26, c.z, 13)) [dx, dy] = c.i % 2 ? [-dy, dx] : [dy, -dx];
@@ -391,7 +437,7 @@ function update() {
     paint(lx, ly, s.paint, s.team, s.by);
     if (s.splash) {                                                 // おたま：着地でもはねる
       for (const o of slots) if (Math.hypot(o.x - lx, o.y - ly) < 36) damage(o, s.dmg * 0.6, s.team, s.who);
-      fx.push(["splash", lx | 0, ly | 0, s.paint, s.team]);
+      if (!Stage.outside(lx, ly)) fx.push(["splash", lx | 0, ly | 0, s.paint, s.team]);
     }
     return false;
   });

@@ -28,4 +28,4 @@ node server.js
 
 - `server.js` … 試合の計算、CPU、イベント、通信
 - `index.html` … 3Dの画面と操作
-- `stage.js` … 5つのステージの地形と、弾の飛び方
+- `stage.js` … 5つのステージの形・地形と、弾の飛び方
