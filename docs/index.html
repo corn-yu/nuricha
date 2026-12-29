@@ -1342,6 +1342,15 @@ function aimPitch() {
   lob = Stage.solve(d, p.y - c[14] - 20, Stage.LOB);
   return Stage.solve(d, p.y - c[14] - 18, Stage.arm(c[8], me.slot < 4 ? 1 : 2).ball);
 }
+// 向きを送りなおす時か。turn は最後に送った向きとのずれ、gap は送ってからの時間（ミリ秒）。
+// オンラインは、部屋が受け取る回数に1日の枠があるので、小さなずれはまとめて送る。ボタンを押した瞬間の向きは、いつも正確に送られる
+function turnDue(online, turn, gap, shoot, move) {
+  if (turn <= 0.004) return false;
+  if (!online) return gap >= (shoot || move ? 110 : 250);
+  if (shoot) return gap >= (turn > 0.03 ? 110 : 240);
+  if (move) return gap >= (turn > 0.14 ? 110 : 330);
+  return gap >= (turn > 0.5 ? 250 : 600);
+}
 let lastInput = "", sentAim = 0, sentPitch = 0, sentAt = 0, wasFire = false;
 function sendInput() {
   if (me.slot < 0) return;
@@ -1362,10 +1371,11 @@ function sendInput() {
   wasFire = shoot;
   if (subKey) input.lob = fine(lob);
   // 通信の回数をへらす（Cloudflare の無料の枠は1日ごとに決まっている）。ボタンが変わったらすぐ、向きだけなら間をあけて送る
-  const step = (v) => Math.round(v * 5) / 5, held = JSON.stringify([step(f), step(r), input.jump, shoot, weapon, kit, input.sub, input.dive, input.sp]);
+  const step = (v) => Math.round(v * 5) / 5, online = place === "online", dead = online && snap?.chars?.[me.slot]?.[3] > 0;
+  const held = JSON.stringify([step(f), step(r), input.jump, shoot, weapon, kit, input.sub, input.dive, input.sp]);
   const turn = Math.max(Math.abs(Math.sin((aim - sentAim) / 2)) * 2, Math.abs(input.pitch - sentPitch)), now = performance.now();
   // 押しっぱなしのときは、念のため1.5秒ごとに送りなおす（どこかで抜けても、動けないままにならないように）
-  if (held !== lastInput || ((f || r || shoot) && now - sentAt > (place === "solo" ? 300 : 1500)) || (turn > 0.004 && snap?.state === "play" && now - sentAt >= (shoot || f || r ? 110 : 250))) {
+  if (held !== lastInput || ((f || r || shoot) && now - sentAt > (place === "solo" ? 300 : 1500)) || (!dead && snap?.state === "play" && turnDue(online, turn, now - sentAt, shoot, f || r))) {
     lastInput = held; sentAim = aim; sentPitch = input.pitch; sentAt = now; post("input", input);
   }
   spKey = jumpKey = subKey = false;
