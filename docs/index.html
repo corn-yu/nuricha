@@ -28,6 +28,15 @@
   #charged.full { background: #ff5f6d; color: #fff; font-size: 24px; }
   #awake { position: absolute; left: 14px; bottom: 168px; background: #fffd; border: 3px solid var(--ink); border-radius: 99px; padding: 2px 14px; font-size: 15px; }
   #awake.on { color: #fff; font-size: 20px; box-shadow: 0 0 18px 6px currentColor; }
+  /* 決め台詞のカットイン（自分のときだけ）と、たおしたときの光 */
+  #cutin { position: absolute; left: -4%; right: -4%; top: 15%; height: 118px; display: flex; align-items: center; justify-content: center; gap: 22px; color: #fff; overflow: hidden;
+    border-top: 6px solid #fff; border-bottom: 6px solid #fff; box-shadow: 0 0 0 4px var(--ink); opacity: 0; transform: rotate(-3deg);
+    background: repeating-linear-gradient(100deg, #ffffff2e 0 14px, transparent 14px 60px), var(--c); }
+  #cutin svg { height: 150px; flex: none; } #cutin b { font-size: clamp(20px, 4.2vw, 46px); -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; }
+  #cutin small { display: block; font-size: 18px; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; color: var(--hi); }
+  #cutin.small { height: 78px; } #cutin.small svg { height: 100px; } #cutin.small b { font-size: clamp(18px, 3vw, 32px); }
+  #ko { position: absolute; top: 60%; width: 100%; text-align: center; font-size: clamp(30px, 6vw, 60px); color: var(--hi); -webkit-text-stroke: 9px var(--ink); paint-order: stroke fill; opacity: 0; }
+  #flash { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle, #fff 0, var(--c) 45%, transparent 78%); }
   #aura, #hurt { position: absolute; inset: 0; }
   #hurt { background: radial-gradient(ellipse at center, transparent 42%, #ff2038 125%); opacity: 0; }
   #map { position: absolute; right: 10px; top: 10px; width: 180px; height: 117px; border: 3px solid var(--ink); border-radius: 8px; background: #e6e2d6; }
@@ -73,7 +82,8 @@
 <body>
 <canvas id="view"></canvas>
 <div id="hud" hidden>
-  <div id="hurt"></div>
+  <div id="hurt"></div><div id="flash"></div><div id="ko"></div>
+  <div id="cutin"></div>
   <div id="top"></div>
   <div id="event" hidden></div>
   <canvas id="map" width="240" height="156"></canvas>
@@ -377,7 +387,7 @@ function connect() {
       }
       inkTex.needsUpdate = true;
     } else if (m.type === "reset") {
-      buildStage(m.stage); look = -0.35; killer = ""; $("feed").textContent = "";
+      run = 0; buildStage(m.stage); look = -0.35; killer = ""; $("feed").textContent = "";
       if (me.slot >= 0) yaw = me.slot < 4 ? 0 : Math.PI;
     } else if (m.type === "paint") {
       for (const [x, y, r, t] of m.ops) { ictx.fillStyle = COLOR[t]; ictx.beginPath(); ictx.arc(x, y, r, 0, 7); ictx.fill(); }
@@ -407,13 +417,51 @@ function burst(x, z, color, n, size, speed) {
     add(m, 0.8, (e, dt) => { v.y -= 500 * dt; m.position.addScaledVector(v, dt); m.material.opacity = e.life / e.max; });
   }
 }
+// たおした場所に、光の柱・広がる輪・色とりどりの粒を出す。big は自分がたおしたとき
+const pillarGeo = new THREE.CylinderGeometry(1, 1, 1, 20, 1, true).translate(0, 0.5, 0), waveGeo = new THREE.RingGeometry(0.8, 1, 48).rotateX(-Math.PI / 2);
+function fireworks(x, y, color, big) {
+  const h = ground(x, y), px = X(x), pz = Z(y), k = big ? 1 : 0.6;
+  for (const [c, w, t] of [[color, 34, 0.9], ["#ffffff", 16, 0.65]]) {
+    const m = new THREE.Mesh(pillarGeo, glow(c)); m.position.set(px, h, pz);
+    add(m, t, (e) => { const f = e.life / e.max; m.scale.set(w * k * f + 1, 520 * k * (1.2 - f), w * k * f + 1); m.material.opacity = f * 0.7; });
+  }
+  for (const [c, delay, size] of [["#ffffff", 0, 150], [color, 0.12, 210], ["#fff27a", 0.24, 260]]) {
+    const m = new THREE.Mesh(waveGeo, glow(c)); m.position.set(px, h + 8, pz); m.scale.setScalar(0.01);
+    add(m, 0.6 + delay, (e) => { const f = Math.max(0, (e.max - e.life - delay) / 0.6); m.scale.setScalar(size * k * f + 0.01); m.material.opacity = 0.8 * (1 - f); });
+  }
+  const ball = new THREE.Mesh(sphere, glow("#ffffff")); ball.position.set(px, h + 20, pz);
+  add(ball, 0.3, (e) => { const f = 1 - e.life / e.max; ball.scale.setScalar(20 + 70 * k * f); ball.material.opacity = 0.9 * (1 - f); });
+  burst(px, pz, color, big ? 28 : 12, 6, 330 * k + 60);
+  if (big) for (const c of ["#ff5f6d", "#fff27a", "#5cbf4a", "#9b5fd0"]) burst(px, pz, c, 9, 4, 400);
+}
+// 自分の決め台詞のときだけ、キャラが横から飛びこんでくる
+function cutin(team, text, first, lv) {
+  const e = $("cutin"), art = document.querySelectorAll("#beam svg")[team - 1].cloneNode(true), words = document.createElement("div"), small = document.createElement("small"), b = document.createElement("b");
+  small.textContent = first ? `覚醒 Lv${lv}！` : `覚醒 Lv${lv}`; b.textContent = `「${text}」`; words.append(small, b);
+  e.replaceChildren(art, words); e.className = first ? "" : "small"; e.style.setProperty("--c", team === 1 ? "#1597ff" : "#f0a800");
+  const long = first ? 2100 : 1200, turn = "rotate(-3deg)";
+  e.getAnimations().forEach((a) => a.cancel());
+  e.animate([{ opacity: 1, transform: `translateX(-105%) ${turn}` }, { opacity: 1, transform: `translateX(0) ${turn}`, offset: 0.13, easing: "linear" }, { opacity: 1, transform: `translateX(1.5%) ${turn}`, offset: 0.84, easing: "ease-in" }, { opacity: 1, transform: `translateX(105%) ${turn}` }], { duration: long, easing: "ease-out" });
+  art.animate([{ transform: "translateX(-160px) scale(.7)" }, { transform: "translateX(0) scale(1.25)", offset: 0.25 }, { transform: "scale(1.1)" }], { duration: long, easing: "ease-out" });
+}
+function cheer(text, team) {
+  $("ko").textContent = text;
+  for (const id of ["ko", "flash"]) $(id).getAnimations().forEach((a) => a.cancel());
+  $("ko").animate([{ opacity: 0, transform: "scale(2.4)" }, { opacity: 1, transform: "scale(1)", offset: 0.15 }, { opacity: 1, transform: "scale(1.05)", offset: 0.75 }, { opacity: 0, transform: "translateY(-30px)" }], 1200);
+  $("flash").style.setProperty("--c", COLOR[team]); $("flash").animate([{ opacity: 0.55 }, { opacity: 0 }], { duration: 420, easing: "ease-out" });
+  shake = Math.max(shake, 0.3);
+}
+let run = 0;                                                   // やられずにたおした数
 let shake = 0, killer = "", hurt = 0;
 const nameOf = (i) => i < 0 ? "巨大もち" : i === me.slot ? "あなた" : snap?.chars[i][7] || `${TEAM[i < 4 ? 1 : 2]}CPU${i % 4 + 1}`;
-function knockout(victim, by) {
+function knockout(victim, by, x, y) {
   const row = document.createElement("div"), mine = victim === me.slot || by === me.slot;
   row.textContent = by === me.slot ? `${nameOf(victim)} をたおした！` : `${nameOf(victim)} が ${nameOf(by)} にやられた！`;
   if (mine) row.className = "mine";
-  if (victim === me.slot) killer = nameOf(by);
+  if (victim === me.slot) { killer = nameOf(by); run = 0; }
+  const v = actors[victim], own = joined && by === me.slot;
+  fireworks(x ?? v.x, y ?? v.y, COLOR[3 - v.team], own);
+  if (own) { run++; cheer(run > 1 ? `${run}人ぬき！！` : "たおした！", 3 - v.team); }
   $("feed").prepend(row);
   while ($("feed").children.length > 4) $("feed").lastChild.remove();
   setTimeout(() => row.remove(), 5000);
@@ -424,8 +472,9 @@ const LINES = [null,
     ["もちっと一丁あがり！", "ふんわり、かんぺき！", "おかわり、いく？"]],
   [["ここからは、計算以上だ！", "答えは出た。ぼくの勝ちだ！", "全粒、解放！"],
     ["計算どおり！", "誤差、ゼロ！", "証明おわり！"]]];
-function say(who, first, n) {
+function say(who, first, n, lv) {
   const a = actors[who], list = LINES[a.team][first ? 0 : 1], text = list[n % list.length];
+  if (joined && who === me.slot) return cutin(a.team, text, first, lv);
   a.speech.userData.set(`「${text}」`, first ? "#ff5f6d" : "#1d2340"); a.sayT = first ? 3.5 : 2.2;
   const row = document.createElement("div");
   row.textContent = first ? `★${nameOf(who)} が覚醒！「${text}」` : `${nameOf(who)}「${text}」`;
@@ -435,8 +484,14 @@ function say(who, first, n) {
   if (first) burst(X(a.x), Z(a.y), COLOR[a.team], 30, 5, 240);
 }
 function effect([kind, a, b, c, d, t, u, v]) {
-  if (kind === "ko") return knockout(a, b);
-  if (kind === "say") return say(a, b, c);
+  if (kind === "ko") return knockout(a, b, c, d);
+  if (kind === "say") return say(a, b, c, d);
+  if (kind === "take") {                         // 覚醒の引きつぎ
+    const row = document.createElement("div"); row.textContent = `★${nameOf(a)} が覚醒 Lv${b} を引きついだ！`;
+    if (a === me.slot) { row.className = "mine"; if (joined) cheer(`覚醒 Lv${b} を引きついだ！`, actors[a].team); }
+    burst(X(actors[a].x), Z(actors[a].y), "#fff27a", 24, 5, 260);
+    $("feed").prepend(row); while ($("feed").children.length > 4) $("feed").lastChild.remove(); setTimeout(() => row.remove(), 5000); return;
+  }
   if (kind === "break") {
     burst(X(a), Z(b), "#ff9d2e", 26, 6, 220); burst(X(a), Z(b), "#1d2340", 12, 5, 170);
     const row = document.createElement("div"); row.textContent = "計算された機械 がこわれた！";

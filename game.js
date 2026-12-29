@@ -169,7 +169,7 @@ function updateEvent() {
 
 // ---- こうげき --------------------------------------------------------------
 // 決め台詞。文は画面側にあり、ここでは何番目かだけを決める。first=1 は覚醒した瞬間
-function say(c, first) { fx.push(["say", slots.indexOf(c), first, Math.random() * 100 | 0]); }
+function say(c, first) { fx.push(["say", slots.indexOf(c), first, Math.random() * 100 | 0, c.streak - AWAKE.kos + 1]); }
 // who は攻撃した人（いなければ巨大もち）
 function damage(c, amount, team, who) {
   if (c.team === team || c.dead > 0 || c.safe > 0) return false;
@@ -178,11 +178,14 @@ function damage(c, amount, team, who) {
   if (c.hp <= 0) {
     c.dead = 3; c.charge = 0; c.gauge = Math.floor(c.gauge * 0.6);
     paint(c.x, c.y, 55, team); fx.push(["splash", c.x | 0, c.y | 0, 45, team]);
-    fx.push(["ko", slots.indexOf(c), who ? slots.indexOf(who) : -1]);
+    fx.push(["ko", slots.indexOf(c), who ? slots.indexOf(who) : -1, c.x | 0, c.y | 0]);
+    const level = c.awake ? c.streak : 0;
     c.awake = false; c.streak = 0;
     if (who && who.dead <= 0) {
-      who.streak++; who.did.ko++;
-      if (who.awake) { who.hp = Math.min(fullHp(who), who.hp + GROW.hp * 2 * who.b.hp); say(who, 0); }   // Lv が上がり、少し回復
+      const take = level > who.streak;                          // 自分より上の覚醒をたおしたら、その覚醒Lvを引きつぐ
+      who.streak = take ? level : who.streak + 1; who.did.ko++;
+      if (take) fx.push(["take", slots.indexOf(who), level - AWAKE.kos + 1]);
+      if (who.awake) { who.hp = take ? fullHp(who) : Math.min(fullHp(who), who.hp + GROW.hp * 2 * who.b.hp); say(who, 0); }   // Lv が上がり、少し回復
       else if (who.streak >= AWAKE.kos) { who.awake = true; who.hp = fullHp(who); who.tea = 100; say(who, 1); }
     }
   }
@@ -293,7 +296,7 @@ function special(c) {
 function updateTurrets() {
   for (const t of turrets) {
     t.t -= DT; t.cool -= DT;
-    let foe = null, best = 230;
+    let foe = null, best = 210;
     for (const o of slots) {
       if (o.team === t.team || o.dead > 0 || o.safe > 0) continue;
       const d = Math.hypot(o.x - t.x, o.y - t.y);
@@ -301,7 +304,7 @@ function updateTurrets() {
     }
     t.aim = foe ? Math.atan2(foe.y - t.y, foe.x - t.x) : t.aim + 2.6 * DT;
     if (t.cool <= 0) {                                          // 敵との距離を計算して、ぴったり届くように撃つ
-      t.cool = 0.13;
+      t.cool = 0.21;
       const reach = foe ? best : rand(60, 210), ball = { v: 500, g: 500 };
       t.pitch = solve(reach, foe ? foe.z - t.z - 4 : -18, ball);
       shoot(t, { spread: foe ? 0.05 : 0.15, ...ball, dmg: 11, paint: 19, trail: 8, size: 6 }, null);
