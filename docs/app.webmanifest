@@ -1,0 +1,31 @@
+{
+  "name": "もちたぴ vs こーん ぬりあい",
+  "short_name": "ぬりあい",
+  "description": "床を塗りあう、もちたぴとこーんのオンラインゲーム",
+  "lang": "ja",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#dff0ff",
+  "theme_color": "#1d2340",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
