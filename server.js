@@ -5,7 +5,7 @@ const game = require("./game.js");
 const PORT = Number(process.env.PORT) || 8787;
 const HOST = process.env.HOST || "0.0.0.0";
 const FILES = { "/": ["index.html", "text/html"], "/app.webmanifest": ["app.webmanifest", "application/manifest+json"], "/icon-192.png": ["icon-192.png", "image/png"], "/icon-512.png": ["icon-512.png", "image/png"],
-  "/stage.js": ["stage.js", "text/javascript"], "/sound.js": ["sound.js", "text/javascript"] };
+  "/stage.js": ["stage.js", "text/javascript"], "/sound.js": ["sound.js", "text/javascript"], "/local.js": ["local.js", "text/javascript"] };
 
 // ポイントと強化は data.json に残す
 const DATA = process.env.DATA || path.join(__dirname, "data.json");

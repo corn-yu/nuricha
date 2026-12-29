@@ -1,0 +1,31 @@
+// ページの中の部屋。ページとは [つなぎ番号, 種類, 中身] でやりとりする（bundle.js が docs/local.js に入れる）
+const game = need("./game.js"), Up = need("./upgrades.js"), { ARMS, SUBS } = need("./docs/stage.js");
+const bags = new Map(), players = new Map();
+game.useStore({ get: (key) => bags.get(key), put: () => {} });   // ここでのポイントは残さない
+// ほかの人のPCから来る持ちものなので、形をたしかめてから使う
+function clean(v) {
+  const p = Up.blank(), ids = (list, all) => (Array.isArray(list) ? [...new Set(list)] : []).filter((n) => Number.isInteger(n) && n >= 0 && n < all.length);
+  if (!v || typeof v !== "object") return p;
+  for (const k in Up.KINDS) {
+    const list = v.items && Object.prototype.hasOwnProperty.call(v.items, k) && v.items[k];
+    if (Array.isArray(list)) p.items[k] = Array.from(list.slice(0, 30), (n) => (Number.isInteger(n) && n > 0 ? Math.min(n, 1e6) : 0));
+  }
+  p.arms = ids(v.arms, ARMS); p.subs = ids(v.subs, SUBS);
+  Up.equip(p, v.equip);
+  return p;
+}
+onmessage = ({ data: [id, kind, text] }) => {
+  if (kind === "open") {
+    const player = game.connect((t) => postMessage([id, t]));
+    if (player) players.set(id, player); else postMessage([id, null]);
+    return;
+  }
+  const player = players.get(id);
+  if (!player) return;
+  if (kind === "close") { players.delete(id); player.leave(); return; }
+  if (typeof text !== "string" || text.length > 6000) return;
+  let m; try { m = JSON.parse(text); } catch { return; }
+  if (m?.type !== "login") return player.message(text);
+  const key = crypto.randomUUID();                             // 本当のひみつの番号は、友達の部屋には送られてこない
+  bags.set(key, clean(m.bag)); player.message(JSON.stringify({ type: "login", key }));
+};

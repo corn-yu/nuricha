@@ -86,8 +86,9 @@
   #worn .star { border-color: #e8a400; background: #fff6c9; box-shadow: 0 0 0 3px #ffd84d; } #worn small { display: block; color: #a86f00; }
   #worn .over { outline: 5px solid var(--mochi); outline-offset: 3px; } .chip { touch-action: none; cursor: grab; border: 2px solid var(--ink); border-radius: 99px; padding: 3px 8px; background: #fff; }
   .chip.off { opacity: .4; cursor: default; } #ghost { position: fixed; z-index: 9; pointer-events: none; transform: translate(-50%, -60%) rotate(-4deg); background: var(--hi); border: 3px solid var(--ink); border-radius: 99px; padding: 8px 16px; box-shadow: 0 6px 14px #0005; }
-  #move { position: fixed; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 20px; background: #fbfbf8f2; text-align: center; } #move[hidden] { display: none; }
-  #move button, #tomove, #quitapp { color: var(--ink); background: #fff; border: 3px solid var(--ink); border-radius: 99px; padding: 7px 18px; font: inherit; } #move input { font: inherit; padding: 7px 12px; border: 3px solid var(--ink); border-radius: 12px; width: 260px; } #movenote { min-height: 1.5em; color: #c2293d; }
+  .panel { position: fixed; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 20px; background: #fbfbf8f2; text-align: center; } .panel[hidden] { display: none; }
+  .panel button, #tomove, #quitapp { color: var(--ink); background: #fff; border: 3px solid var(--ink); border-radius: 99px; padding: 7px 18px; font: inherit; } .panel input { font: inherit; padding: 7px 12px; border: 3px solid var(--ink); border-radius: 12px; width: 260px; } #movenote, #friendnote { min-height: 1.5em; color: #c2293d; }
+  #roomcode { font-size: 40px; letter-spacing: 6px; margin: 0 10px; } #joincode { text-transform: uppercase; }
   #corner { position: fixed; right: 12px; bottom: 12px; z-index: 8; display: flex; gap: 8px; } #install, #corner #update { background: var(--hi); } body.fighting #update { display: none; }
   #corner button { font-size: 13px; padding: 5px 12px; border-radius: 99px; }
   .card { width: 235px; background: #fff; border: 3px solid var(--ink); border-radius: 16px; padding: 10px 12px; font-size: 13px; }
@@ -158,10 +159,21 @@
   <button class="big main" id="tobattle">戦いに行く</button>
   <button class="big" id="totower">ぬりぬりタワー</button>
   <button class="big" id="toshop">ショップ</button>
+  <button class="big" id="tofriends" hidden>友達と遊ぶ</button>
   <button id="tomove">ポイントの引きつぎ</button>
   <button id="quitapp" hidden>ゲームをおわる</button>
 </div>
-<div id="move" hidden>
+<div id="friends" class="panel" hidden>
+  <h2>友達と遊ぶ</h2>
+  <div>1人が部屋を作り、友達にコードを教えてね。PC同士で直接つながります。</div>
+  <div id="hostbox"><button id="makeroom">部屋を作る</button></div>
+  <div id="codebox" hidden>部屋コード <b id="roomcode"></b> <button id="copycode">コピー</button><div>作った人がゲームを閉じると、部屋も終わります</div></div>
+  <div id="joinbox">コードを入れて入る　<input id="joincode" maxlength="6" autocomplete="off" placeholder="6文字"> <button id="joinroom">入る</button></div>
+  <div id="friendnote"></div>
+  <button id="leaveroom" hidden>部屋から出る</button>
+  <button id="friendsback">← もどる</button>
+</div>
+<div id="move" class="panel" hidden>
   <h2>ポイントの引きつぎ</h2>
   <div>ポイント・武器・強化を、ほかのブラウザやアプリでも使えるようにします。</div>
   <div><b>1.</b> 今までの方で、コードをコピー　<button id="copykey">コードをコピー</button></div>
@@ -525,7 +537,7 @@ function drawTower(s, dt, playing, k, time) {
   $("climb").style.background = over || waiting_ ? "" : "transparent";
   resultT = over ? resultT + dt : 0;
   $("cbig").textContent = t.phase === "won" ? "塔の てっぺんに ついた！！" : t.phase === "lost" ? `${t.f}階で おしまい` : waiting_ ? `${t.f}階の部屋をきめています` : `${t.f}階`;
-  $("csmall").textContent = over ? `もらったポイント：${t.earned.toLocaleString()}` : waiting_ ? `なかまが選んでいます…（あと${t.wait}人）` : t.phase === "pick" ? "" : GOAL[t.goal][0] + `　クリアで「${CHIP[t.chip][0]}」`;
+  $("csmall").textContent = over ? (place === "online" ? `もらったポイント：${t.earned.toLocaleString()}` : "") : waiting_ ? `なかまが選んでいます…（あと${t.wait}人）` : t.phase === "pick" ? "" : GOAL[t.goal][0] + `　クリアで「${CHIP[t.chip][0]}」`;
   $("tfloor").textContent = `${t.f}階 / ${t.of}階`; $("tlives").textContent = `　残り回数 ${t.lives}`;
   $("ptitle").textContent = `${t.f > 1 && prize ? `${t.f - 1}階 クリア！「${CHIP[prize][0]}」をもらった。` : ""}${t.f}階の部屋を選ぼう（あと${Math.ceil(s.time)}秒）`;
   if (t.phase === "pick") { $("tgoal").textContent = "部屋をえらぼう"; $("tbar").style.width = "0%"; return; }
@@ -552,14 +564,106 @@ let reward = null;
 let retry = 3;
 // 無料の枠が戻る時刻（世界標準時の0時）を、見ている人の時計で
 const nextDay = () => { const t = new Date(); t.setUTCHours(24, 0, 0, 0); return t.toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" }); };
+// ---------- サーバーを使わない部屋 ----------
+// place：online＝Cloudflareの部屋 / solo＝このページの中の部屋（CPU戦。友達を入れることもできる）/ friend＝友達のPCの部屋
+let place = "online", fails = 0, room = null, ports = new Map(), nextPort = 0, guest = null, peer = null, code = "", mates = 0;
+// WebSocket と同じ使い方ができる、つなぎ口。手はずが整う前に届いたものは、ためておく
+function link(send, close) {
+  const l = { readyState: 1, queue: [], onopen: null, onmessage: null, onclose: null, send,
+    take(t) { if (l.queue) l.queue.push(t); else if (l.readyState === 1) l.onmessage({ data: t }); },
+    start() { const q = l.queue; l.queue = null; l.onopen(); for (const t of q) l.take(t); },
+    end() { if (l.readyState !== 1) return; l.readyState = 3; l.onclose?.({ code: 0 }); },
+    close() { l.readyState = 3; close(); } };
+  return l;
+}
+// ページの中の部屋に、1人分の入口を作る
+function port(onText) {
+  if (!room) { room = new Worker("local.js"); room.onmessage = ({ data: [id, t] }) => ports.get(id)?.(t); }
+  const id = ++nextPort; ports.set(id, onText); room.postMessage([id, "open"]);
+  return { say: (t) => room?.postMessage([id, "say", t]), close: () => { ports.delete(id); room?.postMessage([id, "close"]); } };
+}
+function soloLink() { const l = link((t) => p.say(t), () => p.close()), p = port((t) => (t === null ? l.end() : l.take(t))); return l; }
+// つなぐ先を変える
+function moveTo(to) {
+  if (source) { source.onmessage = source.onclose = source.onopen = null; try { source.close(); } catch {} }
+  if (to !== "solo" && room) { room.terminate(); room = null; ports.clear(); }
+  place = to; joined = waiting = false; snap = null; reward = null; me = { slot: -1 }; if (to === "online") bag = null;
+  drawPlace(); connect();
+}
+const savedBag = () => { try { return JSON.parse(localStorage.getItem("nuricha-bag")); } catch { return null; } };
+function drawPlace() {
+  $("tofriends").hidden = place === "online"; $("toshop").hidden = place !== "online";
+  if (place !== "online") for (const x of document.querySelectorAll(".points")) x.textContent = placeText();
+  const on = !!code || place === "friend";
+  $("hostbox").hidden = $("joinbox").hidden = on; $("codebox").hidden = !code; $("leaveroom").hidden = !on; $("roomcode").textContent = code;
+}
+const placeText = () => code ? `部屋コード ${code}（友達 ${mates}人）` : place === "friend" ? "友達の部屋にいます" : `オンラインはお休み中（${nextDay()}ごろまで）。CPUとは遊べます`;
+// オンラインが戻ったか、ときどき見る。だれとも遊んでいないときだけ、もどる
+setInterval(() => {
+  if (place !== "solo" || joined || code) return;
+  const ws = new WebSocket(SERVER + "/ws");
+  ws.onmessage = () => { ws.onmessage = null; ws.close(); if (place === "solo" && !joined && !code) { fails = 0; moveTo("online"); } };
+}, 180000);
+
+// ---- 友達の部屋：PeerJS（PC同士をつなぐ道具）。コードはつなぐ相手をさがすためだけに使う ----
+const PEER = "nuriai-room-", LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+let peerLib = null;
+const loadPeer = () => peerLib ||= new Promise((ok, no) => {
+  const e = document.createElement("script"); e.src = "https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"; e.crossOrigin = "anonymous";
+  e.onload = ok; e.onerror = () => { peerLib = null; no(); }; document.head.appendChild(e);
+});
+const tellRoom = (t) => { $("friendnote").textContent = t; };
+function closePeer() { const p = peer; peer = guest = null; code = ""; mates = 0; p?.destroy(); }
+async function makeRoom() {
+  if (peer) return;
+  tellRoom("部屋を作っています…");
+  try { await loadPeer(); } catch { return tellRoom("つなぐ道具を読みこめませんでした。インターネットをたしかめてね"); }
+  const mine = Array.from(crypto.getRandomValues(new Uint8Array(6)), (n) => LETTERS[n % LETTERS.length]).join(""), p = peer = new Peer(PEER + mine);
+  p.on("open", () => { if (peer !== p) return; code = mine; tellRoom("コードを友達に教えてね。入ってきたら「戦いに行く」か「ぬりぬりタワー」へ"); drawPlace(); });
+  p.on("disconnected", () => { setTimeout(() => { if (peer === p && !p.destroyed) p.reconnect(); }, 3000); });   // 案内所と切れても、つながっている友達はそのまま
+  p.on("error", () => { if (peer === p && !code) { closePeer(); drawPlace(); tellRoom("部屋を作れませんでした。もう一度押してみてね"); } });
+  p.on("connection", (c) => {
+    let gate = null, heard = Date.now();
+    c.on("open", () => { if (peer !== p) return c.close(); mates++; drawPlace(); gate = port((t) => { if (t === null) c.close(); else if (c.open) c.send(t); }); for (const t of early.splice(0)) gate.say(t); });
+    const early = [];
+    c.on("data", (t) => { heard = Date.now(); if (typeof t !== "string" || t.length > 6000) return; if (gate) gate.say(t); else if (early.length < 20) early.push(t); });
+    const watch = setInterval(() => { if (Date.now() - heard > 12000) { gone(); c.close(); } }, 2000);
+    const gone = () => { clearInterval(watch); if (!gate) return; gate.close(); gate = null; if (peer === p) { mates--; drawPlace(); } };
+    c.on("close", gone); c.on("error", gone);
+  });
+}
+async function joinRoom() {
+  const want = $("joincode").value.trim().toUpperCase();
+  if (peer) return;
+  if (!/^[A-Z2-9]{6}$/.test(want)) return tellRoom("コードは6文字だよ");
+  tellRoom("部屋をさがしています…");
+  try { await loadPeer(); } catch { return tellRoom("つなぐ道具を読みこめませんでした。インターネットをたしかめてね"); }
+  const p = peer = new Peer();
+  const fail = (t) => { if (peer !== p || guest) return; clearTimeout(timer); closePeer(); drawPlace(); tellRoom(t); };
+  const timer = setTimeout(() => fail("つながりませんでした。友達の部屋が開いているか見てね（会社や学校のネットだと、つながらないことがあります）"), 20000);
+  p.on("error", (e) => fail(e.type === "peer-unavailable" ? "その部屋は見つかりません。コードをたしかめてね" : "つながりませんでした。もう一度ためしてね"));
+  p.on("open", () => {
+    const c = p.connect(PEER + want, { reliable: true, serialization: "raw" }), l = link((t) => { if (c.open) c.send(t); }, () => c.close());
+    let heard = Date.now();
+    const watch = setInterval(() => { if (l.readyState !== 1) return clearInterval(watch); if (guest !== l) return; if (c.open) c.send('{"type":"ping"}'); if (Date.now() - heard > 8000) l.end(); }, 2000);
+    c.on("data", (t) => { heard = Date.now(); if (typeof t === "string") l.take(t); });
+    c.on("open", () => { if (peer !== p) return; clearTimeout(timer); heard = Date.now(); guest = l; tellRoom("友達の部屋にいます"); moveTo("friend"); go("home"); });
+    c.on("close", () => l.end()); c.on("error", () => l.end());
+  });
+}
+addEventListener("pagehide", () => peer?.destroy());               // 閉じるときは、すぐ知らせる
+$("tofriends").onclick = () => { tellRoom(""); drawPlace(); go("friends"); }; $("friendsback").onclick = () => go("home");
+$("makeroom").onclick = makeRoom; $("joinroom").onclick = joinRoom;
+$("copycode").onclick = async () => { try { await navigator.clipboard.writeText(code); tellRoom("コピーしました！"); } catch { tellRoom("コピーできませんでした。文字を見て伝えてね"); } };
+$("leaveroom").onclick = () => { closePeer(); tellRoom(""); room?.terminate(); room = null; ports.clear(); moveTo("solo"); };
+// GitHub Pages とアプリは画面を見せるだけなので、試合は Cloudflare の部屋につなぐ
+const SERVER = location.hostname.endsWith(".github.io") ? "wss://nuricha.tamariba-app.workers.dev" : `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}`;
 function connect() {
-  // GitHub Pages は画面を見せるだけなので、試合は Cloudflare の部屋につなぐ
-  const server = location.hostname.endsWith(".github.io") ? "wss://nuricha.tamariba-app.workers.dev"
-    : `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}`;
-  const ws = source = new WebSocket(server + "/ws");
-  source.onopen = () => post("login", { key: myKey });
+  const ws = source = place === "online" ? new WebSocket(SERVER + "/ws") : place === "friend" ? guest : soloLink();
+  // ひみつの番号を送るのは、本物のサーバーにだけ。ほかの部屋には、買った武器と強化だけを見せる
+  source.onopen = () => post("login", place === "online" ? { key: myKey } : { bag: savedBag() });
   source.onmessage = (e) => {
-    const m = JSON.parse(e.data); retry = 3;
+    const m = JSON.parse(e.data); retry = 3; fails = 0;
     if (m.type === "hello") {
       me = m; soot(m.tower ? 3 - m.tower : 0); buildStage(m.stage);
       if (m.slot >= 0) yaw = m.slot < 4 ? 0 : Math.PI;
@@ -576,22 +680,26 @@ function connect() {
     } else if (m.type === "paint") {
       for (const [x, y, r, t] of m.ops) { ictx.fillStyle = COLOR[t]; ictx.beginPath(); ictx.arc(x, y, r, 0, 7); ictx.fill(); }
       inkTex.needsUpdate = true;
-    } else if (m.type === "me") { bag = m; drawShop(); }
-    else if (m.type === "reward") reward = m;
+    } else if (m.type === "me") {
+      bag = m; if (place === "online") try { localStorage.setItem("nuricha-bag", JSON.stringify(m)); } catch {}
+      drawShop();
+    } else if (m.type === "reward") reward = place === "online" ? m : null;
     else if (m.type === "pick") { offer = m.rooms; prize = m.got; if (m.floor === 1) myChips = {}; if (document.pointerLockElement) document.exitPointerLock(); fire = dragging = false; drawPick(); }
     else if (m.type === "chips") { myChips = m.have; }
     else if (m.type === "fx") m.events.forEach(effect);
     else { snap = m; snapAt = performance.now(); }
   };
   ws.onclose = (e) => {
-    joined = false; snap = null; bag = null; me = { slot: -1 }; drawShop();
-    const full = e.code === 4429, wait = full ? 300 : retry;      // 4429＝今日の無料の枠を使い切った
-    retry = Math.min(60, retry * 2);
-    const text = full ? `今日みんなで遊べる分を使い切りました。${nextDay()}ごろに、また遊べます` : `サーバーにつながりません。${wait}秒後につなぎ直します`;
-    $("status").textContent = text; for (const x of document.querySelectorAll(".points")) x.textContent = full ? text : "つないでいます…";
+    joined = false; snap = null; if (place === "online") bag = null; me = { slot: -1 }; drawShop();
+    show(true); $("hud").hidden = $("final").hidden = true;
+    if (place === "friend") { closePeer(); moveTo("solo"); go("friends"); tellRoom("友達の部屋が終わりました"); return; }
+    if (place === "solo" || e.code === 4429 || ++fails >= 2) { moveTo("solo"); return; }   // サーバーが休みなら、このPCの中で遊ぶ
+    const wait = retry; retry = Math.min(60, retry * 2);
+    $("status").textContent = `サーバーにつながりません。${wait}秒後につなぎ直します`;
     show(true); $("hud").hidden = $("final").hidden = true;
     setTimeout(connect, wait * 1000);
   };
+  source.start?.();
 }
 
 // ---------- 音 ----------
@@ -625,7 +733,7 @@ $("usekey").onclick = () => {
 const nuriApp = window.nuriApp;
 if (nuriApp) { $("quitapp").hidden = false; $("quitapp").onclick = () => nuriApp.quit(); }
 // 新しい版が出たら「更新する」ボタンを出す。開いたときのファイルと、今公開されているファイルをくらべる
-const PARTS = ["./", "stage.js", "sound.js"];
+const PARTS = ["./", "stage.js", "sound.js", "local.js"];
 const readParts = (cache) => Promise.all(PARTS.map(async (p) => { const a = await fetch(p, { cache }); if (!a.ok) throw 0; return a.text(); }));
 let opened = null, updating = false;
 readParts("force-cache").then((t) => { opened = t; }).catch(() => {});
@@ -1148,7 +1256,7 @@ choices("stages", "ステージ", [["おまかせ", "毎回ちがうステージ
 choices("levels", "相手の強さ", [["よわい", "ねらいがあまく、ゆっくり", 0], ["ふつう", "いい勝負", 1], ["つよい", "動きを読んで撃ってくる。タワーでは、もらえるポイントが1.4倍", 2]], 1,
   (v) => { level = v; if (isReady()) wish(); });
 // 画面の切りかえ。試合中と結果の間は、どれも出さない
-function show(free) { for (const id of ["home", "shop", "move"]) $(id).hidden = !free || screen !== id; $("menu").hidden = !free || screen !== "battle"; }
+function show(free) { for (const id of ["home", "shop", "move", "friends"]) $(id).hidden = !free || screen !== id; $("menu").hidden = !free || screen !== "battle"; }
 function go(to) { screen = to; $("note").textContent = ""; show(true); drawShop(); }
 $("tobattle").onclick = () => { setMode(0); go("battle"); }; $("totower").onclick = () => { setMode(1); go("battle"); }; $("toshop").onclick = () => go("shop"); $("shopback").onclick = () => go("home");
 $("back").onclick = () => { if (joined) { joined = false; reward = null; post("quit"); } waiting = false; go("home"); };
@@ -1207,7 +1315,7 @@ function drawArms() {
 }
 function drawShop() {
   drawWeapons();
-  for (const e of document.querySelectorAll(".points")) e.textContent = bag ? `${bag.points.toLocaleString()} ポイント` : "つないでいます…";
+  if (place !== "online") drawPlace(); else for (const e of document.querySelectorAll(".points")) e.textContent = bag ? `${bag.points.toLocaleString()} ポイント` : "つないでいます…";
   if (screen !== "shop") return;
   if (drag) { drag = null; $("ghost").hidden = true; }
   for (const t of ["arms", "subs", "ups"]) { $("tab-" + t).className = t === tab ? "on" : ""; $(t).hidden = t !== tab; }

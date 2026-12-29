@@ -58,3 +58,4 @@ node server.js
 - `docs/sound.js` … 効果音とBGM（Mキーで切りかえ）
 - `docs/stage.js` … 5つのステージの形・地形と、弾の飛び方
 - `app/` … Windows アプリ版（Electron）。`npm install` と `npm run build` で `dist/nuriai-setup.exe` ができる。中身は公開ページを読むので、アプリを作りなおすのは `app/` を変えたときだけ（`version` を上げ、`nuriai-setup.exe`・`.blockmap`・`latest.yml` を GitHub の Releases に置くと「更新する」ボタンが出る）
+- `room.js` / `bundle.js` … サーバーが休みのとき、ページの中で部屋を動かすためのもの。`game.js`・`tower.js`・`upgrades.js`・`docs/stage.js` を変えたら、公開前に `node bundle.js` で `docs/local.js` を作りなおす
