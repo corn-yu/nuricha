@@ -1,0 +1,30 @@
+// Cloudflare Workers の入口。画面のファイルは public/ から自動で配られ、ここには /ws だけが来る
+import { DurableObject } from "cloudflare:workers";
+import game from "./game.js";
+
+// 試合を動かす部屋。全員が同じ1つの部屋につながる
+export class Room extends DurableObject {
+  fetch() {
+    const [browser, ws] = Object.values(new WebSocketPair());
+    ws.accept();
+    const player = game.connect((text) => { try { ws.send(text); } catch { player?.leave(); } });
+    if (!player) ws.close(1013, "full");
+    else {
+      ws.addEventListener("message", (e) => player.message(e.data));
+      ws.addEventListener("close", () => { player.leave(); try { ws.close(); } catch {} });
+      ws.addEventListener("error", () => player.leave());
+    }
+    return new Response(null, { status: 101, webSocket: browser });
+  }
+}
+
+export default {
+  fetch(req, env) {
+    const url = new URL(req.url), origin = req.headers.get("Origin");
+    if (url.pathname !== "/ws") return new Response("Not found", { status: 404 });
+    if (req.headers.get("Upgrade") !== "websocket") return new Response("WebSocket only", { status: 426 });
+    // ほかのサイトのページからはつながせない
+    if (origin && (!URL.canParse(origin) || new URL(origin).host !== url.host)) return new Response("Forbidden", { status: 403 });
+    return env.ROOM.get(env.ROOM.idFromName("main")).fetch(req);
+  },
+};

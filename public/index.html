@@ -19,6 +19,14 @@
   .bar i { display: block; height: 100%; width: 0; }
   #wname { background: #fffc; border-radius: 8px; padding: 2px 8px; display: inline-block; margin-bottom: 4px; }
   #cross { position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px; border: 3px solid var(--ink); border-radius: 50%; }
+  #charge { position: absolute; left: 50%; top: 50%; width: 92px; height: 92px; margin: -46px; border-radius: 50%;
+    -webkit-mask: radial-gradient(transparent 33px, #000 34px); mask: radial-gradient(transparent 33px, #000 34px); }
+  #charged { position: absolute; left: 50%; top: calc(50% + 52px); transform: translateX(-50%); white-space: nowrap; font-size: 18px;
+    background: #fffd; border: 3px solid var(--ink); border-radius: 99px; padding: 1px 14px; }
+  #charged.full { background: #ff5f6d; color: #fff; font-size: 24px; }
+  #awake { position: absolute; left: 14px; bottom: 168px; background: #fffd; border: 3px solid var(--ink); border-radius: 99px; padding: 2px 14px; font-size: 15px; }
+  #awake.on { color: #fff; font-size: 20px; box-shadow: 0 0 18px 6px currentColor; }
+  #aura { position: absolute; inset: 0; }
   #map { position: absolute; right: 10px; top: 10px; width: 180px; height: 117px; border: 3px solid var(--ink); border-radius: 8px; background: #e6e2d6; }
   #msg { position: absolute; top: 34%; width: 100%; text-align: center; font-size: 34px; text-shadow: 0 0 8px #fff, 0 0 8px #fff; }
   #feed { position: absolute; left: 14px; top: 14px; font-size: 14px; line-height: 1.9; }
@@ -54,7 +62,11 @@
   <div id="top"></div>
   <div id="event" hidden></div>
   <canvas id="map" width="240" height="156"></canvas>
+  <div id="aura" hidden></div>
   <div id="cross"></div>
+  <div id="charge" hidden></div>
+  <div id="charged" hidden></div>
+  <div id="awake" hidden></div>
   <div id="msg"></div>
   <div id="feed"></div>
   <div id="bars">
@@ -241,17 +253,17 @@ function gunModel(w, team) {
   else { cyl(2, 26, "#8d7760", 18, 17, 14, "x"); ball(g, "#1d2340", 8, 5, 5, 34, 17, 14); }
   return g;
 }
-function label() {
-  const cv = document.createElement("canvas"); cv.width = 256; cv.height = 64;
+function label(wide = 256) {
+  const cv = document.createElement("canvas"); cv.width = wide; cv.height = 64;
   const tex = new THREE.CanvasTexture(cv);
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }));
-  s.scale.set(48, 12, 1); s.position.y = 50;
+  s.scale.set(wide * 48 / 256, 12, 1); s.position.y = 50;
   s.userData.set = (text, color) => {
     if (s.userData.text === text) return;
     s.userData.text = text;
-    const c = cv.getContext("2d"); c.clearRect(0, 0, 256, 64);
+    const c = cv.getContext("2d"); c.clearRect(0, 0, wide, 64);
     c.font = "800 34px sans-serif"; c.textAlign = "center"; c.lineWidth = 8; c.lineJoin = "round"; c.strokeStyle = "#fff";
-    c.strokeText(text, 128, 44); c.fillStyle = color; c.fillText(text, 128, 44); tex.needsUpdate = true;
+    c.strokeText(text, wide / 2, 44); c.fillStyle = color; c.fillText(text, wide / 2, 44); tex.needsUpdate = true;
   };
   return s;
 }
@@ -263,17 +275,23 @@ const actors = Array.from({ length: 8 }, (_, n) => {
   for (const [dx, dy, dz] of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0]]) ball(big, COLOR[1], .14, .14, .14, dx, dy, dz);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(18, 1.6, 8, 32), new THREE.MeshBasicMaterial({ color: COLOR[team] }));
   ring.rotation.x = Math.PI / 2; ring.position.y = 2;
-  root.add(spin, tag, ring, ...guns); scene.add(root);
-  return { root, spin, model, tag, guns, big, ring, team, x: 0, y: 0, z: 0, aim: 0, first: true };
+  // 覚醒モードの光（体をつつむ2重の光と、足もとの輪）
+  const aura = new THREE.Group();
+  const light = (geo, opacity) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: COLOR[team], transparent: true, opacity, depthWrite: false })); aura.add(m); return m; };
+  light(sphere, 0.3).scale.set(25, 27, 25); light(sphere, 0.16).scale.set(32, 36, 32);
+  const halo = light(new THREE.RingGeometry(26, 40, 40), 0.6); halo.rotation.x = -Math.PI / 2; halo.position.y = -18;
+  aura.position.y = 20; aura.visible = false;
+  const speech = label(1024); speech.position.y = 68; speech.visible = false;
+  root.add(spin, tag, ring, aura, speech, ...guns); scene.add(root);
+  return { root, spin, model, tag, guns, big, ring, aura, speech, sayT: 0, spark: 0, team, x: 0, y: 0, z: 0, aim: 0, first: true };
 });
 
 // ---------- 通信 ----------
-let me = { id: null, key: null, slot: -1 }, snap = null, source = null, weapon = 0, joined = false;
-const post = (path, data) => fetch(path, { method: "POST", body: JSON.stringify({ id: me.id, key: me.key, ...data }) }).catch(() => {});
-// join しないうちは、見るだけの接続（後ろでCPUのデモ試合が流れる）
-function connect(join) {
-  source?.close(); joined = join; snap = null;
-  source = new EventSource(join ? `/events?name=${encodeURIComponent($("name").value)}&weapon=${weapon}` : "/events?watch=1");
+let me = { slot: -1 }, snap = null, source = null, weapon = 0, joined = false;
+const post = (type, data) => { if (source?.readyState === 1) source.send(JSON.stringify({ type, ...data })); };
+// つないだだけなら見るだけ（後ろでCPUのデモ試合が流れる）。「参加する」で join を送る
+function connect() {
+  const ws = source = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
   source.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.type === "hello") {
@@ -294,7 +312,12 @@ function connect(join) {
     } else if (m.type === "fx") m.events.forEach(effect);
     else snap = m;
   };
-  source.onerror = () => { $("status").textContent = "サーバーにつながりません。node server.js が動いているか確認してね"; $("menu").hidden = false; };
+  ws.onclose = () => {
+    joined = false; snap = null; me = { slot: -1 };
+    $("status").textContent = "サーバーにつながりません。3秒ごとにつなぎ直しています";
+    $("menu").hidden = false; $("hud").hidden = $("final").hidden = true;
+    setTimeout(connect, 3000);
+  };
 }
 
 // ---------- 効果 ----------
@@ -320,8 +343,25 @@ function knockout(victim, by) {
   while ($("feed").children.length > 5) $("feed").lastChild.remove();
   setTimeout(() => row.remove(), 5000);
 }
+// 決め台詞：[覚醒した瞬間, 覚醒中にたおしたとき]
+const LINES = [null,
+  [["もちもちの本気、見せてあげる！", "のびて、ふくらんで、とまらないよ！", "いま、最高につきたて！"],
+    ["もちっと一丁あがり！", "ふんわり、かんぺき！", "おかわり、いく？"]],
+  [["ここからは、計算以上だ！", "答えは出た。ぼくの勝ちだ！", "全粒、解放！"],
+    ["計算どおり！", "誤差、ゼロ！", "証明おわり！"]]];
+function say(who, first, n) {
+  const a = actors[who], list = LINES[a.team][first ? 0 : 1], text = list[n % list.length];
+  a.speech.userData.set(`「${text}」`, first ? "#ff5f6d" : "#1d2340"); a.sayT = first ? 3.5 : 2.2;
+  const row = document.createElement("div");
+  row.textContent = first ? `★${nameOf(who)} が覚醒！「${text}」` : `${nameOf(who)}「${text}」`;
+  if (who === me.slot) row.className = "mine";
+  $("feed").prepend(row); while ($("feed").children.length > 5) $("feed").lastChild.remove();
+  setTimeout(() => row.remove(), 5000);
+  if (first) burst(X(a.x), Z(a.y), COLOR[a.team], 30, 5, 240);
+}
 function effect([kind, a, b, c, d, t, u, v]) {
   if (kind === "ko") return knockout(a, b);
+  if (kind === "say") return say(a, b, c);
   if (kind === "boom") {
     const m = new THREE.Mesh(sphere, glow(COLOR[d]));
     m.position.set(X(a), 10 + ground(a, b), Z(b));
@@ -435,8 +475,9 @@ function aimPitch() {
   const d = Math.hypot(p.x + W / 2 - c[0], p.z + H / 2 - c[1]);
   return Stage.solve(d, p.y - c[14] - 18, c[8] === 4 && me.slot > 3 ? null : Stage.BALL[c[8]]);
 }
+let lastInput = "";
 function sendInput() {
-  if (!me.id || me.slot < 0) return;
+  if (me.slot < 0) return;
   let f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
   let r = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
   let shoot = fire;
@@ -446,11 +487,14 @@ function sendInput() {
   }
   const c = Math.cos(yaw), s = Math.sin(yaw);
   const aim = Math.atan2(Math.sin(yaw), Math.cos(yaw));
-  post("/input", { dx: c * f - s * r, dy: s * f + c * r, aim, pitch: aimPitch(), jump: jumpKey || !!keys.Space, shoot, weapon,
-    dive: !!(diveKey || touchDive || keys.ShiftLeft || keys.ShiftRight), sp: spKey });
+  const near = (v) => Math.round(v * 100) / 100;
+  const input = { dx: near(c * f - s * r), dy: near(s * f + c * r), aim: near(aim), pitch: near(aimPitch()), jump: jumpKey || !!keys.Space, shoot, weapon,
+    dive: !!(diveKey || touchDive || keys.ShiftLeft || keys.ShiftRight), sp: spKey };
+  const text = JSON.stringify(input);
+  if (text !== lastInput) { lastInput = text; post("input", input); }   // 変わったときだけ送る
   spKey = jumpKey = false;
 }
-setInterval(sendInput, 50);
+setInterval(sendInput, 66);
 
 // ---------- メニュー ----------
 function choices(id, title, items, first, pick) {
@@ -468,11 +512,12 @@ let stageNo = -1;
 choices("weapons", "ぶき", WEAPON.map((w, i) => [...w, i]), 0, (v) => { weapon = v; });
 choices("stages", "ステージ", [["おまかせ", "毎回ちがうステージ", -1], ...Stage.list.map((x, i) => [x.name, x.note, i])], -1, (v) => { stageNo = v; });
 $("go").onclick = () => {
-  if (!joined || source.readyState === 2) connect(true);
-  else post("/start", { stage: stageNo });
+  if (source.readyState !== 1) return;
+  if (!joined) { joined = true; lastInput = ""; post("join", { name: $("name").value, weapon }); }
+  else post("start", { stage: stageNo });
 };
 
-connect(false);
+connect();
 
 // ---------- 毎フレーム ----------
 const mapCtx = $("map").getContext("2d"), MAP = 240 / W;
@@ -499,7 +544,7 @@ function frame(now) {
 }
 
 // 試合のあと：真上から全体を眺め、シーソーで勝敗を見せる。終わったら true
-let finalT = -1;
+let finalT = -1, chargeView = 0;
 const COUNT_AT = 2, WIN_AT = 5.5, FINAL_END = 10;
 function finalScene(dt, result) {
   if (finalT < 0) finalT = 0;
@@ -513,7 +558,7 @@ function finalScene(dt, result) {
   camera.position.lerp(new THREE.Vector3(0, height, shift), k);
   const top = new THREE.Object3D(); top.rotation.x = -Math.PI / 2;
   camera.quaternion.copy(from).slerp(top.quaternion, k);
-  actors.forEach((a) => { a.tag.visible = a.ring.visible = false; });
+  actors.forEach((a) => { a.tag.visible = a.ring.visible = a.speech.visible = false; });
   $("final").hidden = !show;
   const count = Math.max(0, Math.min(1, (finalT - COUNT_AT) / (WIN_AT - COUNT_AT))), done = finalT >= WIN_AT;
   $("scale").style.visibility = finalT > COUNT_AT - 0.5 ? "visible" : "hidden";
@@ -531,7 +576,7 @@ function apply(dt, time) {
   const s = snap, playing = joined && s.state === "play", k = Math.min(1, dt * 16);
   const mine = me.slot >= 0 ? me.slot : 0;
   s.chars.forEach((c, i) => {
-    const [x, y, aim, dead, dive, safe, , name, wp, charge, rollerOn, hp, , rolling, z, pitch] = c, a = actors[i];
+    const [x, y, aim, dead, dive, safe, , name, wp, charge, rollerOn, hp, , rolling, z, pitch, streak] = c, a = actors[i];
     if (a.first || Math.hypot(x - a.x, y - a.y) > 80) { a.x = x; a.y = y; a.z = z; a.first = false; }
     a.x += (x - a.x) * k; a.y += (y - a.y) * k; a.z += (z - a.z) * k;
     const moving = Math.hypot(x - a.x, y - a.y) > 1;
@@ -547,6 +592,17 @@ function apply(dt, time) {
     a.guns.forEach((g, n) => { g.visible = n === wp && !dive && !rolling; g.rotation.set(0, -face, n === 1 ? 0 : pitch * 0.7, "YZX"); g.scale.setScalar(1 + (n === 2 ? charge * 0.3 : 0)); });
     if (wp === 1) a.guns[1].position.y = rollerOn ? 0 : 10;
     a.ring.visible = i === me.slot || safe;
+    a.aura.visible = streak >= 2 && !(dive && i !== me.slot);    // 溶けてかくれている間は光らない
+    if (a.aura.visible) {
+      a.aura.scale.setScalar((rolling ? 1.5 : 1) * (1 + Math.sin(time * 7 + i) * 0.07));
+      if (!dead && (a.spark -= dt) <= 0) {                       // 立ちのぼる光のつぶ
+        a.spark = 0.09;
+        const m = new THREE.Mesh(sphere, glow(COLOR[a.team])), t = Math.random() * 7;
+        m.position.set(X(a.x) + Math.cos(t) * 24, a.z + 5, Z(a.y) + Math.sin(t) * 24); m.scale.setScalar(2.4);
+        add(m, 0.8, (e, d) => { m.position.y += 70 * d; m.material.opacity = e.life / e.max; });
+      }
+    }
+    a.sayT -= dt; a.speech.visible = a.sayT > 0;
     a.tag.visible = !dive || i === me.slot;
     a.tag.userData.set(i === me.slot ? "▼あなた" : nameOf(i), COLOR[a.team]);
   });
@@ -594,7 +650,24 @@ function apply(dt, time) {
   $("event").hidden = !ev;
   if (ev) $("event").textContent = EVENT[ev[0]];
   $("msg").textContent = c[3] ? `${killer} にやられた！ ${c[3]}` : "";
-  $("hp").style.width = Math.max(0, c[11]) + "%";
+  const awake = c[16] >= 2, max = awake ? 180 : 100;
+  $("hp").style.width = Math.max(0, c[11] / max * 100) + "%";
+  // ストロー鉄砲：照準のまわりの輪がたまり、いっぱいになると赤くなる
+  const loading = c[8] === 2 && c[9] > 0 && !c[3], full = c[9] >= 1;
+  $("charge").hidden = $("charged").hidden = !loading;
+  if (loading) {
+    chargeView = c[9] < chargeView - 0.2 ? c[9] : chargeView + (c[9] - chargeView) * k;
+    $("charge").style.background = full ? "#ff5f6d" : `conic-gradient(${COLOR[mine < 4 ? 1 : 2]} ${chargeView * 360}deg, #1d234055 0)`;
+    $("charge").style.transform = full ? `scale(${1.12 + Math.sin(time * 18) * 0.07})` : "";
+    $("charged").textContent = full ? "満タン！ はなして発射！" : `ため中 ${Math.round(c[9] * 100)}%`;
+    $("charged").className = full ? "full" : "";
+  } else chargeView = 0;
+  $("awake").hidden = !c[16] || !!c[3];
+  $("awake").className = awake ? "on" : "";
+  $("awake").style.background = awake ? (mine < 4 ? "#0b6fc4" : "#b37a00") : "";
+  $("awake").textContent = awake ? "★ 覚醒モード ★" : "あと1人で覚醒！";
+  $("aura").hidden = !awake || !!c[3];
+  $("aura").style.boxShadow = `inset 0 0 70px 14px ${COLOR[mine < 4 ? 1 : 2]}`;
   $("tea").style.width = c[6] + "%";
   $("sp").style.width = c[12] * 100 + "%";
   const team = mine < 4 ? 1 : 2;

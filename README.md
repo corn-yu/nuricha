@@ -13,6 +13,13 @@ node server.js
 `http://localhost:8787` を開きます。同じ Wi-Fi の人は、起動時に表示されるURLから参加できます。
 画面の表示に three.js をネットから読み込むので、インターネット接続が必要です。
 
+## Cloudflare Workers で動かす
+
+手元で試す：`npx wrangler dev`
+公開する：`npx wrangler deploy`（Cloudflare へのログインが必要。URLを知っている人はだれでも入れます）
+
+部屋は1つで、最大8人が対戦、ほかの人は観戦になります。
+
 ## 操作
 
 | 操作 | キー |
@@ -24,8 +31,14 @@ node server.js
 | 溶ける（速く進む・エネルギー補給） | 左クリック / Shift |
 | SP | Q |
 
+## 覚醒モード
+
+やられずに2人たおすと覚醒し、チームの色の光をまといます。攻撃力・体力・足の速さ・連射（ため）の速さ・SPのたまる速さが上がり、やられるまで続きます。
+
 ## ファイル
 
-- `server.js` … 試合の計算、CPU、イベント、通信
-- `index.html` … 3Dの画面と操作
-- `stage.js` … 5つのステージの形・地形と、弾の飛び方
+- `game.js` … 試合の計算、CPU、イベント
+- `server.js` … 自分のパソコンで動かすときの入口
+- `worker.js` / `wrangler.jsonc` … Cloudflare Workers で動かすときの入口と設定
+- `public/index.html` … 3Dの画面と操作
+- `public/stage.js` … 5つのステージの形・地形と、弾の飛び方
