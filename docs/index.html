@@ -86,7 +86,9 @@
   #worn .star { border-color: #e8a400; background: #fff6c9; box-shadow: 0 0 0 3px #ffd84d; } #worn small { display: block; color: #a86f00; }
   #worn .over { outline: 5px solid var(--mochi); outline-offset: 3px; } .chip { touch-action: none; cursor: grab; border: 2px solid var(--ink); border-radius: 99px; padding: 3px 8px; background: #fff; }
   .chip.off { opacity: .4; cursor: default; } #ghost { position: fixed; z-index: 9; pointer-events: none; transform: translate(-50%, -60%) rotate(-4deg); background: var(--hi); border: 3px solid var(--ink); border-radius: 99px; padding: 8px 16px; box-shadow: 0 6px 14px #0005; }
-  #corner { position: fixed; right: 12px; bottom: 12px; z-index: 8; display: flex; gap: 8px; } #install { background: var(--hi); }
+  #move { position: fixed; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 20px; background: #fbfbf8f2; text-align: center; } #move[hidden] { display: none; }
+  #move button, #tomove, #quitapp { color: var(--ink); background: #fff; border: 3px solid var(--ink); border-radius: 99px; padding: 7px 18px; font: inherit; } #move input { font: inherit; padding: 7px 12px; border: 3px solid var(--ink); border-radius: 12px; width: 260px; } #movenote { min-height: 1.5em; color: #c2293d; }
+  #corner { position: fixed; right: 12px; bottom: 12px; z-index: 8; display: flex; gap: 8px; } #install, #corner #update { background: var(--hi); } body.fighting #update { display: none; }
   #corner button { font-size: 13px; padding: 5px 12px; border-radius: 99px; }
   .card { width: 235px; background: #fff; border: 3px solid var(--ink); border-radius: 16px; padding: 10px 12px; font-size: 13px; }
   .card b { font-size: 17px; } .card button { font-size: 13px; padding: 4px 10px; border-radius: 99px; } .card .row { display: flex; gap: 6px; align-items: center; margin-top: 6px; flex-wrap: wrap; }
@@ -156,6 +158,17 @@
   <button class="big main" id="tobattle">戦いに行く</button>
   <button class="big" id="totower">ぬりぬりタワー</button>
   <button class="big" id="toshop">ショップ</button>
+  <button id="tomove">ポイントの引きつぎ</button>
+  <button id="quitapp" hidden>ゲームをおわる</button>
+</div>
+<div id="move" hidden>
+  <h2>ポイントの引きつぎ</h2>
+  <div>ポイント・武器・強化を、ほかのブラウザやアプリでも使えるようにします。</div>
+  <div><b>1.</b> 今までの方で、コードをコピー　<button id="copykey">コードをコピー</button></div>
+  <div><b>2.</b> 新しい方で、コードを貼りつけ　<input id="newkey" type="password" autocomplete="off" placeholder="ここに貼りつけ (Ctrl+V)"> <button id="usekey">使う</button></div>
+  <div>コードを知っている人は、あなたのポイントを使えます。人に見せないでね。</div>
+  <div id="movenote"></div>
+  <button id="moveback">← もどる</button>
 </div>
 <div id="shop" hidden>
   <div id="shopbar"><button id="shopback">← もどる</button><h2>ショップ</h2><div class="points"></div></div>
@@ -189,7 +202,7 @@
 </div>
 
 <svg id="cur" viewBox="0 0 30 34" hidden><path d="M3 2L26 17L15.500 19.500L10 30Z" fill="#fff27a" stroke="#1d2340" stroke-width="3" stroke-linejoin="round"/></svg>
-<div id="corner"><button id="install" hidden>アプリにする</button><button id="full">全画面</button><button id="mute" title="Mキーでも切りかえ"></button></div>
+<div id="corner"><button id="update" hidden>更新する</button><button id="install" hidden>アプリにする</button><button id="full">全画面</button><button id="mute" title="Mキーでも切りかえ"></button></div>
 <div id="ghost" hidden></div>
 
 <script src="stage.js"></script>
@@ -586,15 +599,56 @@ const muteText = () => { $("mute").textContent = Sound.on ? "♪ 音あり" : "�
 muteText(); $("mute").onclick = () => { Sound.toggle(); muteText(); $("mute").blur(); };
 addEventListener("keydown", (e) => { if (e.code === "KeyM" && e.target.tagName !== "INPUT") { Sound.toggle(); muteText(); } });
 document.addEventListener("click", (e) => { if (e.target.closest("button:not(#mute):not(.touch):not(#worn button):not(.card button)")) Sound.play("click"); });
+// ポイントの引きつぎ：このブラウザの秘密のカギを、ほかの場所へ持っていく
+const KEY = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+$("tomove").onclick = () => { $("movenote").textContent = ""; $("newkey").value = ""; go("move"); };
+$("moveback").onclick = () => go("home");
+$("copykey").onclick = async () => {
+  try { await navigator.clipboard.writeText(myKey); $("movenote").textContent = "コピーしました！ 新しい方で貼りつけてね"; }
+  catch { $("movenote").textContent = "コピーできませんでした。もう一度押してみてね"; }
+};
+$("usekey").onclick = () => {
+  const key = $("newkey").value.trim().toLowerCase();
+  if (!KEY.test(key)) { $("movenote").textContent = "コードがちがうみたい。もう一度コピーしてみてね"; return; }
+  if (key === myKey) { $("movenote").textContent = "もう同じコードを使っています"; return; }
+  // 今までのカギも残しておく（まちがえたときに戻せるように）
+  try { localStorage.setItem("nuricha-key-old", myKey); localStorage.setItem("nuricha-key", key); } catch { $("movenote").textContent = "保存できませんでした"; return; }
+  location.reload();
+};
+// Windows アプリ版（app/）で開いているとき
+const nuriApp = window.nuriApp;
+if (nuriApp) { $("quitapp").hidden = false; $("quitapp").onclick = () => nuriApp.quit(); }
+// 新しい版が出たら「更新する」ボタンを出す。開いたときのファイルと、今公開されているファイルをくらべる
+const PARTS = ["./", "stage.js", "sound.js"];
+const readParts = (cache) => Promise.all(PARTS.map(async (p) => { const a = await fetch(p, { cache }); if (!a.ok) throw 0; return a.text(); }));
+let opened = null, updating = false;
+readParts("force-cache").then((t) => { opened = t; }).catch(() => {});
+async function checkUpdate() {
+  if (!opened || updating || document.body.classList.contains("fighting")) return;
+  try { if ((await readParts("no-cache")).some((t, i) => t !== opened[i])) $("update").hidden = false; } catch {}
+}
+setInterval(checkUpdate, 120000); setTimeout(checkUpdate, 8000);
+let appNew = false;                                            // アプリ本体の新しい版があるか
+window.nuriApp?.onUpdate((m) => {
+  if (m.type === "found") { appNew = true; $("update").hidden = false; }
+  if (m.type === "progress") $("update").textContent = `更新中… ${m.percent}%`;
+  if (m.type === "error") { appNew = updating = false; $("update").textContent = "更新できませんでした"; setTimeout(() => { $("update").textContent = "更新する"; $("update").hidden = true; }, 5000); }
+});
+$("update").onclick = () => {
+  if (updating) return;
+  updating = true; $("update").blur(); $("update").textContent = "更新中…";
+  if (appNew) window.nuriApp.update(); else location.reload();   // アプリ本体の更新は、終わると自動で開きなおす
+};
 // アプリとして入れる（ブラウザが入れられると知らせてきたときだけ、ボタンを出す）
 let installer = null;
-addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installer = e; $("install").hidden = false; });
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); if (nuriApp) return; installer = e; $("install").hidden = false; });
 addEventListener("appinstalled", () => { installer = null; $("install").hidden = true; });
 $("install").onclick = () => { installer?.prompt(); installer = null; $("install").hidden = true; };
 // 全画面。Esc もゲームが受け取るので、押してもカーソルが出ない（長押しで全画面が終わる）
-$("full").hidden = !document.fullscreenEnabled;
+$("full").hidden = !nuriApp && !document.fullscreenEnabled;
 $("full").onclick = async () => {
   $("full").blur();
+  if (nuriApp) return nuriApp.full();
   if (document.fullscreenElement) return document.exitFullscreen();
   try { await document.documentElement.requestFullscreen(); await navigator.keyboard?.lock?.(["Escape"]); } catch {}
 };
@@ -1084,7 +1138,7 @@ choices("stages", "ステージ", [["おまかせ", "毎回ちがうステージ
 choices("levels", "相手の強さ", [["よわい", "ねらいがあまく、ゆっくり", 0], ["ふつう", "いい勝負", 1], ["つよい", "動きを読んで撃ってくる。タワーでは、もらえるポイントが1.4倍", 2]], 1,
   (v) => { level = v; if (isReady()) wish(); });
 // 画面の切りかえ。試合中と結果の間は、どれも出さない
-function show(free) { for (const id of ["home", "shop"]) $(id).hidden = !free || screen !== id; $("menu").hidden = !free || screen !== "battle"; }
+function show(free) { for (const id of ["home", "shop", "move"]) $(id).hidden = !free || screen !== id; $("menu").hidden = !free || screen !== "battle"; }
 function go(to) { screen = to; $("note").textContent = ""; show(true); drawShop(); }
 $("tobattle").onclick = () => { setMode(0); go("battle"); }; $("totower").onclick = () => { setMode(1); go("battle"); }; $("toshop").onclick = () => go("shop"); $("shopback").onclick = () => go("home");
 $("back").onclick = () => { if (joined) { joined = false; reward = null; post("quit"); } waiting = false; go("home"); };

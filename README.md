@@ -32,7 +32,8 @@ node server.js
 | 上下左右を向く | マウス / 矢印キー |
 | こうげき | 右クリック |
 | ジャンプ | スペース |
-| 溶ける（速く進む・エネルギー補給） | 左クリック / Shift |
+| 溶ける（速く進む・エネルギー補給） | Shift |
+| サブ武器 | 左クリック |
 | SP | Q |
 
 ## 覚醒モード
@@ -56,3 +57,4 @@ node server.js
 - `tower.js` … 協力モード「ぬりぬりタワー」（敵・お題・ボス・階ごとの強化）
 - `docs/sound.js` … 効果音とBGM（Mキーで切りかえ）
 - `docs/stage.js` … 5つのステージの形・地形と、弾の飛び方
+- `app/` … Windows アプリ版（Electron）。`npm install` と `npm run build` で `dist/nuriai-setup.exe` ができる。中身は公開ページを読むので、アプリを作りなおすのは `app/` を変えたときだけ（`version` を上げ、`nuriai-setup.exe`・`.blockmap`・`latest.yml` を GitHub の Releases に置くと「更新する」ボタンが出る）

@@ -1,0 +1,20 @@
+{
+  "name": "nuriai",
+  "productName": "もちたぴ vs こーん ぬりあい",
+  "version": "1.0.0",
+  "description": "床を塗りあう、もちたぴとこーんのオンラインゲーム",
+  "author": "nuricha",
+  "private": true,
+  "main": "main.js",
+  "scripts": { "start": "electron .", "build": "electron-builder --win nsis --publish never" },
+  "dependencies": { "electron-updater": "6.8.11" },
+  "devDependencies": { "electron": "45.8.2", "electron-builder": "26.18.0" },
+  "build": {
+    "appId": "io.github.corn-yu.nuricha",
+    "files": ["main.js", "preload.js", "offline.html"],
+    "publish": { "provider": "github", "owner": "corn-yu", "repo": "nuricha" },
+    "electronLanguages": ["ja", "en-US"],
+    "win": { "target": "nsis", "icon": "../docs/icon-512.png", "executableName": "nuriai" },
+    "nsis": { "oneClick": true, "perMachine": false, "shortcutName": "ぬりあい", "artifactName": "nuriai-setup.exe", "deleteAppDataOnUninstall": false }
+  }
+}
