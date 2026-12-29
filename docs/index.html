@@ -819,7 +819,7 @@ function apply(dt, time) {
     a.ring.visible = i === me.slot || safe;
     a.aura.visible = streak >= 2 && !(dive && i !== me.slot);    // 溶けてかくれている間は光らない
     if (a.aura.visible) {
-      a.aura.scale.setScalar((rolling ? 1.5 : 1) * (1 + Math.sin(time * 7 + i) * 0.07));
+      a.aura.scale.setScalar((rolling ? 1.5 : 1) * Math.min(1.6, 1 + (streak - 2) * 0.08) * (1 + Math.sin(time * 7 + i) * 0.07));
       if (!dead && (a.spark -= dt) <= 0) {                       // 立ちのぼる光のつぶ
         a.spark = 0.09;
         const m = new THREE.Mesh(sphere, glow(COLOR[a.team])), t = Math.random() * 7;
@@ -910,9 +910,9 @@ function apply(dt, time) {
   $("awake").hidden = !c[16] || !!c[3];
   $("awake").className = awake ? "on" : "";
   $("awake").style.background = awake ? (mine < 4 ? "#0b6fc4" : "#b37a00") : "";
-  $("awake").textContent = awake ? "★ 覚醒モード ★" : "あと1人で覚醒！";
+  $("awake").textContent = awake ? `★ 覚醒 Lv${c[16] - 1} ★` : "あと1人で覚醒！";
   $("aura").hidden = !awake || !!c[3];
-  $("aura").style.boxShadow = `inset 0 0 70px 14px ${COLOR[mine < 4 ? 1 : 2]}`;
+  $("aura").style.boxShadow = `inset 0 0 ${Math.min(130, 60 + c[16] * 8)}px 14px ${COLOR[mine < 4 ? 1 : 2]}`;
   $("tea").style.width = c[6] + "%";
   $("sp").style.width = c[12] * 100 + "%";
   const team = mine < 4 ? 1 : 2;

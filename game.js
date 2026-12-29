@@ -12,6 +12,13 @@ const ROLL = { time: 6, dmg: 60, gap: 0.6, guard: 0.3 };   // もちんもちん
 const SP_NEED = 800;              // この升目ぶん塗ると SP がたまる
 // 覚醒モード：やられずに KOS 人たおすと入り、やられるまで続く。数字は何倍になるか
 const AWAKE = { kos: 2, hp: 180, attack: 1.5, speed: 1.25, rate: 1.6, gauge: 2 };
+// 覚醒してからも、1人たおすごとに Lv が上がって強くなる。足と連射は速くなりすぎないよう、上限(max)に近づいていく
+const GROW = { hp: 25, attack: 0.2, gauge: 0.4, speed: { max: 1.6, k: 0.2 }, rate: { max: 2.6, k: 0.2 } };
+function awake(c, key) {
+  if (!c.awake) return key === "hp" ? 100 : 1;
+  const up = c.streak - AWAKE.kos, g = GROW[key];
+  return g.max ? g.max - (g.max - AWAKE[key]) * Math.exp(-g.k * up) : AWAKE[key] + g * up;
+}
 const MACHINE = 110;              // 計算された機械の丈夫さ
 const EVENTS = ["rain", "meteor", "fever", "wipe"];
 
@@ -31,7 +38,7 @@ const eventIs = (k) => event && event.kind === k;
 
 // 8枠：0〜3 がもちたぴ(1)、4〜7 がこーん(2)。player が null なら CPU が動かす
 const slots = Array.from({ length: 8 }, (_, n) => ({ team: n < 4 ? 1 : 2, i: n % 4, player: null, gauge: 0, b: Up.boosts(null), did: { paint: 0, ko: 0 } }));
-const fullHp = (c) => (c.awake ? AWAKE.hp : 100) * c.b.hp;
+const fullHp = (c) => awake(c, "hp") * c.b.hp;
 function respawn(c) {
   const p = c.player && clients.get(c.player);
   c.b = Up.boosts(p && p.profile);
@@ -57,7 +64,7 @@ function paint(x, y, r, team, by) {
         if (Math.hypot(cx * CELL + 4 - bx, cy * CELL + 4 - by_) > br ) continue;
         const k = cy * COLS + cx;
         if (!open[k]) continue;
-        if (by && owner[k] !== team) { by.did.paint++; by.gauge = Math.min(SP_NEED, by.gauge + (by.awake ? AWAKE.gauge : 1) * by.b.sp); }
+        if (by && owner[k] !== team) { by.did.paint++; by.gauge = Math.min(SP_NEED, by.gauge + awake(by, "gauge") * by.b.sp); }
         owner[k] = team;
       }
   }
@@ -167,7 +174,7 @@ function say(c, first) { fx.push(["say", slots.indexOf(c), first, Math.random() 
 function damage(c, amount, team, who) {
   if (c.team === team || c.dead > 0 || c.safe > 0) return false;
   if (c.roll > 0) amount *= ROLL.guard;
-  c.hp -= amount * (who ? who.b.attack * (who.awake ? AWAKE.attack : 1) : 1);
+  c.hp -= amount * (who ? who.b.attack * awake(who, "attack") : 1);
   if (c.hp <= 0) {
     c.dead = 3; c.charge = 0; c.gauge = Math.floor(c.gauge * 0.6);
     paint(c.x, c.y, 55, team); fx.push(["splash", c.x | 0, c.y | 0, 45, team]);
@@ -175,7 +182,7 @@ function damage(c, amount, team, who) {
     c.awake = false; c.streak = 0;
     if (who && who.dead <= 0) {
       who.streak++; who.did.ko++;
-      if (who.awake) say(who, 0);
+      if (who.awake) { who.hp = Math.min(fullHp(who), who.hp + GROW.hp * 2 * who.b.hp); say(who, 0); }   // Lv が上がり、少し回復
       else if (who.streak >= AWAKE.kos) { who.awake = true; who.hp = fullHp(who); who.tea = 100; say(who, 1); }
     }
   }
@@ -257,7 +264,7 @@ function weapon(c, held, moving) {
       hurtTurrets(fx_, fy, 14, 250 * DT, c.team);
     }
   } else if (c.weapon === 2) {
-    if (held && can(6)) c.charge = Math.min(1, c.charge + DT * (c.awake ? AWAKE.rate : 1) * c.b.rate);
+    if (held && can(6)) c.charge = Math.min(1, c.charge + DT * awake(c, "rate") * c.b.rate);
     else if (!held && c.charge > 0) {
       if (c.charge > 0.15) { use(Math.min(c.tea * c.b.tea, 6 + 12 * c.charge), 0.25); beam(c); }
       c.charge = 0;
@@ -334,7 +341,7 @@ function move(c, dx, dy) {
   if (f && f !== c.team) sp = 85;
   if (c.roll > 0) sp = 310;
   sp *= c.b.speed;
-  if (c.awake) sp *= AWAKE.speed;
+  sp *= awake(c, "speed");
   if (eventIs("fever")) sp *= 1.6;
   if (c.onFloor && inPond(c.x, c.y)) sp *= 0.5;
   if (c.onFloor && len > 0.01) {                               // のぼりは遅く、くだりは速い
@@ -476,7 +483,7 @@ function update() {
   updateEvent();
   for (const c of slots) {
     if (c.dead > 0) { c.dead -= DT; if (c.dead <= 0) respawn(c); continue; }
-    c.cool -= DT * (c.awake ? AWAKE.rate : 1) * c.b.rate; c.safe -= DT; c.ran -= DT;
+    c.cool -= DT * awake(c, "rate") * c.b.rate; c.safe -= DT; c.ran -= DT;
     const p = state === "play" && c.player && clients.get(c.player);
     p ? human(c, p.input) : cpu(c);
     const f = under(c);
@@ -529,7 +536,7 @@ function snapshot() {
         c.dive && under(c) === c.team ? 1 : 0, c.safe > 0 ? 1 : 0, Math.round(c.tea), p ? p.name : "",
         c.weapon, +c.charge.toFixed(2), c.weapon === 1 && c.held ? 1 : 0, Math.round(c.hp),
         +(c.gauge / SP_NEED).toFixed(2), c.roll > 0 ? 1 : 0, Math.round(c.z), +c.pitch.toFixed(2),
-        c.awake ? AWAKE.kos : c.streak, p && p.ready ? 1 : 0, Math.round(fullHp(c))];
+        c.streak, p && p.ready ? 1 : 0, Math.round(fullHp(c))];
     }),
     shots: shots.map((s) => [s.id, Math.round(s.x), Math.round(s.y), Math.round(s.z), s.size, s.team]),
     turrets: turrets.map((t) => [Math.round(t.x), Math.round(t.y), +t.aim.toFixed(2), Math.round(t.z), +Math.max(0, t.hp / MACHINE).toFixed(2)]),
