@@ -7,6 +7,11 @@ const PAGES = "https://corn-yu.github.io";
 
 // 試合を動かす部屋。全員が同じ1つの部屋につながる
 export class Room extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    // ポイントと強化は、この部屋の保存場所に残す
+    game.useStore({ get: (key) => ctx.storage.get("p:" + key), put: (key, v) => ctx.waitUntil(ctx.storage.put("p:" + key, v)) });
+  }
   fetch() {
     const [browser, ws] = Object.values(new WebSocketPair());
     ws.accept();

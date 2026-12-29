@@ -109,7 +109,7 @@
       return b;
     },
     // 武器ごとの弾の速さ v と重力 g。high は山なり。null はまっすぐ
-    BALL: [{ v: 470, g: 600 }, { v: 380, g: 700 }, null, { v: 350, g: 620, high: true }, { v: 380, g: 600, high: true, blast: 80 }],
+    BALL: Object.assign([{ v: 470, g: 600 }, { v: 380, g: 700 }, null, { v: 350, g: 620, high: true }, { v: 380, g: 600, high: true, blast: 80 }], { tip: { v: 420, g: 600 } }),   // tip＝ストローの先から落ちる弾
     FAN: { reach: 105, half: 0.9, dmg: 42 },     // 計算ふでが届く距離、開きの半分、強さ
     // 水平距離 d、高さの差 dz に当てるための上下の角度
     solve(d, dz, ball) {

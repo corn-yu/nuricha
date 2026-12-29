@@ -6,6 +6,12 @@ const PORT = Number(process.env.PORT) || 8787;
 const HOST = process.env.HOST || "0.0.0.0";
 const FILES = { "/": ["index.html", "text/html"], "/stage.js": ["stage.js", "text/javascript"] };
 
+// ポイントと強化は data.json に残す
+const DATA = process.env.DATA || path.join(__dirname, "data.json");
+let saved = {};
+try { saved = JSON.parse(fs.readFileSync(DATA, "utf8")); } catch (e) { if (e.code !== "ENOENT") throw e; }
+game.useStore({ get: (key) => saved[key], put: (key, v) => { saved[key] = v; fs.writeFileSync(DATA, JSON.stringify(saved)); } });
+
 const server = http.createServer((req, res) => {
   const file = req.method === "GET" && FILES[req.url.split("?")[0]];
   if (!file) { res.writeHead(404); return res.end(); }
