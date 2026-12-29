@@ -202,13 +202,13 @@ function beam(c) {                                             // ストロー�
     const nx = c.x + Math.cos(c.aim) * flat * d, ny = c.y + Math.sin(c.aim) * flat * d, nz = c.z + 18 + up * d;
     if (blocked(nx, ny, nz) || (nz < ground(nx, ny) && Stage.onFloor(nx, ny))) { stopped = !Stage.beyond(nx, ny); break; }
     x = nx; y = ny; z = nz;
-    if (d % 16 < 8 && z - ground(x, y) < 70) paint(x, y, 9 + 7 * p, c.team, c);
+    paint(x, y, 11 + 7 * p, c.team, c);                        // 高い所を通っても、真下の床に線がつく
     for (const o of slots) if (!hit.has(o) && hits(o, x, y, z, 18) && damage(o, 35 + 70 * p, c.team, c)) hit.add(o);
     hurtTurrets(x, y, 4, 8, c.team);
   }
   if (stopped) paint(x, y, 20, c.team, c);
   else shots.push({ id: shotId++, x, y, z, vx: Math.cos(c.aim) * flat * BALL.tip.v, vy: Math.sin(c.aim) * flat * BALL.tip.v, vz: up * BALL.tip.v, g: BALL.tip.g,
-    dmg: 20 + 20 * p, paint: 22, trail: 9, t: 0, blast: 0, splash: false, size: 6, team: c.team, by: c, who: c });
+    dmg: 20 + 20 * p, paint: 22, trail: 11 + 5 * p, line: true, t: 0, blast: 0, splash: false, size: 6, team: c.team, by: c, who: c });
   fx.push(["beam", c.x | 0, c.y | 0, c.z + 18 | 0, x | 0, y | 0, z | 0, c.team]);
 }
 
@@ -499,7 +499,7 @@ function update() {
     const hitWall = !Stage.beyond(s.x, s.y) && blocked(s.x, s.y, s.z), floor = ground(s.x, s.y);
     const land = hitWall || (s.z <= floor && s.z > floor - 60 && Stage.onFloor(s.x, s.y));
     const lx = hitWall ? px : s.x, ly = hitWall ? py : s.y;
-    if (!land && s.trail && s.t <= 0 && s.z - ground(s.x, s.y) < 90) { s.t = 0.07; paint(s.x, s.y, s.trail, s.team, s.by); }
+    if (!land && s.trail && (s.line || (s.t <= 0 && s.z - ground(s.x, s.y) < 90))) { s.t = 0.07; paint(s.x, s.y, s.trail, s.team, s.by); }
     const target = slots.find((c) => c.team !== s.team && c.dead <= 0 && c.safe <= 0 && hits(c, s.x, s.y, s.z, (c.roll > 0 ? 28 : 13) + s.size));
     const machine = turrets.find((t) => t.team !== s.team && hits(t, s.x, s.y, s.z, 14 + s.size));
     if (s.blast) {
