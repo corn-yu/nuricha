@@ -3,7 +3,7 @@
 // 相手の陣地まで運べば勝ち。時間切れなら、いちばん遠くまで運べた方の勝ち（同じなら、広く塗った方）
 const R = 52, UP = 22;             // 台の半径と高さ
 const SPEED = 38, MORE = 9;        // 1人で押す速さと、1人ふえるごとに足す速さ
-const HOLD = 26, HELP = 0.2;       // 1人で関門を壊すのにかかる秒数と、1人ふえるごとに速くなる割合
+const HOLD = 7, HELP = 0.2;       // 1人で関門を壊すのにかかる秒数と、1人ふえるごとに速くなる割合
 const WAIT = 5, BACK = 16;         // だれも乗らないと、WAIT 秒後から真ん中へもどる
 
 module.exports = ({ Stage, slots, fx, ratio, ground, shift }) => {

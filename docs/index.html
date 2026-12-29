@@ -44,8 +44,8 @@
   #tabs { display: flex; gap: 10px; } #tabs button.on { background: var(--hi); }
   .card.mine { background: #fff6c9; }
   /* 本物のカーソルはいつも消し、メニューではゲームの絵のカーソル(#cur)を出す */
-  *, *::before, *::after { cursor: none !important; }
-  /* 上と同じく見えないカーソル（すきとおった絵）。交互に切りかえて、Windows に消しなおさせる */
+  *, *::before, *::after { cursor: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAEklEQVR4nGNgGAWjYBSMAggAAAQQAAFVN1rQAAAAAElFTkSuQmCC") 1 1, none !important; }
+  /* どちらも、すきとおった絵の見えないカーソル（none にすると、たまり場の小窓が「ゲームがマウスを使っている」と思って押せなくなる）。交互に切りかえて、Windows に消しなおさせる */
   html.clear, html.clear *, html.clear *::before, html.clear *::after { cursor: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAEklEQVR4nGNgGAWjYBSMAggAAAQQAAFVN1rQAAAAAElFTkSuQmCC") 0 0, none !important; }
   #cur { position: fixed; left: 0; top: 0; z-index: 99; width: 30px; height: 34px; pointer-events: none; } #cur.down { filter: brightness(.8); }
   body.fighting #install, body.fighting #full, body.fighting #cur, body.touching #cur { display: none; }
@@ -1833,10 +1833,10 @@ function apply(dt, time) {
     $("charged").textContent = full ? "満タン！ はなして発射！" : `ため中 ${Math.round(c[9] * 100)}%`;
     $("charged").className = full ? "full" : "";
   } else chargeView = 0;
-  $("awake").hidden = !c[16] || !!c[3];
+  $("awake").hidden = !(c[16] || c[22]) || !!c[3];
   $("awake").className = awake ? "on" : "";
   $("awake").style.background = awake ? (mine < 4 ? "#0b6fc4" : "#b37a00") : "";
-  $("awake").textContent = awake ? `★ 覚醒 Lv${c[16] - KOS + 1} ★${c[21] ? `　たおさないと あと${c[21]}秒で切れる` : ""}` : `あと${KOS - c[16]}人で覚醒！`;
+  $("awake").textContent = awake ? `★ 覚醒 Lv${c[16] - KOS + 1} ★${c[21] ? `　あと${c[21]}秒` : ""}` : c[22] ? `復活パワー！ あと${c[22]}秒${c[5] ? "（無敵）" : ""}` : `あと${KOS - c[16]}人で覚醒！`;
   $("aura").hidden = !awake || !!c[3];
   $("aura").style.boxShadow = `inset 0 0 ${Math.min(130, 52 + c[16] * 8)}px 14px ${COLOR[mine < 4 ? 1 : 2]}`;
   $("tea").style.width = c[6] + "%";

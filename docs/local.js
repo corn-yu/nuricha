@@ -15,9 +15,9 @@ const armOf = (c) => arm(c.weapon, c.team);
 // その人が使える武器。持っていない新武器を選んでいたら、初期武器のバシャバシャ
 const chosenSub = (p) => Up.canSub(p.profile, p.input.kit) ? p.input.kit : 0;
 const chosen = (p) => Up.canUse(p.profile, p.input.weapon) ? p.input.weapon : 0;
-const ROLL = { time: 7.5, speed: 215, dmg: 60, gap: 0.6, guard: 1 / 3 };   // もちんもちんころころ：2回ひくと倒せる強さ。同じ相手は gap 秒あけてから次の1回。guard=転がっている間に受けるダメージの割合
+const ROLL = { time: 5, speed: 215, dmg: 60, gap: 0.6, guard: 1 / 3 };   // もちんもちんころころ：2回ひくと倒せる強さ。同じ相手は gap 秒あけてから次の1回。guard=転がっている間に受けるダメージの割合
 const SP_NEED = 800;              // この升目ぶん塗ると SP がたまる
-// 覚醒モード：やられずに KOS 人たおすと入り、やられるまで続く。数字は何倍になるか
+// 覚醒モード：やられずに KOS 人たおすと入り、AWAKE_TIME 秒で切れる（塔では、やられるまで続く）。数字は何倍になるか
 const AWAKE = { kos: 3, hp: 180, attack: 1.5, speed: 1.25, rate: 1.6, gauge: 2 };
 // 覚醒してからも、1人たおすごとに Lv が上がって強くなる。足と連射は速くなりすぎないよう、上限(max)に近づいていく
 const GROW = { hp: 25, attack: 0.2, gauge: 0.4, speed: { max: 1.6, k: 0.2 }, rate: { max: 2.6, k: 0.2 } };
@@ -26,7 +26,10 @@ function awake(c, key) {
   const up = c.streak - AWAKE.kos, g = GROW[key];
   return g.max ? g.max - (g.max - AWAKE[key]) * Math.exp(-g.k * up) : AWAKE[key] + g * up;
 }
-const CALM = { lv: 10, time: 30 };  // 覚醒Lv がこれを超えると、この秒数だれもたおさなければ覚醒が切れる（塔では切れない）
+const AWAKE_TIME = 15;            // 覚醒が続く秒数。とちゅうでたおしても、のびない
+const DOWN = 7;                   // やられてから出てくるまでの秒数（塔では3秒）
+// 復活パワー：出てきたあと（台をおりるか、こうげきしてから）time 秒だけ強くなる。safe はその最初の無敵の秒数。guard は受けるダメージの倍率
+const BACK = { time: 10, safe: 2, speed: 1.25, attack: 1.2, guard: 0.7, heal: 2 };
 const INTRO = 5.6;                // 試合の前の、登場とカウントダウンの長さ。この間はだれも動けない
 const MACHINE = 110;              // 計算された機械の丈夫さ
 const EVENTS = ["rain", "meteor", "fever", "wipe"];
@@ -57,7 +60,7 @@ function respawn(c) {
   Object.assign(c, { x: home.x, y: home.y + (c.i - 1.5) * 46, hp: 100 * c.b.hp, tea: 100,
     weapon: p ? chosen(p) : c.i, kit: p ? chosenSub(p) : 0, throwAt: 0, sticky: 0,
     cool: 0, dead: 0, dive: false, safe: 1.5, aim: c.team === 1 ? 0 : Math.PI,
-    held: false, charge: 0, roll: 0, ran: 0, lit: 0, soft: 0, think: 0, pitch: 0, z: support(home.x, H / 2, 999), fresh: !tower.on, vz: 0, vx: 0, vy: 0, air: null, jump: false, onFloor: true, goal: null, route: null, resting: false, streak: 0, awake: false, calm: 0 });
+    held: false, charge: 0, roll: 0, ran: 0, lit: 0, soft: 0, think: 0, pitch: 0, z: support(home.x, H / 2, 999), fresh: !tower.on, vz: 0, vx: 0, vy: 0, air: null, jump: false, onFloor: true, goal: null, route: null, resting: false, streak: 0, awake: false, calm: 0, back: 0 });
   if (tower.on) { tower.rise(c); c.hp = fullHp(c); }
 }
 
@@ -258,22 +261,21 @@ function damage(c, amount, team, who) {
   if (c.team === team) { mend(c, amount * MEND, who); return false; }
   if (c.dead > 0 || c.safe > 0) return false;
   if (c.roll > 0) amount *= ROLL.guard;
-  c.hp -= amount * (c.b.guard || 1) * (who ? who.b.attack * awake(who, "attack") : 1);
+  c.hp -= amount * (c.b.guard || 1) * (c.back > 0 ? BACK.guard : 1) * (who ? who.b.attack * Math.max(awake(who, "attack"), who.back > 0 ? BACK.attack : 1) : 1);
   spark(c, team, who);
   if (c.hp <= 0 && c.foe) tower.felled(c, who);
   else if (c.hp <= 0) {
-    c.dead = 3; if (tower.on) tower.down(c); dango.drop(c); c.charge = 0; c.gauge = Math.floor(c.gauge * 0.6);
+    c.dead = tower.on ? 3 : DOWN; if (tower.on) tower.down(c); dango.drop(c); c.charge = 0; c.gauge = Math.floor(c.gauge * 0.6);
     paint(c.x, c.y, 55, team); fx.push(["splash", c.x | 0, c.y | 0, 45, team]);
     fx.push(["ko", slots.indexOf(c), who ? (who.foe ? -2 - who.kind : slots.indexOf(who)) : -1, c.x | 0, c.y | 0]);
     const level = c.awake ? c.streak : 0;
     c.awake = false; c.streak = 0;
     if (who && who.dead <= 0 && !who.foe) {
       const take = level > who.streak;                          // 自分より上の覚醒をたおしたら、その覚醒Lvを引きつぐ
-      who.calm = 0;
       who.streak = take ? level : who.streak + 1; who.did.ko++;
       if (take) fx.push(["take", slots.indexOf(who), level - AWAKE.kos + 1]);
       if (who.awake) { who.hp = fullHp(who); who.tea = 100; say(who, 0); }   // Lv が上がり、HPもエネルギーも全回復
-      else if (who.streak >= AWAKE.kos) { who.awake = true; who.hp = fullHp(who); who.tea = 100; say(who, 1); }
+      else if (who.streak >= AWAKE.kos) { who.awake = true; who.calm = 0; who.hp = fullHp(who); who.tea = 100; say(who, 1); }
     }
   }
   return true;
@@ -454,8 +456,8 @@ function updateGear() {
 function special(c) {
   if (c.gauge < SP_NEED) return;
   c.gauge = 0; c.tea = 100; c.charge = 0; c.dive = false;
-  if (c.team === 1) { c.roll = ROLL.time * (koshi.on ? 0.6 : 1); c.hp = Math.max(c.hp, fullHp(c)); }                             // もちんもちんコロコロ
-  else turrets = [...turrets.filter((t) => t.by !== c), { x: c.x, y: c.y, z: support(c.x, c.y, c.z), hp: MACHINE, lit: 0, t: dango.on ? 2.4 : 3.6, cool: 0, aim: c.aim, team: 2, by: c }];   // 計算された機械。置けるのは1人1台で、前のは消える
+  if (c.team === 1) { c.roll = ROLL.time * (koshi.on ? 0.8 : 1); c.hp = Math.max(c.hp, fullHp(c)); }                             // もちんもちんコロコロ
+  else turrets = [...turrets.filter((t) => t.by !== c), { x: c.x, y: c.y, z: support(c.x, c.y, c.z), hp: MACHINE, lit: 0, t: dango.on ? 2.4 : 4.8, cool: 0, aim: c.aim, team: 2, by: c }];   // 計算された機械。置けるのは1人1台で、前のは消える
   fx.push(["sp", c.x | 0, c.y | 0, c.team]);
 }
 
@@ -521,7 +523,7 @@ function move(c, dx, dy) {
   if (a.kind === 4 && c.team === 1) sp *= 0.88;
   if (f && f !== c.team) sp = 85;
   sp *= c.b.speed;
-  sp *= awake(c, "speed") * dango.slow(c);                     // おだんごを持つほど、少し遅い
+  sp *= Math.max(awake(c, "speed"), c.back > 0 ? BACK.speed : 1) * dango.slow(c);                     // おだんごを持つほど、少し遅い
   if (c.sticky > 0) { c.sticky -= DT; sp *= 0.45; }            // ねばねばトラップをふんだ
   if (eventIs("fever")) sp *= 1.6;
   if (c.roll > 0) sp = ROLL.speed;                             // ころころは、覚醒・強化・フィーバーでも速くならない
@@ -685,7 +687,7 @@ function human(c, input) {
 }
 
 // 覚醒が切れるまでの残り秒数。切れない間は 0
-const calmLeft = (c) => c.awake && !tower.on && c.streak - AWAKE.kos + 1 > CALM.lv ? Math.max(0.01, CALM.time - c.calm) : 0;
+const calmLeft = (c) => c.awake && !tower.on ? Math.max(0.01, AWAKE_TIME - c.calm) : 0;
 function update() {
   if (intro > 0) {                                             // 登場とカウントダウンの間は、時間も止めておく
     intro -= DT;
@@ -696,17 +698,18 @@ function update() {
   if (tower.on) { if (!tower.tick()) return; tower.bangs(); }
   else { if (time <= 0 || (dango.on && dango.tick(DT)) || (koshi.on && koshi.tick(DT))) return finish(); updateEvent(); }
   for (const c of slots) {
-    if (c.dead > 0) { c.dead -= DT; if (c.dead <= 0) respawn(c); continue; }
+    if (c.dead > 0) { c.dead -= DT; if (c.dead <= 0) { respawn(c); if (!tower.on) c.back = BACK.time; } continue; }
     // 出てきてから、こうげきするか台をおりるまでは守られている。おりたあとも少しの間だけ
-    if (c.fresh) { const p = c.player && clients.get(c.player); if (!c.air && c.safe > 0 && Stage.atHome(c.team, c.x, c.y) && !(p && (p.input.shoot || p.input.sub || p.input.sp))) c.safe = 1.6; else c.fresh = false; }
+    if (c.fresh) { const p = c.player && clients.get(c.player); if (!c.air && c.safe > 0 && Stage.atHome(c.team, c.x, c.y) && !(p && (p.input.shoot || p.input.sub || p.input.sp))) c.safe = BACK.safe; else c.fresh = false; }
+    if (!c.fresh) c.back = Math.max(0, c.back - DT);
     c.cool -= DT * awake(c, "rate") * c.b.rate; c.throwAt -= DT; c.safe -= DT; c.ran -= DT; c.lit -= DT; c.soft -= DT;
     const p = state === "play" && c.player && clients.get(c.player);
     p ? human(c, p.input) : cpu(c);
-    if (c.awake && (c.calm += DT) >= CALM.time && calmLeft(c)) { c.awake = false; c.streak = 0; c.calm = 0; c.hp = Math.min(c.hp, fullHp(c)); fx.push(["calm", slots.indexOf(c)]); }
+    if (c.awake && !tower.on && (c.calm += DT) >= AWAKE_TIME) { c.awake = false; c.streak = 0; c.calm = 0; c.hp = Math.min(c.hp, fullHp(c)); fx.push(["calm", slots.indexOf(c)]); }
     const f = under(c);
     c.tea = eventIs("rain") ? 100 : Math.min(100, c.tea + DT * (c.dive && f === c.team ? 55 : 6));
     if (f && f !== c.team && c.safe <= 0 && c.roll <= 0) c.hp = Math.max(Math.min(c.hp, 25), c.hp - DT * 12);
-    else c.hp = Math.min(fullHp(c), c.hp + DT * (c.dive || eventIs("rain") ? 50 : 15) * c.b.heal);
+    else c.hp = Math.min(fullHp(c), c.hp + DT * (c.dive || eventIs("rain") ? 50 : 15) * c.b.heal * (c.back > 0 ? BACK.heal : 1));
   }
   updateTurrets(); updateGear();
   falls = falls.filter((m) => {
@@ -767,7 +770,7 @@ function snapshot() {
         c.dive && under(c) === c.team ? 1 : 0, c.safe > 0 ? 1 : 0, Math.round(c.tea), p ? p.name : "",
         c.weapon, +c.charge.toFixed(2), armOf(c).kind === 1 && c.held ? 1 : 0, Math.round(c.hp),
         +(c.gauge / SP_NEED).toFixed(2), c.roll > 0 ? 1 : 0, Math.round(c.z), +c.pitch.toFixed(2),
-        c.streak, p && p.ready ? 1 + p.mode : 0, Math.round(fullHp(c)), c.kit, Math.round(c.tea * c.b.tea), Math.ceil(calmLeft(c))];
+        c.streak, p && p.ready ? 1 + p.mode : 0, Math.round(fullHp(c)), c.kit, Math.round(c.tea * c.b.tea), Math.ceil(calmLeft(c)), Math.ceil(c.back)];
     }),
     shots: shots.map((s) => [s.id, Math.round(s.x), Math.round(s.y), Math.round(s.z), s.size, s.team]),
     turrets: turrets.map((t) => [Math.round(t.x), Math.round(t.y), +t.aim.toFixed(2), Math.round(t.z), +Math.max(0, t.hp / MACHINE).toFixed(2)]),
@@ -1249,7 +1252,7 @@ module.exports = ({ W, H, Stage, BASE, slots, rand, fx, ratio, reach, ground }) 
 // 相手の陣地まで運べば勝ち。時間切れなら、いちばん遠くまで運べた方の勝ち（同じなら、広く塗った方）
 const R = 52, UP = 22;             // 台の半径と高さ
 const SPEED = 38, MORE = 9;        // 1人で押す速さと、1人ふえるごとに足す速さ
-const HOLD = 26, HELP = 0.2;       // 1人で関門を壊すのにかかる秒数と、1人ふえるごとに速くなる割合
+const HOLD = 7, HELP = 0.2;       // 1人で関門を壊すのにかかる秒数と、1人ふえるごとに速くなる割合
 const WAIT = 5, BACK = 16;         // だれも乗らないと、WAIT 秒後から真ん中へもどる
 
 module.exports = ({ Stage, slots, fx, ratio, ground, shift }) => {
