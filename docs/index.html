@@ -74,6 +74,21 @@
   #feed .mine { background: var(--hi); border: 2px solid var(--ink); }
   #final { position: fixed; inset: 0; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 20px 0 26px; }
   #win { font-size: clamp(30px, 8vw, 72px); text-shadow: 0 0 10px #fff, 0 0 10px #fff, 0 0 10px #fff; min-height: 1.3em; }
+  #final > * { position: relative; }
+  #rays { position: absolute !important; inset: -60vmax; background: repeating-conic-gradient(var(--w) 0 9deg, #fff0 9deg 18deg); opacity: 0; transition: opacity .5s; -webkit-mask: radial-gradient(circle, #0000 12vmin, #000 60vmin); mask: radial-gradient(circle, #0000 12vmin, #000 60vmin); animation: turn 26s linear infinite; }
+  #final.done #rays { opacity: .5; } @keyframes turn { to { transform: rotate(360deg); } }
+  #paper { position: fixed !important; inset: 0; width: 100%; height: 100%; }
+  #final.done #win { font-size: clamp(40px, 11vw, 118px); -webkit-text-stroke: 12px var(--ink); paint-order: stroke fill; text-shadow: 0 8px 0 #1d234055; line-height: 1.15; }
+  #verdict { font-size: clamp(22px, 4vw, 40px); background: #1d2340; color: #fff; border-radius: 99px; padding: 4px 30px; transform: rotate(-2deg); margin-top: -8px; } #verdict.won { background: #ff5f6d; } #mvp { background: var(--hi); border: 4px solid var(--ink); border-radius: 99px; padding: 5px 24px; font-size: clamp(15px, 2.4vw, 22px); margin-bottom: 10px; } #verdict[hidden], #mvp[hidden] { display: none; }
+  #ftop, #fend { display: flex; flex-direction: column; align-items: center; }
+  #beam .won svg { animation: hop .42s infinite alternate ease-out; } #beam .lost svg { transform: rotate(16deg) translateY(6px); filter: grayscale(.7); } @keyframes hop { from { transform: translateY(0) scale(1.15, 1.02); } to { transform: translateY(-34px) scale(1.1, 1.25) rotate(-6deg); } }
+  #intro { position: fixed; inset: 0; z-index: 6; pointer-events: none; overflow: hidden; } #intro[hidden] { display: none; }
+  #ititle { position: absolute; top: 5%; left: 0; right: 0; text-align: center; } #ititle b { display: block; font-size: clamp(32px, 6.5vw, 72px); color: var(--hi); -webkit-text-stroke: 10px var(--ink); paint-order: stroke fill; } #ititle span { display: inline-block; background: #1d2340e8; color: #fff; border-radius: 99px; padding: 4px 24px; font-size: clamp(14px, 2.2vw, 22px); }
+  .iside { position: absolute; top: 31%; width: 47%; padding: 14px 0 18px; color: #fff; border: 5px solid var(--ink); font-size: clamp(15px, 2.2vw, 24px); display: grid; gap: 5px; align-content: center; } .iside.l { left: -4%; background: linear-gradient(100deg, #0b6fc4, #1597ff); transform: skewX(-10deg); padding-left: 7%; } .iside.r { right: -4%; background: linear-gradient(100deg, #f0a800, #c98300); transform: skewX(-10deg); padding-right: 7%; text-align: right; }
+  .iside > * { transform: skewX(10deg); } .iside h3 { margin: 0; font-size: clamp(26px, 4.6vw, 52px); -webkit-text-stroke: 8px var(--ink); paint-order: stroke fill; } .iside div { -webkit-text-stroke: 4px #1d2340; paint-order: stroke fill; } .iside div.me { color: var(--hi); } .iside svg { position: absolute; bottom: 10px; height: 44%; } .iside.l svg { right: 3%; } .iside.r svg { left: 5%; }
+  #ivs { position: absolute; left: 50%; top: 47%; font-size: clamp(60px, 12vw, 140px); color: #ff5f6d; -webkit-text-stroke: 16px #fff; paint-order: stroke fill; filter: drop-shadow(0 6px 0 var(--ink)); }
+  #inum { position: absolute; left: 0; right: 0; top: 24%; text-align: center; font-size: clamp(120px, 30vw, 330px); line-height: 1; color: var(--hi); -webkit-text-stroke: 24px var(--ink); paint-order: stroke fill; opacity: 0; } #inum.go { color: #ff5f6d; font-size: clamp(70px, 17vw, 210px); top: 30%; -webkit-text-stroke: 22px #fff; filter: drop-shadow(0 8px 0 var(--ink)); }
+  #white { position: fixed; inset: 0; z-index: 7; pointer-events: none; opacity: 0; background: #fff; }
   #scale { width: min(620px, 92vw); background: #fbfbf8ee; border: 4px solid var(--ink); border-radius: 24px; padding: 14px 20px 10px; }
   #beam { display: flex; justify-content: space-between; border-bottom: 10px solid var(--ink); border-radius: 6px; font-size: clamp(20px, 5vw, 34px); padding: 0 8px; }
   #beam span { text-align: center; line-height: 1.2; } #beam svg { display: block; height: 64px; margin: auto; }
@@ -150,15 +165,20 @@
 <div id="pick" hidden><h2 id="ptitle"></h2><div id="offers"></div><div id="phave"></div></div>
 <div id="climb" hidden><b id="cbig"></b><div id="csmall"></div></div>
 <div id="final" hidden>
-  <div id="win"></div>
+  <div id="rays"></div>
+  <div id="ftop"><div id="win"></div><div id="verdict" hidden></div></div>
+  <div id="fend"><div id="mvp" hidden></div>
   <div id="scale">
     <div id="beam">
       <span><svg viewBox="0 0 140 112"><g stroke="#1597ff" stroke-width="6" fill="#fff"><path d="M32 78C30 96 36 103 46 103C56 103 62 96 62 84"/><path d="M78 84C78 96 84 103 94 103C104 103 110 96 108 78"/><path d="M70 12C108 12 130 24 130 52C130 76 106 88 70 88C34 88 10 76 10 52C10 24 32 12 70 12Z"/></g><g fill="#1597ff"><circle cx="54" cy="45" r="5"/><circle cx="86" cy="45" r="5"/></g><path d="M62 60h16" stroke="#1597ff" stroke-width="5"/></svg><b id="pc1"></b></span>
       <span><svg viewBox="0 0 120 150"><g stroke="#14205a" stroke-width="4" fill="#fff"><path d="M34 116C34 130 40 136 48 136C56 136 60 130 60 120"/><path d="M62 120C62 130 66 136 74 136C82 136 88 130 88 116"/><path d="M20 98H100L93 120C78 123 42 123 27 120Z"/></g><path d="M23 100C19 82 8 68 8 50C8 26 30 10 60 10C90 10 112 26 112 50C112 68 101 82 97 100" stroke="#ffc83d" stroke-width="6" fill="#fff"/><g fill="#ffc83d"><circle cx="47" cy="40" r="4.5"/><circle cx="73" cy="40" r="4.5"/></g><g stroke="#ffc83d" stroke-width="5" fill="none"><path d="M54 53h12M38 66C50 66 55 70 55 74C55 78 50 82 38 82M82 66C70 66 65 70 65 74C65 78 70 82 82 82"/></g></svg><b id="pc2"></b></span>
     </div>
     <div id="pivot"></div>
-  </div>
+  </div></div>
+  <canvas id="paper"></canvas>
 </div>
+<div id="intro" hidden><div id="ititle"><b></b><span></span></div><div class="iside l"></div><div class="iside r"></div><div id="ivs">VS</div><div id="inum"></div></div>
+<div id="white"></div>
 <button class="touch" id="tjump" style="bottom:248px">ジャンプ</button>
 <button class="touch" id="tsp" style="bottom:170px">SP</button>
 <button class="touch" id="tsub" style="bottom:326px">サブ</button>
@@ -829,7 +849,7 @@ let was = null, wasState = "", stepT = 0;
 function hearSelf(s, dt, playing) {
   const c = s.chars[me.slot], t = Math.ceil(s.time);
   Sound.bgm(playing ? "battle" : joined && s.state === "result" && !s.tower && finalT < FINAL_END ? "" : "menu", playing && t <= 30 ? 1.16 : 1);
-  if (joined && wasState !== s.state) { if (s.state === "play") Sound.play("start"); if (s.state === "result" && !s.tower) Sound.play("end"); }
+  if (joined && wasState !== s.state) { if (s.state === "play" && !(s.intro > 0)) Sound.play("start"); if (s.state === "result" && !s.tower) Sound.play("end"); }
   wasState = s.state;
   if (!playing || !c) { was = null; return; }
   const now = { x: c[0], y: c[1], dead: c[3], dive: c[4], tea: c[6], charge: c[9], hp: c[11], sp: c[12], roll: c[13], z: c[14] - Stage.support(c[0], c[1], c[14]), t, ev: s.event?.[0], falls: s.falls.length };
@@ -973,6 +993,7 @@ function effect([kind, a, b, c, d, t, u, v]) {
   }
   if (kind === "hit") return hitLight(a, b, c, d, t);
   if (kind === "heal") return healLight(a, b, c, t);
+  if (kind === "calm") { if (joined && a === me.slot) { Sound.play("off"); cheer("覚醒が切れた…", actors[a].team); } return; }
   if (kind === "dpick") { if (joined && a === me.slot) Sound.play(b > 1 ? "take" : "grab"); burst(X(actors[a].x), Z(actors[a].y), b > 1 ? "#ffc928" : "#ff9dbb", b > 1 ? 20 : 7, 3, 130); return; }
   if (kind === "ddrop") { burst(X(actors[a].x), Z(actors[a].y), "#ff9dbb", 8 + b * 3, 4, 190); return; }
   if (kind === "dgold" || kind === "dbank") {
@@ -1496,16 +1517,78 @@ function frame(now) {
 
 // 試合のあと：真上から全体を眺め、シーソーで勝敗を見せる。終わったら true
 let finalT = -1, chargeView = 0;
-const COUNT_AT = 2, WIN_AT = 5.5, FINAL_END = 10;
+const COUNT_AT = 2, WIN_AT = 5.5, FINAL_END = 12.5;
+const calmEyes = matchMedia("(prefers-reduced-motion: reduce)").matches;   // 動きを減らす設定の人には、光と紙ふぶきを出さない
+const flashWhite = (v, color = "#fff") => { if (calmEyes) return; $("white").style.background = color; $("white").animate([{ opacity: v }, { opacity: 0 }], { duration: 500, easing: "ease-out" }); };
+const slam = (e, from = 3, ms = 420) => e.animate([{ opacity: 0, transform: `scale(${from})` }, { opacity: 1, transform: "scale(.88)", offset: 0.6 }, { transform: "scale(1.06)", offset: 0.8 }, { opacity: 1, transform: "scale(1)" }], { duration: ms, easing: "ease-in" });
+// 試合の前：両チームの登場 → 3・2・1 → スタート！
+let introAt = -1;
+function introScene(s, before, mine) {
+  const step = before <= 0 ? 0 : before > 2.7 ? 4 : Math.ceil(before / 0.9);
+  if (step === introAt || (introAt < 0 && !step)) return;
+  const last = introAt; introAt = step || -1;
+  const num = $("inum"), pop = (text, go) => { num.textContent = text; num.className = go ? "go" : ""; num.getAnimations().forEach((a) => a.cancel()); num.animate([{ opacity: 0, transform: "scale(2.6) rotate(-8deg)" }, { opacity: 1, transform: "scale(.92)", offset: 0.22 }, { opacity: 1, transform: "scale(1)", offset: go ? 0.7 : 0.6 }, { opacity: 0, transform: go ? "scale(1.9)" : "scale(.6)" }], { duration: go ? 1100 : 880 }); };
+  const parts = [$("ititle"), ...document.querySelectorAll(".iside"), $("ivs")];
+  if (step === 4) {
+    $("intro").hidden = false; num.textContent = "";
+    $("ititle").firstChild.textContent = Stage.current.name;
+    $("ititle").lastChild.textContent = s.dango ? "おだんごあつめ：拾って、自分の陣地へ運べ！" : "ぬりあい：広く塗った方の勝ち！";
+    document.querySelectorAll(".iside").forEach((side, t) => {
+      const h = document.createElement("h3"); h.textContent = TEAM[t + 1];
+      side.replaceChildren(h, ...s.chars.slice(t * 4, t * 4 + 4).map((c, i) => { const e = document.createElement("div"), n = t * 4 + i; e.textContent = (n === mine && me.slot >= 0 ? "▶ " : "") + (c[7] || nameOf(n)) + "　" + special(c[8], t + 1); if (n === me.slot) e.className = "me"; return e; }), document.querySelectorAll("#beam svg")[t].cloneNode(true));
+      const from = t ? "110%" : "-110%";
+      side.animate([{ transform: `translateX(${from}) skewX(-10deg)` }, { transform: `translateX(${t ? "-3%" : "3%"}) skewX(-10deg)`, offset: 0.75 }, { transform: "translateX(0) skewX(-10deg)" }], { duration: 520, easing: "ease-out", fill: "backwards", delay: 150 + t * 160 });
+    });
+    parts.forEach((e) => { e.style.visibility = ""; }); slam($("ititle"), 2, 350);
+    $("ivs").animate([{ opacity: 0, transform: "translate(-50%, -50%) scale(5) rotate(30deg)" }, { opacity: 1, transform: "translate(-50%, -50%) scale(.85) rotate(-10deg)", offset: 0.7 }, { opacity: 1, transform: "translate(-50%, -50%) scale(1) rotate(-6deg)" }], { duration: 480, delay: 800, fill: "both", easing: "ease-in" });
+    Sound.play("cutin"); setTimeout(() => { if (introAt === 4) { Sound.play("boom", 0.7); flashWhite(0.6); } }, 1130);
+  } else if (step) {
+    if (last === 4 || last < 0) parts.forEach((e) => { if (e.style.visibility === "hidden") return; const side = e.classList.contains("l") ? -1 : e.classList.contains("r") ? 1 : 0; e.animate([{ opacity: 1 }, { opacity: 0, transform: side ? `translateX(${side * 110}%) skewX(-10deg)` : "translateY(-60px)" }], { duration: 260, easing: "ease-in" }).onfinish = () => { e.style.visibility = "hidden"; }; });
+    $("intro").hidden = false; pop(step); Sound.play("count"); Sound.play("land", 1);
+  } else if (s.state === "play" && joined) {
+    parts.forEach((e) => { e.style.visibility = "hidden"; }); pop("スタート！", true); Sound.play("start"); Sound.play("boom", 0.8); flashWhite(0.75); shake = 0.6;
+    for (const [x, t] of [[70, 1], [W - 70, 2]]) { fireworks(x, H / 2, COLOR[t], true); burst(X(x), 0, COLOR[t], 34, 7, 330); burst(X(x), 0, "#fff27a", 18, 5, 280); }
+    setTimeout(() => { if (introAt < 0) $("intro").hidden = true; }, 1150);
+  } else $("intro").hidden = true;
+}
+// 紙ふぶき
+let paper = [];
+function drawPaper(dt, on, color) {
+  const e = $("paper"), g = e.getContext("2d"); if (e.width !== innerWidth || e.height !== innerHeight) { e.width = innerWidth; e.height = innerHeight; }
+  g.clearRect(0, 0, e.width, e.height);
+  if (!on) { paper = []; return; }
+  if (calmEyes) return;
+  if (!paper.length) for (let i = 0; i < 190; i++) {          // はじめは左右の下から打ち上げ、あとは上から降らせる
+    const side = i % 2; paper.push({ x: side ? e.width : 0, y: e.height * 0.8, vx: (side ? -1 : 1) * (150 + Math.random() * 750), vy: -500 - Math.random() * 800, a: Math.random() * 7, s: 7 + Math.random() * 9, c: [color, color, "#fff27a", "#ffffff", "#ff7aa8"][i % 5] });
+  }
+  for (const p of paper) {
+    p.vy = Math.min(230, p.vy + 900 * dt); p.vx *= 1 - 1.1 * dt; p.x += (p.vx + Math.sin(p.a) * 60) * dt; p.y += p.vy * dt; p.a += 6 * dt;
+    if (p.y > e.height + 20) { p.y = -20; p.x = Math.random() * e.width; p.vy = 120; p.vx = 0; }
+    g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.scale(1, Math.cos(p.a * 1.7)); g.fillStyle = p.c; g.fillRect(-p.s / 2, -p.s / 3, p.s, p.s * 0.66); g.restore();
+  }
+}
+let popAt = 0;
 const KOS = 3;                                                  // 何人たおすと覚醒するか（game.js の AWAKE.kos と同じ）
 function finalScene(dt, result) {
-  if (finalT < 0) finalT = 0;
+  if (finalT < 0) { finalT = 0; popAt = WIN_AT; slam($("win"), 4, 500); flashWhite(0.6); $("verdict").hidden = $("mvp").hidden = true; }
   const before = finalT; finalT += dt;
   if (before < COUNT_AT && finalT >= COUNT_AT) Sound.play("drum");
   if (before < WIN_AT && finalT >= WIN_AT) { const best = result[3] || (result[0] >= result[1] ? 1 : 2); Sound.play(me.slot >= 0 && (me.slot < 4 ? 1 : 2) !== best ? "lose" : "win"); }
+  const champ = result[3] || (result[0] >= result[1] ? 1 : 2), team = me.slot >= 0 ? (me.slot < 4 ? 1 : 2) : 0;
+  if (before < WIN_AT && finalT >= WIN_AT) {                  // 結果発表
+    flashWhite(0.85); slam($("win"), 4, 520); Sound.play("boom");
+    const v = $("verdict"), m = $("mvp"), b = snap.best;
+    v.hidden = !team; v.className = team === champ ? "won" : ""; v.textContent = team === champ ? "やったー！ 大勝利！！" : "くやしい… つぎは勝とう！";
+    if (team) v.animate([{ opacity: 0, transform: "translateY(40px) rotate(8deg)" }, { opacity: 1, transform: "rotate(-2deg)" }], { duration: 350, delay: 500, fill: "backwards", easing: "ease-out" });
+    m.hidden = !b; if (b) { m.textContent = `★ MVP ★ ${nameOf(b[0])}　たおした ${b[1]}　ぬった ${b[2].toLocaleString()}マス${b[3] ? `　おだんご ${b[3]}こ` : ""}`; m.animate([{ opacity: 0, transform: "scale(0)" }, { opacity: 1, transform: "scale(1.15)", offset: 0.7 }, { transform: "scale(1)" }], { duration: 420, delay: 1100, fill: "backwards" }); }
+  }
+  if (finalT >= popAt && finalT < FINAL_END - 1) {             // 勝ったチームの色の花火
+    popAt += 0.32; let x, y; for (let i = 0; i < 30; i++) { x = 120 + Math.random() * (W - 240); y = 100 + Math.random() * (H - 200); if (Stage.onFloor(x, y)) break; }
+    fireworks(x, y, COLOR[champ], true); burst(X(x), Z(y), COLOR[champ], 16, 12, 330); burst(X(x), Z(y), "#fff27a", 8, 9, 280); Sound.play("ko", 0.5, (x / W - 0.5) * 1.4);
+  }
   if (reward && before < WIN_AT + 1.6 && finalT >= WIN_AT + 1.6 && reward.paint + reward.ko + reward.win + (reward.dango || 0)) Sound.play("point");
   const show = finalT < FINAL_END, byDango = result[2] === "dango";
-  const tan = Math.tan(31 * Math.PI / 180), above = $("win").offsetHeight + 24, below = $("scale").offsetHeight + 34;
+  const tan = Math.tan(31 * Math.PI / 180), above = Math.min($("ftop").offsetHeight + 24, innerHeight * 0.26), below = $("fend").offsetHeight + 34;
   const height = Math.max(H / 2 * innerHeight / Math.max(120, innerHeight - above - below), W / 2 / camera.aspect) / tan * 1.06;
   const shift = (below - above) / innerHeight * height * tan;
   const from = camera.quaternion.clone(), k = 1 - Math.exp(-dt * 2.6);
@@ -1516,6 +1599,8 @@ function finalScene(dt, result) {
   actors.forEach((a) => { a.tag.visible = a.ring.visible = a.speech.visible = false; a.bar(false); });
   markPool([], () => {});
   $("final").hidden = !show;
+  $("final").classList.toggle("done", finalT >= WIN_AT); $("final").style.setProperty("--w", COLOR[champ]); drawPaper(dt, show && finalT >= WIN_AT, COLOR[champ]);
+  document.querySelectorAll("#beam > span").forEach((e, i) => { e.className = finalT < WIN_AT ? "" : i + 1 === champ ? "won" : "lost"; });
   const count = Math.max(0, Math.min(1, (finalT - COUNT_AT) / (WIN_AT - COUNT_AT))), done = finalT >= WIN_AT;
   $("scale").style.visibility = finalT > COUNT_AT - 0.5 ? "visible" : "hidden";
   [1, 2].forEach((t) => { $("pc" + t).textContent = byDango ? Math.round(result[t - 1] * count) + "こ" : (result[t - 1] * count).toFixed(1) + "%"; });
@@ -1524,7 +1609,6 @@ function finalScene(dt, result) {
   $("beam").style.transform = `rotate(${angle}deg)`;
   $("win").textContent = done ? (side < 0 ? "もちたぴの勝ち！" : "こーんの勝ち！") : finalT > 0.8 ? (byDango ? "どっちがたくさんはこんだ？" : "どっちがたくさんぬった？") : "そこまで！";
   $("win").style.color = done ? COLOR[side < 0 ? 1 : 2] : "";
-  $("win").style.webkitTextStroke = done ? "2px #1d2340" : "";
   return !show;
 }
 
@@ -1598,8 +1682,15 @@ function apply(dt, time) {
     camera.position.set(cx + jitter(), cy + jitter(), cz + jitter());
     camera.lookAt(camera.position.x + dx * flat, camera.position.y + up, camera.position.z + dz * flat);
   }
+  const before = playing ? Math.max(0, (s.intro || 0) - (performance.now() - snapAt) / 1000) : 0;   // 試合が始まるまでの秒数
+  if (before > 0) {                                            // 空から見わたして、自分の後ろへ飛びこむ
+    const k0 = Math.min(1, Math.max(0, (3.3 - before) / 2.6)), e = k0 * k0 * (3 - 2 * k0), to = camera.position.clone(), turn = camera.quaternion.clone(), a0 = 0.5 + before * 0.22;
+    camera.position.set(Math.sin(a0) * 760, 560, Math.cos(a0) * 760); camera.lookAt(0, 0, 0);
+    camera.position.lerp(to, e); camera.quaternion.slerp(turn, e);
+  }
+  introScene(s, before, mine);
   // スコープ：目線を銃口に合わせる（弾の出る線＝見ている線）。切りかわるとき、ねらっていた場所が真ん中に残るようにする
-  const zoom = playing && !c[3] && !!ARMS[c[8]].scope && c[9] > 0.04;
+  const zoom = playing && !before && !c[3] && !!ARMS[c[8]].scope && c[9] > 0.04;
   if (zoom !== scoped) {
     if (playing && !c[3]) {
       camera.updateMatrixWorld(); aimPitch();
@@ -1616,18 +1707,18 @@ function apply(dt, time) {
   $("scope").style.opacity = zoom ? Math.min(1, (FOV - camera.fov) / 30) : 0;
   const fight = playing && !offer;
   if (fight !== document.body.classList.contains("fighting")) { document.body.classList.toggle("fighting", fight); if (fight) { document.activeElement?.blur?.(); lock(true); } }
-  const away = fight && !document.hasFocus(), loose = fight && !locked() && !noLock && !document.body.classList.contains("touching") && !matchMedia("(pointer: coarse)").matches;
+  const away = fight && !document.hasFocus(), loose = fight && !before && !locked() && !noLock && !document.body.classList.contains("touching") && !matchMedia("(pointer: coarse)").matches;
   freeAt = loose ? freeAt + dt : 0;
   $("away").hidden = !away && freeAt < 1.5;
   $("away").lastChild.textContent = away ? `キーがほかの窓に行っています（${lostBy || "直前のキー：なし"}）` : "マウスを画面の中に固定します";              // ほかの窓が選ばれるとキーが届かない。気づけるように知らせる
-  updateGuide(playing && !c[3] && !c[4] && !c[13], c, a);
+  updateGuide(playing && !before && !c[3] && !c[4] && !c[13], c, a);
   drawTower(s, dt, playing, k, time);
   const watching = over && (s.tower ? resultT < 6 : !finalScene(dt, s.result));
 
   show(!playing && !watching);
   if (playing) reward = null;
   if (s.state !== "result" && finalT >= 0) { finalT = -1; $("final").hidden = true; scene.fog.near = 1200; scene.fog.far = 3000; }
-  $("hud").hidden = !playing;
+  $("hud").hidden = !playing || before > 0;
   if (!playing) {
     const people = s.chars.filter((x) => x[7]), wait = people.filter((x) => !x[17]);
     if (!waiting) $("go").textContent = !joined ? "参加する" : isReady() ? "準備OK！（押すと取り消し）" : s.result ? "もう一回" : "試合スタート";
@@ -1673,7 +1764,7 @@ function apply(dt, time) {
   $("awake").hidden = !c[16] || !!c[3];
   $("awake").className = awake ? "on" : "";
   $("awake").style.background = awake ? (mine < 4 ? "#0b6fc4" : "#b37a00") : "";
-  $("awake").textContent = awake ? `★ 覚醒 Lv${c[16] - KOS + 1} ★` : `あと${KOS - c[16]}人で覚醒！`;
+  $("awake").textContent = awake ? `★ 覚醒 Lv${c[16] - KOS + 1} ★${c[21] ? `　たおさないと あと${c[21]}秒で切れる` : ""}` : `あと${KOS - c[16]}人で覚醒！`;
   $("aura").hidden = !awake || !!c[3];
   $("aura").style.boxShadow = `inset 0 0 ${Math.min(130, 52 + c[16] * 8)}px 14px ${COLOR[mine < 4 ? 1 : 2]}`;
   $("tea").style.width = c[6] + "%";

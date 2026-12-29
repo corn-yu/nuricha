@@ -23,6 +23,8 @@ function awake(c, key) {
   const up = c.streak - AWAKE.kos, g = GROW[key];
   return g.max ? g.max - (g.max - AWAKE[key]) * Math.exp(-g.k * up) : AWAKE[key] + g * up;
 }
+const CALM = { lv: 10, time: 30 };  // 覚醒Lv がこれを超えると、この秒数だれもたおさなければ覚醒が切れる（塔では切れない）
+const INTRO = 5.6;                // 試合の前の、登場とカウントダウンの長さ。この間はだれも動けない
 const MACHINE = 110;              // 計算された機械の丈夫さ
 const EVENTS = ["rain", "meteor", "fever", "wipe"];
 
@@ -30,7 +32,7 @@ const owner = new Uint8Array(COLS * ROWS), open = new Uint8Array(COLS * ROWS);  
 const clients = new Map();        // id -> { send, name, slot, input }
 const MAX_CLIENTS = 32;           // 観戦もふくめた接続の上限
 let state = "lobby", time = 0, shots = [], ops = [], fx = [], turrets = [], falls = [], gear = [], result = null;   // gear＝置いたサブ武器
-let resultWait = 0, event = null, eventTimes = [], lastEvent = "", nextId = 1, shotId = 1, tick = 0;
+let intro = 0, best = null, resultWait = 0, event = null, eventTimes = [], lastEvent = "", nextId = 1, shotId = 1, tick = 0;
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -52,7 +54,7 @@ function respawn(c) {
   Object.assign(c, { x: home.x, y: home.y + (c.i - 1.5) * 46, hp: 100 * c.b.hp, tea: 100,
     weapon: p ? chosen(p) : c.i, kit: p ? chosenSub(p) : 0, throwAt: 0, sticky: 0,
     cool: 0, dead: 0, dive: false, safe: 1.5, aim: c.team === 1 ? 0 : Math.PI,
-    held: false, charge: 0, roll: 0, ran: 0, lit: 0, soft: 0, think: 0, pitch: 0, z: ground(home.x, H / 2), vz: 0, vx: 0, vy: 0, air: null, jump: false, onFloor: true, goal: null, route: null, resting: false, streak: 0, awake: false });
+    held: false, charge: 0, roll: 0, ran: 0, lit: 0, soft: 0, think: 0, pitch: 0, z: ground(home.x, H / 2), vz: 0, vx: 0, vy: 0, air: null, jump: false, onFloor: true, goal: null, route: null, resting: false, streak: 0, awake: false, calm: 0 });
   if (tower.on) { tower.rise(c); c.hp = fullHp(c); }
 }
 
@@ -83,7 +85,7 @@ function broadcast(msg) { const text = JSON.stringify(msg); for (const c of [...
 // demo は、メニューの後ろで流れる CPU だけの試合
 // goal＝"dango" なら、おだんごあつめ
 function start(n, demo = false, goal = "") {
-  tower.stop(); dango.stop();
+  tower.stop(); dango.stop(); intro = 0;
   if (n < 0) n = (Stage.index + 1 + (Math.random() * (Stage.battle - 1) | 0)) % Stage.battle;
   prepare(n);
   if (!demo) result = null;                                    // デモの間は、前の試合の結果を残す
@@ -175,7 +177,7 @@ function climb() {
     p.send(JSON.stringify({ type: "hello", slot: p.slot, stage: Stage.index }));
   }
   for (const p of clients.values()) p.ready = false;
-  dango.stop(); event = null; eventTimes = []; result = null; state = "play";
+  dango.stop(); intro = 0; event = null; eventTimes = []; result = null; state = "play";
   slots.forEach((c) => { c.did = { paint: 0, ko: 0 }; });
   tower.begin(side, level);
 }
@@ -189,7 +191,10 @@ slots.forEach(respawn);
 
 function finish() {
   if (state === "demo") return start(-1, true);
-  result = dango.on ? dango.result() : ratio(); dango.stop(); state = "result"; time = 0; event = null; resultWait = 14;
+  result = dango.on ? dango.result() : ratio(); dango.stop(); state = "result"; time = 0; event = null; resultWait = 16;
+  // いちばんがんばった人
+  const score = (c) => c.did.ko * PAY.ko + c.did.paint / PAY.paint + (c.did.dango || 0) * PAY.dango, top = slots.reduce((a, c) => score(c) > score(a) ? c : a);
+  best = [slots.indexOf(top), top.did.ko, top.did.paint, top.did.dango || 0];
   reward();
 }
 
@@ -253,6 +258,7 @@ function damage(c, amount, team, who) {
     c.awake = false; c.streak = 0;
     if (who && who.dead <= 0 && !who.foe) {
       const take = level > who.streak;                          // 自分より上の覚醒をたおしたら、その覚醒Lvを引きつぐ
+      who.calm = 0;
       who.streak = take ? level : who.streak + 1; who.did.ko++;
       if (take) fx.push(["take", slots.indexOf(who), level - AWAKE.kos + 1]);
       if (who.awake) { who.hp = fullHp(who); say(who, 0); }   // Lv が上がり、全回復
@@ -654,7 +660,14 @@ function human(c, input) {
   weapon(c, input.shoot, moving);
 }
 
+// 覚醒が切れるまでの残り秒数。切れない間は 0
+const calmLeft = (c) => c.awake && !tower.on && c.streak - AWAKE.kos + 1 > CALM.lv ? Math.max(0.01, CALM.time - c.calm) : 0;
 function update() {
+  if (intro > 0) {                                             // 登場とカウントダウンの間は、時間も止めておく
+    intro -= DT;
+    for (const p of clients.values()) if (p.slot >= 0) { slots[p.slot].aim = p.input.aim; p.input.sub = false; }
+    return;
+  }
   time -= DT;
   if (tower.on) { if (!tower.tick()) return; tower.bangs(); }
   else { if (time <= 0 || (dango.on && dango.tick(DT))) return finish(); updateEvent(); }
@@ -663,6 +676,7 @@ function update() {
     c.cool -= DT * awake(c, "rate") * c.b.rate; c.throwAt -= DT; c.safe -= DT; c.ran -= DT; c.lit -= DT; c.soft -= DT;
     const p = state === "play" && c.player && clients.get(c.player);
     p ? human(c, p.input) : cpu(c);
+    if (c.awake && (c.calm += DT) >= CALM.time && calmLeft(c)) { c.awake = false; c.streak = 0; c.calm = 0; c.hp = Math.min(c.hp, fullHp(c)); fx.push(["calm", slots.indexOf(c)]); }
     const f = under(c);
     c.tea = eventIs("rain") ? 100 : Math.min(100, c.tea + DT * (c.dive && f === c.team ? 55 : 6));
     if (f && f !== c.team && c.safe <= 0 && c.roll <= 0) c.hp = Math.max(Math.min(c.hp, 25), c.hp - DT * 12);
@@ -719,7 +733,7 @@ function update() {
 
 function snapshot() {
   return {
-    type: "s", n: tick, state, time, result,
+    type: "s", n: tick, state, time, result, intro: +Math.max(0, intro).toFixed(2), best: state === "result" && result ? best : null,
     event: event && [event.kind, Math.ceil(event.t), Math.round(event.y || 0), event.done ? 1 : 0],
     chars: slots.map((c) => {
       const p = c.player && clients.get(c.player);
@@ -727,7 +741,7 @@ function snapshot() {
         c.dive && under(c) === c.team ? 1 : 0, c.safe > 0 ? 1 : 0, Math.round(c.tea), p ? p.name : "",
         c.weapon, +c.charge.toFixed(2), armOf(c).kind === 1 && c.held ? 1 : 0, Math.round(c.hp),
         +(c.gauge / SP_NEED).toFixed(2), c.roll > 0 ? 1 : 0, Math.round(c.z), +c.pitch.toFixed(2),
-        c.streak, p && p.ready ? 1 + p.mode : 0, Math.round(fullHp(c)), c.kit, Math.round(c.tea * c.b.tea)];
+        c.streak, p && p.ready ? 1 + p.mode : 0, Math.round(fullHp(c)), c.kit, Math.round(c.tea * c.b.tea), Math.ceil(calmLeft(c))];
     }),
     shots: shots.map((s) => [s.id, Math.round(s.x), Math.round(s.y), Math.round(s.z), s.size, s.team]),
     turrets: turrets.map((t) => [Math.round(t.x), Math.round(t.y), +t.aim.toFixed(2), Math.round(t.z), +Math.max(0, t.hp / MACHINE).toFixed(2)]),
@@ -786,6 +800,7 @@ function startWhenReady() {
   if (mode === 1) return climb();
   const wishes = players.map((p) => p.wish).filter((n) => n >= 0);
   start(wishes.length ? wishes[Math.random() * wishes.length | 0] : -1, false, mode === 2 ? "dango" : "");
+  intro = INTRO;
 }
 
 // 枠をあける。対戦では CPU が引き継ぎ、塔ではだれもいなくなったら終わる
