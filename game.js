@@ -8,7 +8,7 @@ const MATCH = 120, DT = 1 / 30;
 const BASE = [null, { x: 70, y: H / 2 }, { x: W - 70, y: H / 2 }];
 // 0 バシャバシャ / 1 めんぼう / 2 ストロー鉄砲 / 3 おたま / 4 キャラ専用（もちたぴ=もちもち砲、こーん=計算ふで）
 const WEAPONS = 5;
-const ROLL = { time: 6, dmg: 60, gap: 0.6, guard: 0.3 };   // もちんもちんころころ：2回ひくと倒せる強さ。同じ相手は gap 秒あけてから次の1回。guard=転がっている間に受けるダメージの割合
+const ROLL = { time: 6, speed: 215, dmg: 60, gap: 0.6, guard: 0.3 };   // もちんもちんころころ：2回ひくと倒せる強さ。同じ相手は gap 秒あけてから次の1回。guard=転がっている間に受けるダメージの割合
 const SP_NEED = 800;              // この升目ぶん塗ると SP がたまる
 // 覚醒モード：やられずに KOS 人たおすと入り、やられるまで続く。数字は何倍になるか
 const AWAKE = { kos: 2, hp: 180, attack: 1.5, speed: 1.25, rate: 1.6, gauge: 2 };
@@ -339,10 +339,10 @@ function move(c, dx, dy) {
   if (c.weapon === 2 && c.charge > 0) sp = 115;
   if (c.weapon === 4 && c.team === 1) sp *= 0.88;
   if (f && f !== c.team) sp = 85;
-  if (c.roll > 0) sp = 310;
   sp *= c.b.speed;
   sp *= awake(c, "speed");
   if (eventIs("fever")) sp *= 1.6;
+  if (c.roll > 0) sp = ROLL.speed;                             // ころころは、覚醒・強化・フィーバーでも速くならない
   if (c.onFloor && inPond(c.x, c.y)) sp *= 0.5;
   if (c.onFloor && len > 0.01) {                               // のぼりは遅く、くだりは速い
     const slope = (ground(c.x + dx / len * 8, c.y + dy / len * 8) - ground(c.x, c.y)) / 8;
