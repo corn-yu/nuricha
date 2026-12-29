@@ -20,6 +20,7 @@
   .bar i { display: block; height: 100%; width: 0; }
   #wname { background: #fffc; border-radius: 8px; padding: 2px 8px; width: fit-content; margin-bottom: 4px; }
   #cross { position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px; border: 3px solid var(--ink); border-radius: 50%; }
+  #mark.good { filter: hue-rotate(145deg) brightness(1.1); }
   #mark { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px; opacity: 0;
     background: linear-gradient(45deg, #ff3348 0 5px, transparent 5px calc(100% - 5px), #ff3348 calc(100% - 5px)) no-repeat, linear-gradient(-45deg, #ff3348 0 5px, transparent 5px calc(100% - 5px), #ff3348 calc(100% - 5px)) no-repeat; }
   #cross.far { border: 0; width: 20px; height: 20px; margin: -10px; opacity: .55; background: linear-gradient(45deg, transparent 44%, #555 44% 56%, transparent 56%), linear-gradient(-45deg, transparent 44%, #555 44% 56%, transparent 56%); }
@@ -495,12 +496,28 @@ function hitLight(x, y, z, team, by) {
     add(m, 0.28, (e, dt) => { m.position.addScaledVector(v, dt); m.material.opacity = e.life / e.max; });
   }
   heard("hit", x, y, own ? 1 : 0.7);
-  if (own) $("mark").animate([{ opacity: 1, transform: "scale(1.4)" }, { opacity: 0.9, transform: "scale(1)", offset: 0.3 }, { opacity: 0, transform: "scale(1)" }], 220);
+  if (own) mark("");
 }
-// 自分の決め台詞のときだけ、キャラが横から飛びこんでくる
-function cutin(team, text, first, lv) {
+// 味方を回復した光：緑の光と、のぼっていく「＋」
+const plusGeo = [new THREE.BoxGeometry(9, 3, 3), new THREE.BoxGeometry(3, 9, 3)];
+function healLight(x, y, z, by) {
+  const own = joined && by === me.slot, k = own ? 1 : 0.7, green = "#3fdc72", halo = new THREE.Mesh(sphere, glow(green)); halo.position.set(X(x), z, Z(y));
+  add(halo, 0.35, (e) => { const f = 1 - e.life / e.max; halo.scale.setScalar((18 + 20 * f) * k); halo.material.opacity = 0.45 * (1 - f); });
+  for (let i = 0; i < (own ? 4 : 2); i++) {
+    const g = new THREE.Mesh(plusGeo[0], glow(green)); g.add(new THREE.Mesh(plusGeo[1], g.material));
+    g.position.set(X(x) + (Math.random() - 0.5) * 40, z + Math.random() * 12, Z(y) + (Math.random() - 0.5) * 40); g.scale.setScalar(k);
+    add(g, 0.7, (e, dt) => { g.position.y += 55 * dt; g.quaternion.copy(camera.quaternion); g.material.opacity = e.life / e.max; });
+  }
+  heard("heal", x, y, own ? 1 : 0.6);
+  if (own) mark("good");
+}
+function mark(kind) {
+  $("mark").className = kind; $("mark").animate([{ opacity: 1, transform: "scale(1.4)" }, { opacity: 0.9, transform: "scale(1)", offset: 0.3 }, { opacity: 0, transform: "scale(1)" }], 220);
+}
+// 自分の決め台詞と、自分をたおした敵の決め台詞のときだけ、キャラが横から飛びこんでくる
+function cutin(team, text, first, lv, name = "") {
   const e = $("cutin"), art = document.querySelectorAll("#beam svg")[team - 1].cloneNode(true), words = document.createElement("div"), small = document.createElement("small"), b = document.createElement("b");
-  small.textContent = first ? `覚醒 Lv${lv}！` : `覚醒 Lv${lv}`; b.textContent = `「${text}」`; words.append(small, b);
+  small.textContent = `${name && name + "　"}覚醒 Lv${lv}${first ? "！" : ""}`; b.textContent = `「${text}」`; words.append(small, b);
   e.replaceChildren(art, words); e.className = first ? "" : "small"; e.style.setProperty("--c", team === 1 ? "#1597ff" : "#f0a800");
   const long = first ? 2100 : 1200, turn = "rotate(-3deg)";
   e.getAnimations().forEach((a) => a.cancel());
@@ -515,12 +532,13 @@ function cheer(text, team) {
   shake = Math.max(shake, 0.3);
 }
 let run = 0;                                                   // やられずにたおした数
-let shake = 0, killer = "", hurt = 0;
+let shake = 0, killer = "", hurt = 0, foe = -1;                 // foe = たったいま自分をたおした人（決め台詞は、たおした知らせのすぐ次に届く）
 const nameOf = (i) => i < 0 ? "巨大もち" : i === me.slot ? "あなた" : snap?.chars[i][7] || `${TEAM[i < 4 ? 1 : 2]}CPU${i % 4 + 1}`;
 function knockout(victim, by, x, y) {
   const row = document.createElement("div"), mine = victim === me.slot || by === me.slot;
   row.textContent = by === me.slot ? `${nameOf(victim)} をたおした！` : `${nameOf(victim)} が ${nameOf(by)} にやられた！`;
   if (mine) row.className = "mine";
+  foe = joined && victim === me.slot ? by : -1;
   if (victim === me.slot) { killer = nameOf(by); run = 0; }
   const v = actors[victim], own = joined && by === me.slot;
   fireworks(x ?? v.x, y ?? v.y, COLOR[3 - v.team], own);
@@ -539,6 +557,7 @@ const LINES = [null,
 function say(who, first, n, lv) {
   const a = actors[who], list = LINES[a.team][first ? 0 : 1], text = list[n % list.length];
   if (joined && who === me.slot) { Sound.play(first ? "awake" : "cutin"); return cutin(a.team, text, first, lv); }
+  if (joined && who === foe) { foe = -1; Sound.play("cutin"); cutin(a.team, text, first, lv, nameOf(who)); }
   a.speech.userData.set(`「${text}」`, first ? "#ff5f6d" : "#1d2340"); a.sayT = first ? 3.5 : 2.2;
   const row = document.createElement("div");
   row.textContent = first ? `★${nameOf(who)} が覚醒！「${text}」` : `${nameOf(who)}「${text}」`;
@@ -551,6 +570,7 @@ function effect([kind, a, b, c, d, t, u, v]) {
   if (["beam", "sweep", "boom", "splash", "sp", "break"].includes(kind)) heard(kind, a, b);
   if (kind === "wipe") Sound.play("wipe", joined ? 1 : 0.15);
   if (kind === "hit") return hitLight(a, b, c, d, t);
+  if (kind === "heal") return healLight(a, b, c, t);
   if (kind === "ko") return knockout(a, b, c, d);
   if (kind === "say") return say(a, b, c, d);
   if (kind === "take") {                         // 覚醒の引きつぎ

@@ -45,7 +45,7 @@ function respawn(c) {
   Object.assign(c, { x: BASE[c.team].x, y: BASE[c.team].y + (c.i - 1.5) * 46, hp: 100 * c.b.hp, tea: 100,
     weapon: p ? p.input.weapon : c.i,
     cool: 0, dead: 0, dive: false, safe: 1.5, aim: c.team === 1 ? 0 : Math.PI,
-    held: false, charge: 0, roll: 0, ran: 0, lit: 0, think: 0, pitch: 0, z: ground(BASE[c.team].x, H / 2), vz: 0, vx: 0, vy: 0, air: null, jump: false, onFloor: true, goal: null, route: null, resting: false, streak: 0, awake: false });
+    held: false, charge: 0, roll: 0, ran: 0, lit: 0, soft: 0, think: 0, pitch: 0, z: ground(BASE[c.team].x, H / 2), vz: 0, vx: 0, vy: 0, air: null, jump: false, onFloor: true, goal: null, route: null, resting: false, streak: 0, awake: false });
 }
 slots.forEach(respawn);
 
@@ -175,9 +175,18 @@ function spark(o, team, who) {
   if (o.lit > 0) return;
   o.lit = 0.12; fx.push(["hit", o.x | 0, o.y | 0, o.z + 18 | 0, team, who ? slots.indexOf(who) : -1]);
 }
+// 味方に当てると、あたえるはずだったダメージの一部だけ回復する。自分には効かない
+const MEND = 0.5;
+function mend(c, amount, who) {
+  if (!who || c === who || c.team !== who.team || c.dead > 0 || c.hp >= fullHp(c) - 0.5) return;
+  c.hp = Math.min(fullHp(c), c.hp + amount);
+  if (c.soft > 0) return;
+  c.soft = 0.15; fx.push(["heal", c.x | 0, c.y | 0, c.z + 18 | 0, c.team, slots.indexOf(who)]);
+}
 // who は攻撃した人（いなければ巨大もち）
 function damage(c, amount, team, who) {
-  if (c.team === team || c.dead > 0 || c.safe > 0) return false;
+  if (c.team === team) { mend(c, amount * MEND, who); return false; }
+  if (c.dead > 0 || c.safe > 0) return false;
   if (c.roll > 0) amount *= ROLL.guard;
   c.hp -= amount * (who ? who.b.attack * awake(who, "attack") : 1);
   spark(c, team, who);
@@ -220,7 +229,7 @@ function beam(c) {                                             // ストロー�
     if (blocked(nx, ny, nz) || (nz < ground(nx, ny) && Stage.onFloor(nx, ny))) { stopped = !Stage.beyond(nx, ny); break; }
     x = nx; y = ny; z = nz;
     paint(x, y, 11 + 7 * p, c.team, c);                        // 高い所を通っても、真下の床に線がつく
-    for (const o of slots) if (!hit.has(o) && hits(o, x, y, z, 18) && damage(o, 35 + 70 * p, c.team, c)) hit.add(o);
+    for (const o of slots) if (!hit.has(o) && hits(o, x, y, z, 18)) { hit.add(o); damage(o, 35 + 70 * p, c.team, c); }
     hurtTurrets(x, y, 4, 8, c.team, c);
   }
   if (stopped) paint(x, y, 20, c.team, c);
@@ -270,7 +279,7 @@ function weapon(c, held, moving) {
         const px = fx_ - Math.sin(c.aim) * k, py = fy + Math.cos(c.aim) * k;
         if (!inWall(px, py)) paint(px, py, 15, c.team, c);
       }
-      for (const o of slots) if (Math.hypot(o.x - fx_, o.y - fy) < 28) damage(o, 250 * DT, c.team, c);
+      for (const o of slots) if (Math.hypot(o.x - fx_, o.y - fy) < 28) o.team === c.team ? mend(o, 50 * DT, c) : damage(o, 250 * DT, c.team, c);
       hurtTurrets(fx_, fy, 14, 250 * DT, c.team, c);
     }
   } else if (c.weapon === 2) {
@@ -296,7 +305,7 @@ function special(c) {
   if (c.gauge < SP_NEED) return;
   c.gauge = 0; c.tea = 100; c.charge = 0; c.dive = false;
   if (c.team === 1) { c.roll = ROLL.time; c.hp = Math.max(c.hp, fullHp(c)); }                             // もちんもちんコロコロ
-  else turrets.push({ x: c.x, y: c.y, z: support(c.x, c.y, c.z), hp: MACHINE, lit: 0, t: 5.5, cool: 0, aim: c.aim, team: 2, by: c });   // 計算された機械
+  else turrets = [...turrets.filter((t) => t.by !== c), { x: c.x, y: c.y, z: support(c.x, c.y, c.z), hp: MACHINE, lit: 0, t: 5.5, cool: 0, aim: c.aim, team: 2, by: c }];   // 計算された機械。置けるのは1人1台で、前のは消える
   fx.push(["sp", c.x | 0, c.y | 0, c.team]);
 }
 
@@ -493,7 +502,7 @@ function update() {
   updateEvent();
   for (const c of slots) {
     if (c.dead > 0) { c.dead -= DT; if (c.dead <= 0) respawn(c); continue; }
-    c.cool -= DT * awake(c, "rate") * c.b.rate; c.safe -= DT; c.ran -= DT; c.lit -= DT;
+    c.cool -= DT * awake(c, "rate") * c.b.rate; c.safe -= DT; c.ran -= DT; c.lit -= DT; c.soft -= DT;
     const p = state === "play" && c.player && clients.get(c.player);
     p ? human(c, p.input) : cpu(c);
     const f = under(c);
@@ -519,6 +528,9 @@ function update() {
     if (!land && s.trail && (s.line || (s.t <= 0 && s.z - ground(s.x, s.y) < 90))) { s.t = 0.07; paint(s.x, s.y, s.trail, s.team, s.by); }
     const target = slots.find((c) => c.team !== s.team && c.dead <= 0 && c.safe <= 0 && hits(c, s.x, s.y, s.z, (c.roll > 0 ? 28 : 13) + s.size));
     const machine = turrets.find((t) => t.team !== s.team && hits(t, s.x, s.y, s.z, 14 + s.size));
+    // 味方はすりぬけて、1つの弾で1人1回だけ回復する
+    if (s.dmg && s.who) for (const c of slots)
+      if (c.team === s.team && c !== s.who && !s.healed?.includes(c) && hits(c, s.x, s.y, s.z, 13 + s.size)) { (s.healed ||= []).push(c); mend(c, s.dmg * MEND, s.who); }
     if (s.blast) {
       if (!land && !target && !machine) return true;
       explode(s, lx, ly);

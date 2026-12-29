@@ -50,6 +50,7 @@
     boom: (v, p) => { tone(130, 32, 0.6, 1 * v, { pan: p }); noise(2200, 80, 0.6, 0.8 * v, { pan: p }); },
     splash: (v, p) => { noise(1700, 380, 0.17, 0.3 * v, { pan: p }); tone(wob(300), 620, 0.09, 0.14 * v, { pan: p }); },
     hit: (v, p) => { tone(wob(900), 420, 0.07, 0.25 * v, { type: "square", pan: p }); noise(3000, 1200, 0.05, 0.25 * v, { pan: p }); },
+    heal: (v, p) => { tone(784, 1175, 0.14, 0.22 * v, { pan: p }); tone(1175, 1568, 0.16, 0.16 * v, { wait: 0.07, pan: p }); },
     hurt: (v) => { tone(230, 85, 0.17, 0.5 * v, { type: "triangle" }); noise(700, 200, 0.12, 0.35 * v); },
     down: () => { tune([440, 370, 311, 220], 0.13, 0.4); tone(300, 50, 0.6, 0.4, { type: "sawtooth" }); },
     ko: (v, p) => { tone(700, 90, 0.35, 0.35 * v, { type: "triangle", pan: p }); noise(2600, 200, 0.35, 0.4 * v, { pan: p }); },
