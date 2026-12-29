@@ -40,7 +40,7 @@ export class Room extends DurableObject {
 }
 
 export default {
-  fetch(req, env) {
+  async fetch(req, env) {
     const url = new URL(req.url), origin = req.headers.get("Origin");
     if (url.pathname !== "/ws") return new Response("Not found", { status: 404 });
     if (req.headers.get("Upgrade") !== "websocket") return new Response("WebSocket only", { status: 426 });
@@ -48,6 +48,12 @@ export default {
     if (origin && origin !== PAGES && (!URL.canParse(origin) || new URL(origin).host !== url.host)) return new Response("Forbidden", { status: 403 });
     const headers = new Headers(req.headers); headers.set("x-version", env.VERSION.id);
     // 部屋の名前。ポイントもこの部屋に残るので、変えるとみんなのポイントが消える
-    return env.ROOM.get(env.ROOM.idFromName("shop")).fetch(new Request(req, { headers }));
+    try { return await env.ROOM.get(env.ROOM.idFromName("shop")).fetch(new Request(req, { headers })); }
+    catch (e) {
+      console.error("room", e.message);
+      const [browser, ws] = Object.values(new WebSocketPair());
+      ws.accept(); ws.close(/free tier/.test(e.message) ? 4429 : 1013, "room");   // 4429＝今日の無料の枠を使い切った（画面でそう知らせる）
+      return new Response(null, { status: 101, webSocket: browser });
+    }
   },
 };

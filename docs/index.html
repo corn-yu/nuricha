@@ -549,6 +549,9 @@ const myKey = (() => {
 })();
 let reward = null;
 // つないだだけなら見るだけ（後ろでCPUのデモ試合が流れる）。「参加する」で join を送る
+let retry = 3;
+// 無料の枠が戻る時刻（世界標準時の0時）を、見ている人の時計で
+const nextDay = () => { const t = new Date(); t.setUTCHours(24, 0, 0, 0); return t.toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" }); };
 function connect() {
   // GitHub Pages は画面を見せるだけなので、試合は Cloudflare の部屋につなぐ
   const server = location.hostname.endsWith(".github.io") ? "wss://nuricha.tamariba-app.workers.dev"
@@ -556,7 +559,7 @@ function connect() {
   const ws = source = new WebSocket(server + "/ws");
   source.onopen = () => post("login", { key: myKey });
   source.onmessage = (e) => {
-    const m = JSON.parse(e.data);
+    const m = JSON.parse(e.data); retry = 3;
     if (m.type === "hello") {
       me = m; soot(m.tower ? 3 - m.tower : 0); buildStage(m.stage);
       if (m.slot >= 0) yaw = m.slot < 4 ? 0 : Math.PI;
@@ -580,11 +583,14 @@ function connect() {
     else if (m.type === "fx") m.events.forEach(effect);
     else { snap = m; snapAt = performance.now(); }
   };
-  ws.onclose = () => {
+  ws.onclose = (e) => {
     joined = false; snap = null; bag = null; me = { slot: -1 }; drawShop();
-    $("status").textContent = "サーバーにつながりません。3秒ごとにつなぎ直しています";
+    const full = e.code === 4429, wait = full ? 300 : retry;      // 4429＝今日の無料の枠を使い切った
+    retry = Math.min(60, retry * 2);
+    const text = full ? `今日みんなで遊べる分を使い切りました。${nextDay()}ごろに、また遊べます` : `サーバーにつながりません。${wait}秒後につなぎ直します`;
+    $("status").textContent = text; for (const x of document.querySelectorAll(".points")) x.textContent = full ? text : "つないでいます…";
     show(true); $("hud").hidden = $("final").hidden = true;
-    setTimeout(connect, 3000);
+    setTimeout(connect, wait * 1000);
   };
 }
 
@@ -1073,7 +1079,7 @@ function aimPitch() {
   lob = Stage.solve(d, p.y - c[14] - 20, Stage.LOB);
   return Stage.solve(d, p.y - c[14] - 18, Stage.arm(c[8], me.slot < 4 ? 1 : 2).ball);
 }
-let lastInput = "", wasFire = false;
+let lastInput = "", sentAim = 0, sentPitch = 0, sentAt = 0, wasFire = false;
 function sendInput() {
   if (me.slot < 0) return;
   let f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
@@ -1092,8 +1098,12 @@ function sendInput() {
   if (ARMS[weapon].kind === 2 && (fire || wasFire)) input.seen = Math.round((snap.n + Math.min(3, (performance.now() - snapAt) * 0.03) - 2.9) * 10) / 10;
   wasFire = shoot;
   if (subKey) input.lob = fine(lob);
-  const text = JSON.stringify(input);
-  if (text !== lastInput) { lastInput = text; post("input", input); }   // 変わったときだけ送る
+  // 通信の回数をへらす（Cloudflare の無料の枠は1日ごとに決まっている）。ボタンが変わったらすぐ、向きだけなら間をあけて送る
+  const step = (v) => Math.round(v * 5) / 5, held = JSON.stringify([step(f), step(r), input.jump, shoot, weapon, kit, input.sub, input.dive, input.sp]);
+  const turn = Math.max(Math.abs(Math.sin((aim - sentAim) / 2)) * 2, Math.abs(input.pitch - sentPitch)), now = performance.now();
+  if (held !== lastInput || (turn > 0.004 && snap?.state === "play" && now - sentAt >= (shoot || f || r ? 110 : 250))) {
+    lastInput = held; sentAim = aim; sentPitch = input.pitch; sentAt = now; post("input", input);
+  }
   spKey = jumpKey = subKey = false;
 }
 setInterval(sendInput, 66);
