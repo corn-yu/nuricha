@@ -20,6 +20,8 @@
   .bar i { display: block; height: 100%; width: 0; }
   #wname { background: #fffc; border-radius: 8px; padding: 2px 8px; width: fit-content; margin-bottom: 4px; }
   #cross { position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px; border: 3px solid var(--ink); border-radius: 50%; }
+  #mark { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px; opacity: 0;
+    background: linear-gradient(45deg, #ff3348 0 5px, transparent 5px calc(100% - 5px), #ff3348 calc(100% - 5px)) no-repeat, linear-gradient(-45deg, #ff3348 0 5px, transparent 5px calc(100% - 5px), #ff3348 calc(100% - 5px)) no-repeat; }
   #cross.far { border: 0; width: 20px; height: 20px; margin: -10px; opacity: .55; background: linear-gradient(45deg, transparent 44%, #555 44% 56%, transparent 56%), linear-gradient(-45deg, transparent 44%, #555 44% 56%, transparent 56%); }
   #charge { position: absolute; left: 50%; top: 50%; width: 92px; height: 92px; margin: -46px; border-radius: 50%;
     -webkit-mask: radial-gradient(transparent 33px, #000 34px); mask: radial-gradient(transparent 33px, #000 34px); }
@@ -93,6 +95,7 @@
   <canvas id="map" width="240" height="156"></canvas>
   <div id="aura" hidden></div>
   <div id="cross"></div>
+  <div id="mark"></div>
   <div id="charge" hidden></div>
   <div id="charged" hidden></div>
   <div id="awake" hidden></div>
@@ -480,6 +483,20 @@ function fireworks(x, y, color, big) {
   burst(px, pz, color, big ? 28 : 12, 6, 330 * k + 60);
   if (big) for (const c of ["#ff5f6d", "#fff27a", "#5cbf4a", "#9b5fd0"]) burst(px, pz, c, 9, 4, 400);
 }
+// 攻撃が当たった光。自分が当てたときは少し大きく、照準にも合図を出す
+function hitLight(x, y, z, team, by) {
+  const own = joined && by === me.slot, k = own ? 1 : 0.6, at = new THREE.Vector3(X(x), z, Z(y));
+  const core = new THREE.Mesh(sphere, glow("#ffffff")), halo = new THREE.Mesh(sphere, glow(COLOR[team])); core.position.copy(at); halo.position.copy(at);
+  add(core, 0.14, (e) => { const f = 1 - e.life / e.max; core.scale.setScalar((9 + 12 * f) * k); core.material.opacity = 0.85 * (1 - f); });
+  add(halo, 0.24, (e) => { const f = 1 - e.life / e.max; halo.scale.setScalar((14 + 26 * f) * k); halo.material.opacity = 0.45 * (1 - f); });
+  for (let i = 0; i < (own ? 7 : 3); i++) {                   // 四方にとぶ火花
+    const m = new THREE.Mesh(sphere, glow(i % 2 ? "#ffffff" : "#fff27a")), v = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5).normalize().multiplyScalar(150 + Math.random() * 130);
+    m.position.copy(at); m.scale.setScalar(2.2 * k + 0.6);
+    add(m, 0.28, (e, dt) => { m.position.addScaledVector(v, dt); m.material.opacity = e.life / e.max; });
+  }
+  heard("hit", x, y, own ? 1 : 0.7);
+  if (own) $("mark").animate([{ opacity: 1, transform: "scale(1.4)" }, { opacity: 0.9, transform: "scale(1)", offset: 0.3 }, { opacity: 0, transform: "scale(1)" }], 220);
+}
 // 自分の決め台詞のときだけ、キャラが横から飛びこんでくる
 function cutin(team, text, first, lv) {
   const e = $("cutin"), art = document.querySelectorAll("#beam svg")[team - 1].cloneNode(true), words = document.createElement("div"), small = document.createElement("small"), b = document.createElement("b");
@@ -533,6 +550,7 @@ function say(who, first, n, lv) {
 function effect([kind, a, b, c, d, t, u, v]) {
   if (["beam", "sweep", "boom", "splash", "sp", "break"].includes(kind)) heard(kind, a, b);
   if (kind === "wipe") Sound.play("wipe", joined ? 1 : 0.15);
+  if (kind === "hit") return hitLight(a, b, c, d, t);
   if (kind === "ko") return knockout(a, b, c, d);
   if (kind === "say") return say(a, b, c, d);
   if (kind === "take") {                         // 覚醒の引きつぎ
@@ -972,7 +990,6 @@ function apply(dt, time) {
     // HPバー・体の汚れ・当たった瞬間のふくらみ。溶けてかくれている敵のバーは出さない
     const health = Math.max(0, Math.min(1, hp / c[18])), hidden = dive && i !== me.slot && !(me.slot >= 0 && (i < 4) === (me.slot < 4));
     if (!dead && hp < a.hp - 7) { a.hit = 0.16; if (i === me.slot) hurt = 0.55; }
-    if (!dead && hp < a.hp - 7 && i !== me.slot) heard("hit", x, y);
     a.hp = dead ? c[18] : hp; a.hit -= dt;
     if (a.hit > 0) a.spin.scale.multiplyScalar(1.18);
     const away = Math.hypot(x - s.chars[mine][0], y - s.chars[mine][1]);

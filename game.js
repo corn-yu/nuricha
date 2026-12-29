@@ -45,7 +45,7 @@ function respawn(c) {
   Object.assign(c, { x: BASE[c.team].x, y: BASE[c.team].y + (c.i - 1.5) * 46, hp: 100 * c.b.hp, tea: 100,
     weapon: p ? p.input.weapon : c.i,
     cool: 0, dead: 0, dive: false, safe: 1.5, aim: c.team === 1 ? 0 : Math.PI,
-    held: false, charge: 0, roll: 0, ran: 0, think: 0, pitch: 0, z: ground(BASE[c.team].x, H / 2), vz: 0, vx: 0, vy: 0, air: null, jump: false, onFloor: true, goal: null, route: null, resting: false, streak: 0, awake: false });
+    held: false, charge: 0, roll: 0, ran: 0, lit: 0, think: 0, pitch: 0, z: ground(BASE[c.team].x, H / 2), vz: 0, vx: 0, vy: 0, air: null, jump: false, onFloor: true, goal: null, route: null, resting: false, streak: 0, awake: false });
 }
 slots.forEach(respawn);
 
@@ -170,11 +170,17 @@ function updateEvent() {
 // ---- こうげき --------------------------------------------------------------
 // 決め台詞。文は画面側にあり、ここでは何番目かだけを決める。first=1 は覚醒した瞬間
 function say(c, first) { fx.push(["say", slots.indexOf(c), first, Math.random() * 100 | 0, c.streak - AWAKE.kos + 1]); }
+// 当たった光。つづけて当たる武器でも、同じ相手には0.12秒に1回まで
+function spark(o, team, who) {
+  if (o.lit > 0) return;
+  o.lit = 0.12; fx.push(["hit", o.x | 0, o.y | 0, o.z + 18 | 0, team, who ? slots.indexOf(who) : -1]);
+}
 // who は攻撃した人（いなければ巨大もち）
 function damage(c, amount, team, who) {
   if (c.team === team || c.dead > 0 || c.safe > 0) return false;
   if (c.roll > 0) amount *= ROLL.guard;
   c.hp -= amount * (who ? who.b.attack * awake(who, "attack") : 1);
+  spark(c, team, who);
   if (c.hp <= 0) {
     c.dead = 3; c.charge = 0; c.gauge = Math.floor(c.gauge * 0.6);
     paint(c.x, c.y, 55, team); fx.push(["splash", c.x | 0, c.y | 0, 45, team]);
@@ -191,8 +197,9 @@ function damage(c, amount, team, who) {
   }
   return true;
 }
-function hurtTurrets(x, y, r, amount, team) {
-  for (const t of turrets) if (t.team !== team && Math.hypot(t.x - x, t.y - y) < r + 14) t.hp -= amount;
+function hurtTurret(t, amount, team, who) { t.hp -= amount; spark(t, team, who); }
+function hurtTurrets(x, y, r, amount, team, who) {
+  for (const t of turrets) if (t.team !== team && Math.hypot(t.x - x, t.y - y) < r + 14) hurtTurret(t, amount, team, who);
 }
 
 // 玉を1つ出す。向き(aim)と上下の角度(pitch)の方へ飛び、重力で落ちる
@@ -214,7 +221,7 @@ function beam(c) {                                             // ストロー�
     x = nx; y = ny; z = nz;
     paint(x, y, 11 + 7 * p, c.team, c);                        // 高い所を通っても、真下の床に線がつく
     for (const o of slots) if (!hit.has(o) && hits(o, x, y, z, 18) && damage(o, 35 + 70 * p, c.team, c)) hit.add(o);
-    hurtTurrets(x, y, 4, 8, c.team);
+    hurtTurrets(x, y, 4, 8, c.team, c);
   }
   if (stopped) paint(x, y, 20, c.team, c);
   else shots.push({ id: shotId++, x, y, z, vx: Math.cos(c.aim) * flat * BALL.tip.v, vy: Math.sin(c.aim) * flat * BALL.tip.v, vz: up * BALL.tip.v, g: BALL.tip.g,
@@ -238,7 +245,7 @@ function brush(c) {                                            // 計算ふで�
     return true;
   };
   for (const o of slots) if (inFan(o)) damage(o, dmg, c.team, c);
-  for (const t of turrets) if (t.team !== c.team && inFan(t)) t.hp -= dmg;
+  for (const t of turrets) if (t.team !== c.team && inFan(t)) hurtTurret(t, dmg, c.team, c);
   fx.push(["sweep", c.x | 0, c.y | 0, +c.aim.toFixed(2), c.team]);
 }
 
@@ -264,7 +271,7 @@ function weapon(c, held, moving) {
         if (!inWall(px, py)) paint(px, py, 15, c.team, c);
       }
       for (const o of slots) if (Math.hypot(o.x - fx_, o.y - fy) < 28) damage(o, 250 * DT, c.team, c);
-      hurtTurrets(fx_, fy, 14, 250 * DT, c.team);
+      hurtTurrets(fx_, fy, 14, 250 * DT, c.team, c);
     }
   } else if (c.weapon === 2) {
     if (held && can(6)) c.charge = Math.min(1, c.charge + DT * awake(c, "rate") * c.b.rate);
@@ -289,13 +296,13 @@ function special(c) {
   if (c.gauge < SP_NEED) return;
   c.gauge = 0; c.tea = 100; c.charge = 0; c.dive = false;
   if (c.team === 1) { c.roll = ROLL.time; c.hp = Math.max(c.hp, fullHp(c)); }                             // もちんもちんコロコロ
-  else turrets.push({ x: c.x, y: c.y, z: support(c.x, c.y, c.z), hp: MACHINE, t: 5.5, cool: 0, aim: c.aim, team: 2, by: c });   // 計算された機械
+  else turrets.push({ x: c.x, y: c.y, z: support(c.x, c.y, c.z), hp: MACHINE, lit: 0, t: 5.5, cool: 0, aim: c.aim, team: 2, by: c });   // 計算された機械
   fx.push(["sp", c.x | 0, c.y | 0, c.team]);
 }
 
 function updateTurrets() {
   for (const t of turrets) {
-    t.t -= DT; t.cool -= DT;
+    t.t -= DT; t.cool -= DT; t.lit -= DT;
     let foe = null, best = 210;
     for (const o of slots) {
       if (o.team === t.team || o.dead > 0 || o.safe > 0) continue;
@@ -324,7 +331,7 @@ function explode(s, x, y) {
     const d = Math.hypot(o.x - x, o.y - y);
     if (d < s.blast + 10) damage(o, d < s.blast * 0.45 ? 110 : 50, s.team, s.who);
   }
-  hurtTurrets(x, y, s.blast, 110, s.team);
+  hurtTurrets(x, y, s.blast, 110, s.team, s.who);
   fx.push(["boom", x | 0, y | 0, s.blast, s.team]);
 }
 
@@ -375,7 +382,7 @@ function rolling(c) {
   c.roll -= DT; c.held = false;
   paint(c.x, c.y, 52, c.team);
   for (const o of slots) if (o.team !== c.team && o.ran <= 0 && Math.hypot(o.x - c.x, o.y - c.y) < 46 && damage(o, ROLL.dmg, c.team, c)) { o.ran = ROLL.gap; fx.push(["splash", o.x | 0, o.y | 0, 40, c.team]); }
-  hurtTurrets(c.x, c.y, 30, 200 * DT, c.team);
+  hurtTurrets(c.x, c.y, 30, 200 * DT, c.team, c);
 }
 
 // ---- CPU の道さがし（26ピクセルの升目で、目的地までの歩数を数える）
@@ -486,7 +493,7 @@ function update() {
   updateEvent();
   for (const c of slots) {
     if (c.dead > 0) { c.dead -= DT; if (c.dead <= 0) respawn(c); continue; }
-    c.cool -= DT * awake(c, "rate") * c.b.rate; c.safe -= DT; c.ran -= DT;
+    c.cool -= DT * awake(c, "rate") * c.b.rate; c.safe -= DT; c.ran -= DT; c.lit -= DT;
     const p = state === "play" && c.player && clients.get(c.player);
     p ? human(c, p.input) : cpu(c);
     const f = under(c);
@@ -518,7 +525,7 @@ function update() {
       return false;
     }
     if (target) { damage(target, s.dmg, s.team, s.who); paint(s.x, s.y, 14, s.team, s.by); return false; }
-    if (machine) { machine.hp -= s.dmg; return false; }
+    if (machine) { hurtTurret(machine, s.dmg, s.team, s.who); return false; }
     if (!land) return true;
     paint(lx, ly, s.paint, s.team, s.by);
     if (s.splash) {                                                 // おたま：着地でもはねる
