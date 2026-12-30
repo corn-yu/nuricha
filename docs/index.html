@@ -1073,6 +1073,7 @@ function effect([kind, a, b, c, d, t, u, v]) {
   if (kind === "puff") {                          // すすのおばけが消えた
     burst(X(a), Z(b), "#2c2438", 10 + c, 4 + c * 0.1, 150 + c * 3); burst(X(a), Z(b), "#ffe66b", 6 + (c >> 1), 3, 190 + c * 3); heard("ko", a, b, c > 30 ? 1 : 0.6, 0.06); if (c > 30) shake = 0.6; return;
   }
+  if (kind === "fizz") { burst(X(a), Z(b), "#7fe3ff", 4, 2.5, 90); return; }   // ぴゅんぴゅんソーダのあわ
   if (kind === "hit") return hitLight(a, b, c, d, t);
   if (kind === "heal") return healLight(a, b, c, t);
   if (kind === "calm") { if (joined && a === me.slot) { Sound.play("off"); cheer("覚醒が切れた…", actors[a].team); } return; }
@@ -1226,13 +1227,24 @@ const turretPool = pool(() => {                 // 計算された機械
 });
 // 置いたサブ武器。種類ごとの形を全部入れておき、使うものだけ見せる
 const gearPool = pool(() => {
-  const g = new THREE.Group(), kinds = [0, 1, 2, 3, 4].map(() => { const k = new THREE.Group(); g.add(k); return k; }), team = lambert("#ffffff"), ringMat = glow("#ffffff");
+  const g = new THREE.Group(), kinds = SUBS.map(() => { const k = new THREE.Group(); g.add(k); return k; }), team = lambert("#ffffff"), ringMat = glow("#ffffff");
   const cyl = (k, r1, r2, h, y, mat) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, 18), mat); m.position.y = y; k.add(m); };
   ball(kinds[0], 0, 11, 10, 11, 0, 10, 0, team); ball(kinds[0], "#1d2340", 3, 3, 3, 0, 20, 0);
   ball(kinds[1], 0, 12, 12, 12, 0, 12, 0, team); for (const z of [-9, 9]) ball(kinds[1], "#ffffff", 5, 5, 5, 0, 12, z);
   cyl(kinds[2], 24, 28, 3, 1.5, team); ball(kinds[2], "#ffffff", 7, 4, 7, 0, 3, 0);
   cyl(kinds[3], 10, 8, 16, 8, lambert("#ffffff")); cyl(kinds[3], 11, 11, 3, 17, team); ball(kinds[3], "#3fdc72", 4, 4, 4, 0, 22, 0);
   cyl(kinds[4], 3, 9, 14, 7, lambert("#ffffff")); for (const x of [-8, 8]) ball(kinds[4], 0, 5, 4, 4, x, 16, 0, team);
+  cyl(kinds[6], 13, 9, 20, 10, team); cyl(kinds[6], 13.4, 12.4, 4, 13, lambert("#ffffff"));                                   // はじけるコーン：ポップコーンの入れもの
+  for (const [x, y, z] of [[0, 25, 0], [7, 22, 3], [-7, 22, 3], [3, 22, -7], [-4, 22, -6], [0, 21, 8]]) ball(kinds[6], (x + z) % 2 ? "#fff6cf" : "#ffe08a", 6, 6, 6, x, y, z);
+  {                                                            // せんべいバリア：のりを巻いた大きなせんべい。team の色のふちどり
+    const disc = (r, h, mat, x = 0) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 36).rotateZ(Math.PI / 2), mat); m.position.set(x, 36, 0); kinds[7].add(m); return m; };
+    disc(46, 5, team); disc(42, 8, lambert("#d99a4e")); disc(33, 9, lambert("#e8b46a"));
+    box(10, 40, 26, "#23402f", 0, 14, 0, kinds[7]); for (const [y, z] of [[52, -14], [56, 12], [40, 24], [42, -26]]) ball(kinds[7], "#fff3d6", 6, 2.5, 2.5, 0, y, z);
+  }
+  ball(kinds[8], "#5b3fa0", 17, 15, 17, 0, 14, 0); for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(new THREE.TorusGeometry(24 + i * 9, 2.4, 6, 30, 4.2), team); m.rotation.set(Math.PI / 2, 0, i * 2.1); m.position.y = 6 + i * 5; kinds[8].add(m); }
+  cyl(kinds[9], 53, 55, 2, 1, glow("#7fe3ff")); cyl(kinds[9], 38, 40, 2.4, 1.4, glow("#c8f5ff")); cyl(kinds[9], 5, 5, 18, 10, team); cyl(kinds[9], 2.5, 5, 5, 21, team);
+  ball(kinds[10], "#ffe25a", 12, 11, 11, 0, 12, 0); ball(kinds[10], "#ffe25a", 8, 8, 8, 6, 25, 0); ball(kinds[10], "#ff9d2e", 4, 2, 2.6, 14, 24, 0); cyl(kinds[10], 9, 9, 3, 18, team);
+  for (const z of [-3.6, 3.6]) ball(kinds[10], "#1d2340", 1.6, 1.8, 1.6, 12, 27, z); for (const z of [-11, 11]) ball(kinds[10], "#ffd23a", 6, 4, 2.5, -1, 13, z);
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.95, 1, 48).rotateX(-Math.PI / 2), ringMat); ring.position.y = 3; g.add(ring);
   g.userData = { kinds, team, ring, ringMat }; return g;
 });
@@ -1302,7 +1314,7 @@ function drawDango(d, s, time) {
   homePool(d ? [1, 2] : [], (o, t) => { const x = Stage.DOCK[t].x, go = full && t === mine; o.position.set(X(x), ground(x, H / 2), 0); o.scale.y = go ? 260 : 14; o.material.color.set(COLOR[t]); o.material.opacity = go ? 0.3 + Math.sin(time * 6) * 0.1 : 0.4; });
 }
 function drawGear(list, time) {
-  gearPool(list, (o, [k, x, y, z, team, t]) => {
+  gearPool(list, (o, [k, x, y, z, team, t, aim, hp]) => {
     const u = o.userData, enemy = me.slot >= 0 && team !== (me.slot < HALF ? 1 : 2);
     o.position.set(X(x), z, Z(y)); u.team.color.set(COLOR[team]);
     u.kinds.forEach((m, i) => { m.visible = i === k; });
@@ -1310,7 +1322,12 @@ function drawGear(list, time) {
     u.kinds[1].rotation.set(0, time * 6, 0); u.kinds[4].rotation.y = time * 9;
     u.kinds[2].scale.set(1, enemy ? 0.25 : 1, 1);               // 敵のトラップは、ぺたんこで見つけにくい
     u.team.transparent = true; u.team.opacity = k === 2 && enemy ? 0.3 : 1;
-    u.ring.visible = k === 3 || k === 4; u.ring.scale.setScalar(SUBS[k].near); u.ringMat.color.set(k === 3 ? "#3fdc72" : COLOR[team]); u.ringMat.opacity = 0.6;
+    o.rotation.y = k === 7 || k === 10 ? -aim : 0;
+    if (k === 6) u.kinds[6].scale.set(1 + Math.sin(time * 30) * 0.05, 1 + Math.abs(Math.sin(time * 22)) * 0.16, 1);
+    if (k === 7) u.kinds[7].rotation.z = Math.sin(time * 50) * (hp < 0.4 ? 0.05 : 0);   // われそうになると、ふるえる
+    if (k === 8) { u.kinds[8].rotation.y = time * 11; u.kinds[8].scale.setScalar(1 + Math.sin(time * 18) * 0.08); }
+    if (k === 10) { u.kinds[10].position.y = Math.abs(Math.sin(time * 16)) * 7; u.kinds[10].rotation.x = Math.sin(time * 16) * 0.16; }
+    u.ring.visible = k === 3 || k === 4 || k === 8; u.ring.scale.setScalar(SUBS[k].near); u.ringMat.color.set(k === 3 ? "#3fdc72" : COLOR[team]); u.ringMat.opacity = 0.6;
   });
 }
 const fallPool = pool(() => {
