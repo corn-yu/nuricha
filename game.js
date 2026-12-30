@@ -42,7 +42,7 @@ const owner = new Uint8Array(COLS * ROWS), open = new Uint8Array(COLS * ROWS), f
 const clients = new Map();        // id -> { send, name, slot, input }
 const MAX_CLIENTS = 32;           // 観戦もふくめた接続の上限
 let state = "lobby", time = 0, shots = [], ops = [], fx = [], turrets = [], falls = [], gear = [], result = null;   // gear＝置いたサブ武器
-let intro = 0, best = null, resultWait = 0, event = null, eventTimes = [], lastEvent = "", nextId = 1, shotId = 1, tick = 0;
+let intro = 0, best = null, stars = null, resultWait = 0, event = null, eventTimes = [], lastEvent = "", nextId = 1, shotId = 1, tick = 0;
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -217,9 +217,17 @@ function reseat() {
 }
 slots.forEach(respawn);
 
+// 表彰：一番ぬった人と、一番たおした人。同じ数なら全員（画面に出すのは3人まで）。[数, 人数, [枠, 武器, 名前]…]
+function prizes() {
+  const top = (key) => {
+    const n = Math.max(...slots.map((c) => c.did[key])), who = slots.filter((c) => c.did[key] === n);
+    return n ? [n, who.length, ...who.slice(0, 3).map((c) => { const p = c.player && clients.get(c.player); return [slots.indexOf(c), c.weapon, p ? p.name : ""]; })] : null;
+  };
+  const paint = top("paint"), ko = top("ko"); return paint || ko ? { paint, ko } : null;
+}
 function finish() {
   if (state === "demo") return start(-1, true);
-  result = dango.on ? dango.result() : koshi.on ? koshi.result() : ratio(); dango.stop(); koshi.stop(); state = "result"; time = 0; event = null; resultWait = 16;
+  result = dango.on ? dango.result() : koshi.on ? koshi.result() : ratio(); dango.stop(); koshi.stop(); state = "result"; time = 0; event = null; stars = prizes(); resultWait = stars ? 21 : 16;
   // いちばんがんばった人
   const score = (c) => c.did.ko * PAY.ko + c.did.paint / PAY.paint + (c.did.dango || 0) * PAY.dango + (c.did.ride || 0) * PAY.ride, top = slots.reduce((a, c) => score(c) > score(a) ? c : a);
   setTimeout(announce, 0);
@@ -909,7 +917,7 @@ function boomerang(s) {                                        // せんべい�
 
 function snapshot() {
   return {
-    type: "s", n: tick, state, time, result, intro: +Math.max(0, intro).toFixed(2), best: state === "result" && result ? best : null,
+    type: "s", n: tick, state, time, result, intro: +Math.max(0, intro).toFixed(2), best: state === "result" && result ? best : null, ...(state === "result" && result && stars ? { stars } : {}),
     event: event && [event.kind, Math.ceil(event.t), Math.round(event.y || 0), event.done ? 1 : 0],
     chars: slots.map((c) => {
       const p = c.player && clients.get(c.player);
