@@ -149,6 +149,7 @@
   #cards, #arms, #subs { display: grid; grid-template-columns: repeat(auto-fill, minmax(222px, 1fr)); gap: 12px; } #worn { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
   .card { background: #fff; border: 3px solid var(--ink); border-radius: 18px; padding: 12px 14px; font-size: 13px; line-height: 1.55; display: flex; flex-direction: column; } .card.mine { background: #fff6c9; }
   .card b { font-size: 18px; } .card .kind { color: #6a6d84; } .card .own { margin-top: auto; padding-top: 10px; color: #7a5200; } .card > button { margin-top: auto; width: 100%; } .card > button:not(:first-child) { margin-top: auto; } .card .gap { height: 10px; flex: none; }
+  .card .pic { width: 100%; height: 96px; object-fit: contain; margin: 0 0 4px; } .choices button:has(.pic) { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 128px; padding: 8px 6px; border-radius: 16px; font-size: 13px; line-height: 1.25; } .choices .pic { width: 100%; height: 58px; object-fit: contain; }
   .card button { font-size: 13px; padding: 4px 8px; white-space: pre-line; } .card .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 8px; } .card .row.buy { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: auto; padding-top: 10px; } .card .row.buy button { border-radius: 12px; line-height: 1.35; padding: 4px 2px; } .card .row span { flex: 1 0 100%; }
   /* 右上の小さいボタン。試合中だけ、地図とぶつからないように右下へ */
   #corner { position: fixed; right: 14px; top: 15px; z-index: 8; display: flex; gap: 8px; } #corner button { font-size: 13px; padding: 6px 14px; white-space: nowrap; } .page:not([hidden]) ~ #corner #install, .page:not([hidden]) ~ #corner #full { display: none; } #install, #corner #update { background: var(--hi); } body.fighting #corner { top: auto; bottom: 14px; } body.fighting #update { display: none; }
@@ -497,35 +498,170 @@ function cornModel() {                       // 粒の形の頭に紺の台と�
   for (const s of [-1, 1]) line(g, c, [[11, 22, s * 8], [12, 21, s * 3], [11.8, 19, s * 2], [11.5, 17, s * 3.5], [10.5, 17, s * 8]]);
   return g;
 }
-function gunModel(w, team) {
-  const g = new THREE.Group(), c = COLOR[team];
-  const cyl = (r, len, color, x, y, z, axis) => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 12), lambert(color));
-    if (axis === "x") m.rotation.z = Math.PI / 2; else if (axis === "z") m.rotation.x = Math.PI / 2;
-    m.position.set(x, y, z); g.add(m);
+// ---------- 武器の形 ----------
+// 部品を1つの形にまとめて、色は頂点に持たせる（1本につき、本体とふちどりの2回だけで描ける）。向きは +x が前
+const gunMat = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 70, specular: "#4a4a4a" }), gunRim = new THREE.MeshBasicMaterial({ color: "#1d2340", side: THREE.BackSide });
+const WOOD = "#d9a066", DARK = "#8a5a34", NAVY = "#1d2340", STEEL = "#aab4c8", CREAM = "#fff6e0", NORI = "#23402c", PINK = "#ff9fc0", GREEN = "#8fc97a", GOLD = "#f2c14e";
+const tint = (c, to, k) => "#" + new THREE.Color(c).lerp(new THREE.Color(to), k).getHexString();
+const gunMade = new Map();
+function kit3d() {
+  const solid = [[], [], []], edge = [];
+  const put = (geo, color, at, rot, thin) => {
+    const g = geo.index ? geo.toNonIndexed() : geo, m = new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new THREE.Vector3(1, 1, 1)), rgb = new THREE.Color(color);
+    const line = g.clone(), p = line.attributes.position, n = line.attributes.normal; g.computeBoundingBox();
+    const size = g.boundingBox.getSize(new THREE.Vector3()), mid = g.boundingBox.getCenter(new THREE.Vector3()), w = 0.75;
+    for (let i = 0; i < p.count; i++)                           // ふちどり：かたまりは少し大きく、ひもや輪は外へ太らせる
+      thin ? p.setXYZ(i, p.getX(i) + n.getX(i) * w, p.getY(i) + n.getY(i) * w, p.getZ(i) + n.getZ(i) * w)
+        : p.setXYZ(i, mid.x + (p.getX(i) - mid.x) * (1 + 2 * w / size.x), mid.y + (p.getY(i) - mid.y) * (1 + 2 * w / size.y), mid.z + (p.getZ(i) - mid.z) * (1 + 2 * w / size.z));
+    const real = g.clone().applyMatrix4(m); line.applyMatrix4(m);
+    solid[0].push(...real.attributes.position.array); solid[1].push(...real.attributes.normal.array);
+    for (let i = 0; i < p.count; i++) solid[2].push(rgb.r, rgb.g, rgb.b);
+    edge.push(...line.attributes.position.array);
   };
-  if (w === 5) { cyl(2.2, 50, c, 24, 17, 13, "x"); cyl(3.4, 10, "#1d2340", 6, 17, 13, "x"); cyl(2.6, 13, "#1d2340", 11, 23, 13, "x"); cyl(2.7, 1, "#8ad0ff", 18, 23, 13, "x"); }
-  else if (w === 6) { cyl(1.8, 14, "#8d7760", 12, 15, 13, "x"); cyl(8, 4, c, 21, 16, 13, "x"); cyl(6, 1, "#ffffff", 23.5, 16, 13, "x"); }
-  else if (w === 7) { ball(g, c, 7, 6, 8, 12, 16, 13); for (const k of [-5, 0, 5]) cyl(1.5, 13, c, 22, 17, 13 + k, "x"); }
-  else if (w === 8) { cyl(8, 80, "#d9a066", 26, 9, 0, "z"); for (const k of [-36, 36]) cyl(8.5, 9, c, 26, 9, k, "z"); cyl(1.6, 22, "#8d7760", 14, 15, 12, "x"); }
-  else if (w === 9) { cyl(1.2, 18, "#8d7760", 14, 16, 13, "x"); ball(g, "#ff8fb8", 7, 5, 7, 25, 16, 13); ball(g, c, 5, 5, 5, 25, 21, 13); }
-  else if (w === 10 && team === 1) { cyl(8, 24, "#7a3fb0", 8, 33, 0, "x"); for (const [y, z] of [[29, -4], [29, 4], [37, -4], [37, 4]]) ball(g, "#ffffff", 4.5, 4.5, 4.5, 21, y, z); }
-  else if (w === 10) { cyl(2, 34, "#7a3fb0", 16, 17, 14, "x"); ball(g, "#1d2340", 8, 5, 5, 36, 17, 14); ball(g, "#1d2340", 8, 5, 5, -4, 17, 14); }
-  else if (w === 11) { for (const k of [-2.6, 2.6]) cyl(1.8, 24, c, 16, 17, 13 + k, "x"); cyl(3.6, 9, "#1d2340", 5, 17, 13, "x"); }
-  else if (w === 12) { cyl(11, 3, "#c98a45", 22, 17, 13); cyl(8, 3.6, "#e0a860", 22, 17, 13); box(9, 4.4, 9, "#23402c", 22, 17, 13, g); cyl(11.4, 1.2, c, 22, 17, 13); }
-  else if (w === 13) { cyl(6.5, 12, c, 10, 17, 13, "x"); for (let k = 0; k < 6; k++) cyl(1.5, 20, "#5b6276", 24, 17 + Math.sin(k * 1.047) * 4, 13 + Math.cos(k * 1.047) * 4, "x"); cyl(6, 2, "#1d2340", 30, 17, 13, "x"); }
-  else if (w === 14) { cyl(1.2, 34, "#8d7760", 18, 17, 13, "x"); ["#ff9fc0", "#ffffff", "#8fc97a"].forEach((k, i) => ball(g, k, 5, 5, 5, 16 + i * 9, 17, 13)); cyl(2.6, 6, c, 5, 17, 13, "x"); }
-  else if (w === 15) { cyl(7, 26, "#b5482f", 12, 24, 9, "x"); cyl(7.4, 4, c, 23, 24, 9, "x"); cyl(7.4, 4, c, 2, 24, 9, "x"); cyl(5, 1, "#1d2340", 25.4, 24, 9, "x"); }
-  else if (w === 16) { cyl(1.8, 34, "#8d7760", 18, 20, 13, "x"); cyl(8, 30, "#d9a066", 34, 20, 13); cyl(8.4, 4, c, 34, 8, 13); cyl(8.4, 4, c, 34, 32, 13); }
-  else if (w === 17) { cyl(1.1, 62, "#a8794a", 30, 17, 13, "x"); ["#ffffff", c, "#8fc97a"].forEach((k, i) => ball(g, k, 5.5, 5.5, 5.5, 28 + i * 9, 17, 13)); }
-  else if (w === 0) { ball(g, c, 6, 5, 6, 14, 15, 13); cyl(1.6, 12, c, 22, 17, 13, "x"); }
-  else if (w === 1) { cyl(5, 36, "#d9a066", 22, 6, 0, "z"); cyl(1.2, 18, "#8d7760", 16, 12, 12, "x"); }
-  else if (w === 2) { cyl(2.2, 38, c, 18, 17, 13, "x"); cyl(3.4, 8, "#1d2340", 6, 17, 13, "x"); }
-  else if (w === 3) { cyl(1.2, 18, "#8d7760", 14, 16, 13, "x"); ball(g, c, 7, 5, 7, 25, 16, 13); }
-  else if (team === 1) { cyl(7, 24, "#1d2340", 8, 33, 0, "x"); ball(g, "#ffffff", 8, 8, 8, 21, 33, 0); }
-  else { cyl(2, 26, "#8d7760", 18, 17, 14, "x"); ball(g, "#1d2340", 8, 5, 5, 34, 17, 14); }
-  return g;
+  const X_ = [0, 0, -Math.PI / 2], sum = (a, b) => a.map((v, i) => v + (b?.[i] || 0));
+  const t = {
+    put,
+    // 回転体。pts は [前への位置, 太さ] の列。前(+x)を向く。rot は追加のかたむき
+    spin: (pts, color, at, rot = X_) => put(new THREE.LatheGeometry(pts.map(([x, r]) => new THREE.Vector2(r, x)), 20), color, at, rot),
+    rod: (r, len, color, at, rot = X_, r2 = r) => put(new THREE.CylinderGeometry(r2, r, len, 14), color, at, rot),
+    ball: (r, color, at, s = [1, 1, 1]) => put(new THREE.SphereGeometry(r, 16, 12).scale(...s), color, at, [0, 0, 0]),
+    ring: (r, w, color, at, rot = [0, Math.PI / 2, 0]) => put(new THREE.TorusGeometry(r, w, 8, 22), color, at, rot, true),
+    tube: (pts, r, color) => put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), 18, r, 9), color, [0, 0, 0], [0, 0, 0], true),
+    box: (w, h, d, color, at, rot = [0, 0, 0]) => {            // 角のまるい箱
+      const r = Math.min(w, h) * 0.25, a = w / 2 - r, b = h / 2 - r, s = new THREE.Shape(); s.moveTo(-a, -b - r); s.lineTo(a, -b - r); s.quadraticCurveTo(a + r, -b - r, a + r, -b); s.lineTo(a + r, b); s.quadraticCurveTo(a + r, b + r, a, b + r); s.lineTo(-a, b + r); s.quadraticCurveTo(-a - r, b + r, -a - r, b); s.lineTo(-a - r, -b); s.quadraticCurveTo(-a - r, -b - r, -a, -b - r);
+      put(new THREE.ExtrudeGeometry(s, { depth: d - 1, bevelThickness: 0.5, bevelSize: 0.4, bevelSegments: 2, curveSegments: 5 }).translate(0, 0, -(d - 1) / 2), color, at, rot);
+    },
+    hand: (x, y, z) => t.ball(4, "#ffffff", [x, y, z]),
+    done() {
+      const g = new THREE.BufferGeometry(), e = new THREE.BufferGeometry();
+      ["position", "normal", "color"].forEach((k, i) => g.setAttribute(k, new THREE.Float32BufferAttribute(solid[i], 3))); e.setAttribute("position", new THREE.Float32BufferAttribute(edge, 3)); return [g, e];
+    },
+  };
+  return t;
 }
+// きゅうす：バシャバシャの仲間の本体
+function pot(t, c, x, y, z, k = 1) {
+  t.spin([[-9 * k, 0], [-8.6 * k, 5 * k], [-6 * k, 8.4 * k], [-1 * k, 9.6 * k], [4 * k, 8 * k], [6.4 * k, 5 * k], [6.8 * k, 0]], c, [x, y, z], [0, 0, 0]);
+  t.spin([[-1.6 * k, 9.9 * k], [0.8 * k, 9.7 * k]], CREAM, [x, y, z], [0, 0, 0]);
+  t.spin([[0, 5.6 * k], [1.6 * k, 5 * k], [2.6 * k, 2 * k], [2.8 * k, 0]], tint(c, NAVY, 0.35), [x, y + 6 * k, z], [0, 0, 0]);
+  t.ball(1.9 * k, CREAM, [x, y + 10 * k, z]);
+  t.spin([[0, 1.7 * k], [3 * k, 2.6 * k], [9 * k, 2.9 * k], [11 * k, 2.2 * k], [11.4 * k, 0]], DARK, [x - 5 * k, y + 0.5, z + 6 * k], [Math.PI / 2, 0, 0.7]);   // 横に出た持ち手
+}
+// しましまのストロー。a から len のびる
+function straw(t, c, x, y, z, len, r) {
+  const n = Math.round(len / 5); for (let i = 0; i < n; i++) t.rod(r, len / n, i % 2 ? CREAM : c, [x + (i + 0.5) * len / n, y, z]);
+  t.ring(r, 0.8, c, [x + len, y, z]);
+}
+// 飲みもののコップ。色水が入っている
+function cup(t, c, x, y, z, k = 1) {
+  t.spin([[-8 * k, 0], [-8 * k, 4.6 * k], [2 * k, 6 * k]], c, [x, y, z], [0, 0, 0]);
+  t.spin([[2 * k, 6 * k], [6 * k, 6.5 * k], [6 * k, 0]], CREAM, [x, y, z], [0, 0, 0]);
+  t.spin([[6 * k, 7.1 * k], [7.6 * k, 6.9 * k], [9.6 * k, 4 * k], [9.8 * k, 0]], tint(c, "#ffffff", 0.6), [x, y, z], [0, 0, 0]);
+}
+function dango(t, x, y, z, r, colors, gap) {
+  colors.forEach((k, i) => t.ball(r, k, [x + i * gap, y, z], [0.95, 1, 1]));
+  t.ball(r * 0.28, "#ffffff", [x + gap * (colors.length - 1) + r * 0.3, y + r * 0.72, z + r * 0.5]);
+}
+const GUNS = {
+  0: (t, c) => { pot(t, c, 13, 17, 14); t.tube([[19, 16, 14], [25, 16, 14], [29, 20, 14], [34, 22, 14]], 2.6, c); t.ring(2.6, 1, CREAM, [34, 22, 14], [0, Math.PI / 2, 0.3]); t.hand(6, 17, 21); },
+  6: (t, c) => {
+    pot(t, c, 12, 17, 14); t.tube([[18, 17, 14], [24, 18, 14], [27, 18, 14]], 2.4, STEEL);
+    t.spin([[0, 2.4], [3, 4], [7, 10], [9.5, 10.6]], c, [26, 18, 14]); t.spin([[0, 10], [1.6, 9.4], [2, 0]], CREAM, [35, 18, 14]);
+    for (let i = 0; i < 9; i++) { const a = i * 0.785, r = i > 7 ? 0 : 5.8; t.ball(1.1, NAVY, [37, 18 + Math.sin(a) * r, 14 + Math.cos(a) * r]); } t.hand(5, 17, 21);
+  },
+  7: (t, c) => {
+    pot(t, c, 11, 17, 14, 1.05); t.box(5, 7, 18, tint(c, NAVY, 0.35), [20, 17, 14]);
+    for (const k of [-1, 0, 1]) { t.tube([[21, 17, 14 + k * 5.5], [27, 17.5, 14 + k * 7], [34, 20, 14 + k * 10]], 2.2, c); t.ring(2.2, 0.9, CREAM, [34, 20, 14 + k * 10], [0, Math.PI / 2 - k * 0.35, 0]); } t.hand(4, 17, 22);
+  },
+  1: (t, c) => pin(t, c, 22, 6, 38, 5.4), 8: (t, c) => pin(t, c, 26, 9, 82, 8.6),
+  2: (t, c) => { cup(t, c, 9, 14, 14, 0.9); straw(t, c, 9, 24, 14, 32, 2.4); for (let i = 0; i < 4; i++) t.ring(2.5, 0.8, tint(c, NAVY, 0.3), [12 + i * 2, 24, 14]); t.rod(1.6, 6, NAVY, [9, 21, 14], [0, 0, 0]); t.hand(3, 17, 20); },
+  5: (t, c) => {
+    cup(t, c, 7, 12, 14, 0.85); straw(t, c, 5, 21, 14, 50, 2.3); t.spin([[0, 3.2], [9, 3.6], [10, 0]], NAVY, [4, 21, 14]);
+    t.spin([[0, 0], [0, 3.2], [3, 2.6], [11, 2.6], [15, 4], [17, 4]], NAVY, [8, 28.5, 14]); t.ring(3.9, 0.7, GOLD, [25, 28.5, 14]); t.ball(3.5, "#8ad0ff", [24.4, 28.5, 14], [0.35, 1, 1]);
+    for (const x of [13, 20]) t.box(2, 6, 2, GOLD, [x, 25, 14]); for (const k of [-1, 1]) t.tube([[42, 20, 14], [45, 13, 14 + k * 4], [47, 8, 14 + k * 7]], 0.9, STEEL); t.hand(2, 17, 20);
+  },
+  11: (t, c) => { cup(t, c, 9, 12, 14, 0.85); t.box(11, 8, 12, NAVY, [12, 22, 14]); t.box(5, 2, 9, GOLD, [12, 26.6, 14]); for (const k of [-3.2, 3.2]) straw(t, c, 16, 22, 14 + k, 20, 2); t.hand(4, 19, 21); },
+  3: (t, c) => ladle(t, c), 9: (t, c) => { ladle(t, PINK, true); for (let i = 0; i < 6; i++) t.ring(3, 0.8, STEEL, [8 + i * 2.2, 16.5 + i * 0.1, 14]); t.ball(5.6, c, [31, 23, 14]); t.ball(1.5, "#ffffff", [32, 27.4, 16.6]); },
+  4: (t, c, team) => team === 1 ? mortar(t, WOOD, c, 1) : pen(t, c, "#a8794a", false),
+  10: (t, c, team) => team === 1 ? mortar(t, "#7a3fb0", GOLD, 4) : pen(t, c, "#7a3fb0", true),
+  12: (t, c) => {
+    const F = [Math.PI / 2, 0, 0];
+    t.spin([[-1.6, 0], [-1.6, 11.6], [0, 12.6], [1.6, 11.6], [1.6, 0]], "#c98a45", [24, 19, 14], F); t.spin([[-2.2, 0], [-2.2, 8.6], [2.2, 8.6], [2.2, 0]], "#e6ad66", [24, 19, 14], F);
+    t.ring(12.6, 1.1, c, [24, 19, 14], [0, 0, 0]); t.box(8, 13, 5.4, NORI, [24, 13, 14]);
+    for (const [x, y] of [[18, 23], [23, 26.4], [29, 24], [31, 18], [17, 17]]) for (const z of [11.6, 16.4]) t.ball(0.9, CREAM, [x, y, z]); t.hand(12, 16, 15);
+  },
+  13: (t, c) => {
+    t.spin([[-6, 0], [-6, 5], [-4, 7.6], [6, 7.6], [8, 6.4], [8, 0]], c, [8, 18, 14]); t.ring(7.7, 1, GOLD, [12, 18, 14]); t.ring(7.7, 1, GOLD, [5, 18, 14]);
+    for (let k = 0; k < 6; k++) { const y = 18 + Math.sin(k * 1.047) * 4.6, z = 14 + Math.cos(k * 1.047) * 4.6; t.rod(1.6, 24, STEEL, [28, y, z]); t.ring(1.6, 0.6, NAVY, [40, y, z]); }
+    t.rod(6.8, 2.4, NAVY, [22, 18, 14]); t.rod(6.8, 2.4, NAVY, [35, 18, 14]);
+    t.spin([[-5, 4], [-3, 6], [4, 7]], "#ff6a5a", [8, 31, 14], [0, 0, 0]); for (const [x, z] of [[4, 12], [8, 18], [12, 13], [8, 10], [8, 14]]) t.ball(3.4, x === 8 ? "#fff3c4" : "#ffe08a", [x, x === 8 && z === 14 ? 38 : 35.6, z]);   // 上にのったポップコーン
+    t.tube([[4, 18, 22], [4, 18, 26], [4, 12, 26], [4, 12, 30]], 1.2, NAVY); t.hand(1, 14, 20);
+  },
+  14: (t, c) => {
+    t.spin([[-8, 0], [-8, 3], [-6, 4], [6, 4], [9, 5.4], [10, 5.4]], c, [10, 17, 14]); t.ring(5.4, 0.9, CREAM, [20, 17, 14]); t.box(3.5, 9, 4, DARK, [6, 11, 14], [0, 0, -0.25]);
+    t.rod(0.9, 40, WOOD, [28, 17, 14]); dango(t, 25, 17, 14, 5.6, [GREEN, "#ffffff", PINK], 9.6);
+    for (const k of [-1, 1]) { t.ball(1, NAVY, [47.4, 18.6, 14 + k * 2.4]); t.put(new THREE.ConeGeometry(3.4, 8, 3), GREEN, [8, 23, 14 + k * 4], [k * 0.5, 0, 0.9]); } t.hand(4, 11, 19);   // 先のだんごには目がある
+  },
+  15: (t, c) => {
+    t.spin([[-14, 0], [-14, 7.4], [-6, 7], [-5, 7.8], [-4, 7], [5, 7], [6, 7.8], [7, 7], [14, 7.6], [15, 7.6], [15, 5.6], [4, 5.4]], "#5f9e55", [14, 26, 10]);
+    for (const x of [3, 23]) for (const d of [-1.6, 0, 1.6]) t.ring(7.6, 0.9, d ? CREAM : c, [x + d, 26, 10]);
+    t.spin([[-4, 7.5], [4, 7.5]], CREAM, [13.6, 26, 10]); t.box(6, 6, 1.4, "#ff5f6d", [13.6, 26, 17.4]); t.rod(5.5, 0.8, NAVY, [20, 26, 10]);
+    t.tube([[0, 32, 10], [-3, 36, 10], [-1, 40, 10], [-4, 43, 10]], 0.8, CREAM); t.ball(2, "#ff9d2e", [-4, 44, 10]); t.ball(1, "#fff27a", [-4, 45.6, 11]); t.hand(12, 18, 15);
+  },
+  16: (t, c) => {
+    t.spin([[-20, 0], [-20, 1.8], [-18, 2.4], [16, 2], [18, 2]], WOOD, [18, 20, 14]); for (let i = 0; i < 4; i++) t.ring(2.3, 0.8, c, [1 + i * 2.2, 20, 14]);
+    t.spin([[-17, 0], [-17, 7.4], [-15, 8.6], [-6, 8.8], [-4, 7.4], [4, 7.4], [6, 8.8], [15, 8.6], [17, 7.4], [17, 0]], "#e2b27a", [36, 20, 14], [0, 0, 0]);
+    for (const y of [9, 31]) { t.ring(8.9, 1.1, c, [36, y, 14], [Math.PI / 2, 0, 0]); } t.spin([[-3, 0], [-3, 5], [0, 7.6], [2, 7.4]], "#ffffff", [36, 2.4, 14], [0, 0, 0]); t.ball(2.4, "#ffffff", [40, -0.6, 16]); t.hand(6, 20, 14);
+  },
+  17: (t, c) => {
+    t.spin([[-14, 0], [-14, 1.6], [40, 1.2], [47, 0]], "#c08a52", [18, 17, 14]); t.spin([[0, 2.4], [12, 2.4]], c, [0, 17, 14]); t.ring(2.4, 0.8, GOLD, [12, 17, 14]); t.spin([[0, 2], [1, 5.4], [2.4, 5.4], [3, 2]], GOLD, [13, 17, 14]);
+    dango(t, 27, 17, 14, 6.2, ["#ffffff", c, GREEN], 10.4); for (const [x, y, z] of [[26, 23, 13], [37, 23, 15], [47, 23, 13]]) t.ball(3, "#8a4a22", [x, y - 0.9, z], [1.3, 0.35, 1.2]); t.hand(5, 17, 14);   // みたらしのたれ
+  },
+};
+function pin(t, c, x, y, len, r) {                             // めんぼう。横むきの丸太に、色のついた布
+  const F = [Math.PI / 2, 0, 0], h = len / 2;
+  t.spin([[-h, 0], [-h, r * 0.8], [-h + 1.5, r], [h - 1.5, r], [h, r * 0.8], [h, 0]], WOOD, [x, y, 0], F);
+  t.spin([[-h * 0.55, r + 0.5], [h * 0.55, r + 0.5]], c, [x, y, 0], F); for (const k of [-1, 1]) { t.ring(r + 0.5, 0.8, CREAM, [x, y, k * h * 0.55], [0, 0, 0]); t.spin([[0, 2.4], [3, 1.8], [6, 2.6], [8, 2], [8.4, 0]], DARK, [x, y, k * h], [k * Math.PI / 2, 0, 0]); }
+  t.tube([[x, y, h + 5], [x - 9, y + 5, h * 0.7 + 5], [x - 12, y + 8, 12]], 1.3, STEEL); t.tube([[x, y, -h - 5], [x - 9, y + 5, -h * 0.7], [x - 12, y + 8, 12]], 1.3, STEEL);
+  t.spin([[0, 1.8], [8, 2.6], [10, 2.2], [10.4, 0]], DARK, [x - 11, y + 7.6, 12], [0, 0, 1.1]); t.hand(x - 15, y + 9.4, 12);
+}
+function ladle(t, c, spring) {                                 // おたま。中に色水が入っている
+  t.tube([[-4, 20, 14], [0, 17.5, 14], [12, 16.5, 14], [21, 17, 14], [24, 19, 14]], 1.5, spring ? CREAM : STEEL); t.ring(2.6, 0.9, spring ? CREAM : STEEL, [-6.4, 21, 14], [0, 0, 0]);
+  if (!spring) t.spin([[0, 2.4], [1, 2.8], [10, 2.6], [11, 2]], DARK, [0, 17.2, 14]);
+  t.spin([[-8.4, 0], [-8, 4], [-5.4, 7.6], [-1, 9.4], [0.6, 9.8], [0.6, 8.6], [-1, 8.2]], spring ? c : STEEL, [31, 22, 14], [0, 0, 0]); t.ring(9.4, 0.9, spring ? CREAM : c, [31, 22.6, 14], [Math.PI / 2, 0, 0]);
+  if (!spring) { t.spin([[0, 8.6], [1.4, 6], [2, 0]], c, [31, 21.4, 14], [0, 0, 0]); t.ball(1.6, "#ffffff", [28.6, 23, 17]); } t.hand(3, 17.2, 14);
+}
+function mortar(t, wood, band, n) {                            // もちもち砲：かついだ臼から、もちが顔を出す
+  t.spin([[-15, 0], [-15, 6], [-12, 8.4], [2, 8], [10, 10.4], [12, 10.4], [12, 7.6], [6, 7]], wood, [10, 34, 0]);
+  for (const [x, r] of [[0, 8.6], [8, 8.4], [21, 10.6]]) t.ring(r, 1.2, band, [x, 34, 0]);
+  if (n === 1) { t.ball(8, "#ffffff", [21, 34, 0]); t.ball(1.1, NAVY, [28.2, 35.6, -2.6]); t.ball(1.1, NAVY, [28.2, 35.6, 2.6]); }
+  else for (const [y, z] of [[-3.6, -3.6], [-3.6, 3.6], [3.6, -3.6], [3.6, 3.6]]) { t.ball(4.6, "#ffffff", [22, 34 + y, z]); t.ball(0.8, NAVY, [26.3, 34.8 + y, z - 1.3]); t.ball(0.8, NAVY, [26.3, 34.8 + y, z + 1.3]); }
+  t.box(12, 3, 7, DARK, [8, 25, 0]); t.box(3.5, 9, 3.5, DARK, [12, 23, 11], [0.5, 0, -0.2]); t.tube([[-6, 41, 0], [-8, 46, 0], [2, 46, 0], [4, 41, 0]], 1.2, NAVY); t.hand(12, 20, 13);
+}
+function pen(t, c, wood, both) {                               // 計算ふで：目もりのついた軸と、色をふくんだ穂先
+  t.spin([[-14, 0], [-14, 1.6], [-10, 2.2], [14, 2.6], [16, 2.6]], wood, [15, 18, 14]); for (let i = 0; i < 6; i++) t.ring(2.4, 0.5, i % 3 ? CREAM : GOLD, [6 + i * 3.4, 18, 14]);
+  const tip = (x, d) => {
+    const R = d > 0 ? undefined : [0, 0, Math.PI / 2];
+    t.spin([[-3, 2.6], [-1, 4.6], [2, 5], [3, 4.4]], GOLD, [x, 18, 14], R); t.spin([[0, 4.4], [4, 6.4], [9, 6], [12, 4.6]], CREAM, [x + 3 * d, 18, 14], R); t.spin([[0, 4.8], [4, 3.2], [9, 0.9], [11, 0]], c, [x + 14.6 * d, 18, 14], R);
+  };
+  tip(32, 1); if (both) tip(-1, -1); else { t.tube([[1, 18, 14], [-3, 15, 14], [-2, 11, 14], [1, 14, 14]], 0.8, "#ff5f6d"); } t.hand(16, 18, 14);
+}
+const gunParts = (w, team) => { const key = w + "/" + team; if (!gunMade.has(key)) { const t = kit3d(); GUNS[w](t, COLOR[team], team); gunMade.set(key, t.done()); } return gunMade.get(key); };
+const gunModel = (w, team) => { const [g, e] = gunParts(w, team); return [new THREE.Mesh(g, gunMat), new THREE.Mesh(e, gunRim)]; };
+// ショップと武器選びに出す、小さな絵。中身をぴったりおさめて描く
+const icons = new Map();
+function icon(key, make) {
+  if (icons.has(key)) return icons.get(key);
+  const N = 192, stage = new THREE.Scene(), o = new THREE.Group(); o.add(...make()); stage.add(o, new THREE.HemisphereLight("#ffffff", "#a09888", 2.4)); const lamp = new THREE.DirectionalLight("#ffffff", 1.6); lamp.position.set(-1, 3, 4); stage.add(lamp);
+  o.rotation.set(0.28, -0.42, 0); o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o, true), m = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()), r = Math.max(s.x / 2, s.y / 2 * 1.5) * 1.06;
+  const cam = new THREE.OrthographicCamera(-r, r, r / 1.5, -r / 1.5, 1, 1000); cam.position.set(m.x, m.y, m.z + 400); cam.lookAt(m);
+  const w = N * 1.5, target = new THREE.WebGLRenderTarget(w, N, { samples: 4 }), px = new Uint8Array(w * N * 4), old = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha();
+  renderer.setRenderTarget(target); renderer.setClearColor("#000000", 0); renderer.clear(); renderer.render(stage, cam); renderer.readRenderTargetPixels(target, 0, 0, w, N, px); renderer.setRenderTarget(null); renderer.setClearColor(old, alpha); target.dispose();
+  const cv = document.createElement("canvas"); cv.width = w; cv.height = N; const c = cv.getContext("2d"), img = c.createImageData(w, N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < w; x++) { const i = ((N - 1 - y) * w + x) * 4, k = (y * w + x) * 4, a = px[i + 3] / 255 || 1; for (let j = 0; j < 3; j++) img.data[k + j] = 255 * Math.min(1, px[i + j] / 255 / a) ** (1 / 2.2); img.data[k + 3] = px[i + 3]; }
+  c.putImageData(img, 0, 0); const url = cv.toDataURL(); icons.set(key, url); return url;
+}
+const picture = (type, id) => { const e = document.createElement("img"), team = me.slot >= HALF || teamNo === 2 ? 2 : 1; e.className = "pic"; e.alt = ""; e.src = type === "arm" ? icon("a" + id + team, () => gunModel(id, team)) : icon("s" + id + team, () => gearModel(id, team)); return e; };
 function label(wide = 256) {
   const cv = document.createElement("canvas"); cv.width = wide; cv.height = 64;
   const tex = new THREE.CanvasTexture(cv);
@@ -542,7 +678,7 @@ function label(wide = 256) {
 }
 function actor(team) {
   const root = new THREE.Group(), model = team === 1 ? mochiModel() : cornModel();
-  const tag = label(), guns = ARMS.map((_, w) => gunModel(w, team));
+  const tag = label(), gun = new THREE.Group();
   const spin = new THREE.Group(); spin.position.y = 18; model.position.y = -18; spin.add(model);
   const big = ball(root, COLOR[1], 30, 30, 30, 0, 30, 0, lambert("#ffffff"));   // ころころ中の大玉
   for (const [dx, dy, dz] of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0]]) ball(big, COLOR[1], .14, .14, .14, dx, dy, dz);
@@ -562,8 +698,8 @@ function actor(team) {
   });
   const bar = hpBar(root, 41);
   const speech = label(1024); speech.position.y = 68; speech.visible = false;
-  root.add(spin, tag, ring, aura, speech, ...guns); scene.add(root);
-  return { root, spin, model, tag, guns, big, ring, aura, speech, stains, bar, hp: 100, hit: 0, sayT: 0, spark: 0, team, x: 0, y: 0, z: 0, aim: 0, first: true };
+  root.add(spin, tag, ring, aura, speech, gun); scene.add(root);
+  return { root, spin, model, tag, gun, armed: -1, big, ring, aura, speech, stains, bar, hp: 100, hit: 0, sayT: 0, spark: 0, team, x: 0, y: 0, z: 0, aim: 0, first: true };
 }
 // 1チーム n 人分のキャラ。足りない分だけ作り、ふつうの対戦とメガバトルで使い回す
 const made = [null, [], []];
@@ -961,6 +1097,93 @@ function burst(x, z, color, n, size, speed) {
     add(m, 0.8, (e, dt) => { v.y -= 500 * dt; m.position.addScaledVector(v, dt); m.material.opacity = e.life / e.max; });
   }
 }
+// 水しぶき。しずく・水の王冠・床に広がる水あとを、それぞれ1つの形でまとめて描き、古いものから使い回す（どれだけ撃っても重くならない）
+const FEW = matchMedia("(pointer: coarse)").matches, white = new THREE.Color("#ffffff"), navy = new THREE.Color("#1d2340"), hue = new THREE.Color();
+const waterMat = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 140, specular: "#ffffff", side: THREE.DoubleSide });
+// 形の各点に明るさをつける。shade(x, y, z) は 0（こい）〜1（白く光る）
+function shaded(geo, shade) {
+  const p = geo.attributes.position, c = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) c.fill(shade(p.getX(i), p.getY(i), p.getZ(i)), i * 3, i * 3 + 3);
+  geo.setAttribute("color", new THREE.BufferAttribute(c, 3)); return geo;
+}
+// しずく：進む方(+y)が丸く、うしろは細い尾
+const tearGeo = shaded(new THREE.LatheGeometry([[0, -2.6], [0.12, -2], [0.3, -1.3], [0.62, -0.55], [0.92, 0.05], [1, 0.42], [0.86, 0.86], [0.5, 1.2], [0, 1.32]].map(([r, y]) => new THREE.Vector2(r, y)), 9), (x, y) => 0.72 + 0.28 * Math.max(0, Math.min(1, (y + 1.6) / 2.4)));
+// 王冠：ふちが波うって、先が外へひらく水のかべ
+const crownGeo = (() => {
+  const N = 40, pos = [], idx = [];
+  for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2, tall = 0.55 + 0.45 * Math.max(0, Math.cos(a * 9)) ** 1.5 + 0.12 * Math.sin(a * 4); for (const [r, y] of [[0.86, 0], [0.92, 0.35], [1.04, 0.72], [1.22, 1]]) pos.push(Math.cos(a) * r, y * tall, Math.sin(a) * r); }
+  for (let i = 0; i < N; i++) for (let j = 0; j < 3; j++) { const k = i * 4 + j; idx.push(k, k + 1, k + 4, k + 1, k + 5, k + 4); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return shaded(g, (x, y) => 0.76 + 0.24 * Math.min(1, y * 1.3));
+})();
+// 水あと：指のようにのびた、でこぼこの形。まん中が少しもり上がっている
+const splatGeo = (() => {
+  const N = 48, pos = [0, 0.12, 0], idx = [], long = [1, 0.75, 0.9, 0.7, 1.1, 0.8, 0.95, 0.72, 0.86];
+  for (const [k, y] of [[0.55, 0.11], [1, 0]]) for (let i = 0; i < N; i++) { const f = i / N * 9, n = Math.floor(f), w = Math.sin((f - n) * Math.PI) ** 0.8, a = i / N * Math.PI * 2, r = (0.68 + 0.36 * w * long[n]) * k; pos.push(Math.cos(a) * r, y, Math.sin(a) * r); }
+  for (let i = 0; i < N; i++) { const j = (i + 1) % N, a = 1 + i, b = 1 + j, c = 1 + N + i, d = 1 + N + j; idx.push(0, b, a, a, b, c, b, d, c); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); for (let i = 0; i < g.attributes.normal.count; i++) g.attributes.normal.setXYZ(i, 0, 1, 0); return shaded(g, (x, y) => 0.9 + y * 0.8);
+})();
+const flatMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+const many = (geo, n, mat = waterMat) => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.setColorAt(0, hue); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < n; i++) m.setMatrixAt(i, new THREE.Matrix4().makeScale(0, 0, 0)); scene.add(m); return { m, n, at: 0, list: Array.from({ length: n }, () => ({ life: 0, off: true })) }; };
+const drop = many(tearGeo, FEW ? 500 : 1500), crown = many(crownGeo, FEW ? 30 : 70), splat = many(splatGeo, FEW ? 90 : 260, flatMat);
+function emit(pool, o, color, light = 0) {
+  const i = pool.at; pool.at = (i + 1) % pool.n; o.life = o.max; o.off = false; pool.list[i] = o;
+  hue.set(color); light > 0 ? hue.lerp(white, light) : light < 0 && hue.lerp(navy, -light); if (pool !== splat) hue.multiplyScalar(1.35); pool.m.setColorAt(i, hue); pool.m.instanceColor.needsUpdate = true; pool.busy = true;
+}
+const sprayAt = new THREE.Vector3(), nearby = (x, y, z) => { const d = camera.position.distanceTo(sprayAt.set(x, y, z)); return d < 500 ? 1 : d < 1000 ? 0.5 : d < 1500 ? 0.25 : 0; };
+const shadeOf = () => { const r = Math.random(); return r < 0.15 ? 0.34 : r < 0.4 ? 0.15 : r > 0.85 ? -0.14 : 0; };
+// n つぶを上と外へはね上げる。大きなかたまり少しと、細かいつぶたくさん。ときどき、同じ方へ大小がつらなって、糸を引く
+function spray(x, y, z, color, n, speed, ax = 0, az = 0) {
+  n = Math.round(n * nearby(x, y, z) + Math.random() * 0.5);
+  while (n > 0) {
+    const a = Math.random() * Math.PI * 2, out = speed * (0.3 + Math.random() * 0.8), up = speed * (0.6 + Math.random() * 1.2), string = n > 3 && Math.random() < 0.4 ? 4 : 1, light = shadeOf(), big = Math.random() < 0.16 ? 1.7 : 1, life = 0.32 + Math.random() * 0.28;
+    for (let i = 0; i < string; i++, n--) {
+      const k = 1 - i * 0.17;                                  // 先頭が速くて大きい。うしろほど、おそくて小さい
+      emit(drop, { x, y, z, vx: (Math.cos(a) * out + ax) * k, vy: up * k, vz: (Math.sin(a) * out + az) * k, max: life * (1 - i * 0.08), r: (0.8 + Math.random() * 1.3) * big * (string > 1 ? 1.25 - i * 0.27 : 1), fall: null }, color, light);
+    }
+  }
+}
+// 軌道からまっすぐ落ちる小さなしぶき。床に着くと、game.js がそこを塗る
+function dripAt(x, y, z, color) {
+  if (Math.random() > nearby(x, y, z) * 1.4) return;
+  const h = y - ground(x + W / 2, z + H / 2); if (h < 1 || h > 300 || !Stage.onFloor(x + W / 2, z + H / 2)) return;
+  const big = Math.random(), r = big < 0.12 ? 2.6 : big < 0.4 ? 1.8 : 1.1; emit(drop, { x, y, z, vx: 0, vy: -10, vz: 0, r, fall: color, max: Math.sqrt(2 * h / Stage.DRIP) + 0.02 }, color, shadeOf());
+}
+// 床に着いた水。水あとが広がり、大きければ王冠のように立ち上がる
+function ripple(x, y, z, color, r) {
+  if (!nearby(x, y, z)) return;
+  emit(splat, { x, y, z, r, turn: Math.random() * 7, max: 0.28 + Math.min(0.3, r * 0.008) }, color, 0.05);
+  if (r > 12) emit(crown, { x, y, z, r: r * 0.55, turn: Math.random() * 7, tall: 5 + r * 0.42, max: 0.26 + Math.min(0.14, r * 0.003) }, color, 0.12);
+}
+const dropM = new THREE.Matrix4(), dropQ = new THREE.Quaternion(), dropV = new THREE.Vector3(), dropS = new THREE.Vector3(), dropP = new THREE.Vector3(), upward = new THREE.Vector3(0, 1, 0);
+function moveSpray(dt) {
+  const each = (pool, draw) => {
+    if (!pool.busy) return; let alive = false;
+    pool.list.forEach((o, i) => { if (o.off) return; o.life -= dt; if (o.life <= 0) { o.off = true; dropM.makeScale(0, 0, 0); if (o.fall) landing.push(o); } else { alive = true; draw(o, 1 - o.life / o.max); } pool.m.setMatrixAt(i, dropM); });
+    pool.m.instanceMatrix.needsUpdate = true; pool.busy = alive;
+  }, landing = [];
+  each(drop, (o, f) => {
+    o.vy -= (o.fall ? Stage.DRIP : 620) * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt;
+    const sp = Math.hypot(o.vx, o.vy, o.vz) || 1, r = o.r * (o.fall ? 1 : Math.min(1, (1 - f) * 2.2)), long = 0.7 + Math.min(1.5, sp / 190);   // 速いほど、細長くのびる
+    dropM.compose(dropP.set(o.x, o.y, o.z), dropQ.setFromUnitVectors(upward, dropV.set(o.vx / sp, o.vy / sp, o.vz / sp)), dropS.set(r / Math.sqrt(long), r * long, r / Math.sqrt(long)));
+  });
+  each(crown, (o, f) => { const w = o.r * (0.45 + 0.75 * Math.sqrt(f)); dropM.compose(dropP.set(o.x, o.y + 0.5, o.z), dropQ.setFromAxisAngle(upward, o.turn), dropS.set(w, o.tall * Math.sin(Math.PI * Math.min(1, f * 0.9 + 0.1)) + 0.01, w)); });
+  each(splat, (o, f) => { const w = o.r * Math.min(1, 0.35 + f * 3.2); dropM.compose(dropP.set(o.x, o.y + 1, o.z), dropQ.setFromAxisAngle(upward, o.turn), dropS.set(w, w * 0.8 * (1 - f) + 0.01, w)); });
+  for (const o of landing) { const y = ground(o.x + W / 2, o.z + H / 2); ripple(o.x, y, o.z, o.fall, 5 + o.r * 2.6); if (o.r > 1.5) spray(o.x, y + 1, o.z, o.fall, o.r, 45); }
+}
+// 消えた弾が、どこに当たったか。最後に見えた所から、進んでいた方へさがす
+function landed(f, s) {
+  const p = f.at, sp = f.v.length(); if (f.disc || p.y < -60) return;
+  if (sp > 1) for (let i = 0; i < 12; i++) {
+    const x = p.x + W / 2, y = p.z + H / 2, low = ground(x, y);
+    if (p.y <= low + 2 && p.y > low - 60) { if (!Stage.onFloor(x, y)) return; p.y = low + 1; break; }
+    if (!Stage.beyond(x, y) && Stage.blocked(x, y, p.y)) { p.addScaledVector(f.v, -0.02); break; }
+    if (s.chars.some((c, n) => (n < HALF ? 1 : 2) !== f.team && !c[3] && Math.hypot(c[0] - x, c[1] - y) < 22 && Math.abs(c[14] + 16 - p.y) < 26)) break;
+    p.addScaledVector(f.v, 0.008);
+  }
+  const x = p.x + W / 2, y = p.z + H / 2, big = f.size > 12, on = Stage.onFloor(x, y) && p.y < ground(x, y) + 8;
+  spray(p.x, p.y + 2, p.z, COLOR[f.team], 4 + f.size * 0.9, big ? 190 : 95 + f.size * 6, f.v.x * 0.12, f.v.z * 0.12);
+  if (on) ripple(p.x, ground(x, y), p.z, COLOR[f.team], big ? 60 : 9 + f.size * 1.6);
+}
 // たおした場所に、光の柱・広がる輪・色とりどりの粒を出す。big は自分がたおしたとき
 const pillarGeo = new THREE.CylinderGeometry(1, 1, 1, 20, 1, true).translate(0, 0.5, 0), waveGeo = new THREE.RingGeometry(0.8, 1, 48).rotateX(-Math.PI / 2);
 function fireworks(x, y, color, big) {
@@ -1095,6 +1318,7 @@ function effect([kind, a, b, c, d, t, u, v]) {
     burst(X(actors[a].x), Z(actors[a].y), "#fff27a", 24, 5, 260);
     notice(row); return;
   }
+  if (kind === "sweep") for (let i = 0; i < 9; i++) { const arm = Stage.arm(t, d), q = c + (Math.random() - 0.5) * 2 * arm.half, r = arm.reach * (0.4 + Math.random() * 0.6); spray(X(a + Math.cos(q) * r), ground(a, b) + 8, Z(b + Math.sin(q) * r), COLOR[d], 3, 85, Math.cos(q) * 50, Math.sin(q) * 50); }
   if (kind === "break") {
     burst(X(a), Z(b), "#ff9d2e", 26, 6, 220); burst(X(a), Z(b), "#1d2340", 12, 5, 170);
     const row = document.createElement("div"); row.textContent = "計算された機械 がこわれた！";
@@ -1103,13 +1327,16 @@ function effect([kind, a, b, c, d, t, u, v]) {
   if (kind === "boom") {
     const m = new THREE.Mesh(sphere, glow(COLOR[d]));
     m.position.set(X(a), 10 + ground(a, b), Z(b));
+    spray(X(a), 12 + ground(a, b), Z(b), COLOR[d], 46, 230); ripple(X(a), ground(a, b), Z(b), COLOR[d], c);
     add(m, 0.5, (e) => { m.scale.setScalar(c * (1.15 - e.life / e.max * 0.9)); m.material.opacity = e.life / e.max; });
     burst(X(a), Z(b), COLOR[d], 30, 7, 230); burst(X(a), Z(b), "#ffffff", 12, 6, 180);
     shake = 0.35;
-  } else if (kind === "splash") burst(X(a), Z(b), COLOR[d], 10, 3, 120);
+  } else if (kind === "splash") { spray(X(a), 6 + ground(a, b), Z(b), COLOR[d], 18, 150); ripple(X(a), ground(a, b), Z(b), COLOR[d], c * 0.8); }
   else if (kind === "beam") {
     const from = new THREE.Vector3(X(a), c, Z(b)), to = new THREE.Vector3(X(d), u, Z(t));
-    const len = from.distanceTo(to) || 1;
+    const len = from.distanceTo(to) || 1, at = new THREE.Vector3();
+    for (let i = 0; i < len; i += 6) { at.lerpVectors(from, to, (i + Math.random() * 6) / len); dripAt(at.x + (Math.random() - 0.5) * 16, at.y, at.z + (Math.random() - 0.5) * 16, COLOR[v]); }   // ストローの線からも、しぶきが落ちる
+    spray(from.x, from.y, from.z, COLOR[v], 8, 90); spray(to.x, to.y, to.z, COLOR[v], 14, 130);
     const m = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, len, 8), glow(COLOR[v]));
     m.position.lerpVectors(from, to, 0.5);
     m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.sub(from).normalize());
@@ -1147,10 +1374,10 @@ function makeShot() {
   return { root, core, tail, v: new THREE.Vector3(), at: new THREE.Vector3() };
 }
 // 弾の落ちる場所。start と v は画面の座標、step ごとの点も返す
-function fall(start, v, g, step = 0.02) {
+function fall(start, v, g, step = 0.02, hold = 0) {           // hold＝まっすぐ飛ぶ秒数
   const p = start.clone(), u = v.clone(), path = [];
   for (let i = 0; i < 150; i++) {
-    u.y -= g * step; p.addScaledVector(u, step); path.push(p.clone());
+    if ((hold -= step) < 0) u.y -= g * step; p.addScaledVector(u, step); path.push(p.clone());
     const x = p.x + W / 2, y = p.z + H / 2, low = ground(x, y);
     if (p.y < -400 || (p.y <= low && p.y > low - 60 && Stage.onFloor(x, y)) || (!Stage.beyond(x, y) && Stage.blocked(x, y, p.y))) break;
   }
@@ -1163,23 +1390,27 @@ function updateShots(s, now) {
       ids.add(id);
       let f = flying.get(id);
       const fresh = !f;
-      if (fresh) { f = spare.pop() || makeShot(); f.v.set(0, 0, 0); f.root.visible = true; flying.set(id, f); heard(size > 12 ? "cannon" : size > 8 ? "lob" : size < 6 ? "flick" : "shot", x, y, 0.8, 0.04); }
+      if (fresh) { f = spare.pop() || makeShot(); f.v.set(0, 0, 0); f.last = new THREE.Vector3(X(x), z, Z(y)); f.born = s.time; spray(X(x), z, Z(y), COLOR[team], 2.5, 60); f.root.visible = true; flying.set(id, f); heard(size > 12 ? "cannon" : size > 8 ? "lob" : size < 6 ? "flick" : "shot", x, y, 0.8, 0.04); }
       const next = new THREE.Vector3(X(x), z, Z(y));
       if (!fresh && gap > 0.01) f.v.copy(next).sub(f.at).divideScalar(gap);
-      f.at.copy(next); f.size = size; f.team = team;
+      f.at.copy(next); f.size = size; f.team = team; f.disc = disc;
       f.core.material = shotMats[team]; f.tail.material = tailMats[team]; if (disc) f.core.scale.set(size * 1.9, size * 0.4, size * 1.9); else f.core.scale.setScalar(size * 1.1);
       const sp = f.v.length();
       f.tail.visible = sp > 1;
       if (f.tail.visible) { f.tail.quaternion.setFromUnitVectors(UP, f.v.clone().divideScalar(-sp)); f.tail.scale.set(size * 0.8, sp * 0.1, size * 0.8); }
-      f.mark = size > 12 && sp > 1 && me.slot >= 0 && team !== (me.slot < HALF ? 1 : 2) ? fall(f.at, f.v, cannon.g).at(-1) : null;
+      f.mark = size > 12 && sp > 1 && me.slot >= 0 && team !== (me.slot < HALF ? 1 : 2) ? fall(f.at, f.v, cannon.g, 0.02, cannon.hold - (f.born - s.time)).at(-1) : null;
       const own = snap?.chars[me.slot];
       if (f.mark && (f.mark.y < -100 || Math.hypot(f.mark.x - X(own[0]), f.mark.z - Z(own[1])) > 260)) f.mark = null;
     }
-    for (const [id, f] of flying) if (!ids.has(id)) { f.root.visible = false; flying.delete(id); spare.push(f); }
+    for (const [id, f] of flying) if (!ids.has(id)) { if (s.state === seen?.state && gap >= 0) landed(f, s); f.root.visible = false; flying.delete(id); spare.push(f); }
     seen = s; seenAt = now;
   }
   const ahead = Math.min(0.12, now - seenAt);
-  for (const f of flying.values()) f.root.position.copy(f.at).addScaledVector(f.v, ahead);
+  for (const f of flying.values()) { f.root.position.copy(f.at).addScaledVector(f.v, ahead); 
+    const p = f.root.position, sp = f.v.length(); if (sp < 30) { f.last = null; continue; }   // 飛んだ道すじに、すきまなくしずくをこぼす
+    if (!f.last || f.last.distanceTo(p) > 200) f.last = p.clone();
+    for (let far = f.last.distanceTo(p); far > 13; far = f.last.distanceTo(p)) { f.last.lerp(p, 13 / far); dripAt(f.last.x + (Math.random() - 0.5) * f.size, f.last.y, f.last.z + (Math.random() - 0.5) * f.size, COLOR[f.team]); }
+  }
   // 近くに落ちてくる敵の大きな弾だけ、落ちる場所を赤い輪で知らせる
   markPool([...flying.values()].filter((f) => f.mark), (o, f) => {
     o.position.set(f.mark.x, Math.max(f.mark.y, 0) + 3, f.mark.z); o.scale.setScalar(cannon.blast);
@@ -1206,7 +1437,7 @@ function updateGuide(show, c, a) {
   else if (arm.len) reach = reach && far < arm.len[0] + arm.len[1] * (c[9] || 1);      // ためている間は、今とどく所まで
   else {
     const dir = new THREE.Vector3(Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch), Math.sin(yaw) * Math.cos(pitch));
-    const path = fall(from, dir.multiplyScalar(arm.ball.v), arm.ball.g), end = path.at(-1);
+    const path = fall(from, dir.multiplyScalar(arm.ball.v), arm.ball.g, 0.02, arm.ball.hold), end = path.at(-1);
     reach = reach && end.distanceTo(aimAt) < 45;                         // ほんとうに落ちる場所と、ねらった場所をくらべる
     if (reach && arm.kind >= 3) {
       guide.visible = goal.visible = true;
@@ -1226,28 +1457,69 @@ const turretPool = pool(() => {                 // 計算された機械
   g.userData.head = head; g.userData.bar = hpBar(g, 58); return g;
 });
 // 置いたサブ武器。種類ごとの形を全部入れておき、使うものだけ見せる
-const gearPool = pool(() => {
-  const g = new THREE.Group(), kinds = SUBS.map(() => { const k = new THREE.Group(); g.add(k); return k; }), team = lambert("#ffffff"), ringMat = glow("#ffffff");
-  const cyl = (k, r1, r2, h, y, mat) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, 18), mat); m.position.y = y; k.add(m); };
-  ball(kinds[0], 0, 11, 10, 11, 0, 10, 0, team); ball(kinds[0], "#1d2340", 3, 3, 3, 0, 20, 0);
-  ball(kinds[1], 0, 12, 12, 12, 0, 12, 0, team); for (const z of [-9, 9]) ball(kinds[1], "#ffffff", 5, 5, 5, 0, 12, z);
-  cyl(kinds[2], 24, 28, 3, 1.5, team); ball(kinds[2], "#ffffff", 7, 4, 7, 0, 3, 0);
-  cyl(kinds[3], 10, 8, 16, 8, lambert("#ffffff")); cyl(kinds[3], 11, 11, 3, 17, team); ball(kinds[3], "#3fdc72", 4, 4, 4, 0, 22, 0);
-  cyl(kinds[4], 3, 9, 14, 7, lambert("#ffffff")); for (const x of [-8, 8]) ball(kinds[4], 0, 5, 4, 4, x, 16, 0, team);
-  cyl(kinds[6], 13, 9, 20, 10, team); cyl(kinds[6], 13.4, 12.4, 4, 13, lambert("#ffffff"));                                   // はじけるコーン：ポップコーンの入れもの
-  for (const [x, y, z] of [[0, 25, 0], [7, 22, 3], [-7, 22, 3], [3, 22, -7], [-4, 22, -6], [0, 21, 8]]) ball(kinds[6], (x + z) % 2 ? "#fff6cf" : "#ffe08a", 6, 6, 6, x, y, z);
-  {                                                            // せんべいバリア：のりを巻いた大きなせんべい。team の色のふちどり
-    const disc = (r, h, mat, x = 0) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 36).rotateZ(Math.PI / 2), mat); m.position.set(x, 36, 0); kinds[7].add(m); return m; };
-    disc(46, 5, team); disc(42, 8, lambert("#d99a4e")); disc(33, 9, lambert("#e8b46a"));
-    box(10, 40, 26, "#23402f", 0, 14, 0, kinds[7]); for (const [y, z] of [[52, -14], [56, 12], [40, 24], [42, -26]]) ball(kinds[7], "#fff3d6", 6, 2.5, 2.5, 0, y, z);
-  }
-  ball(kinds[8], "#5b3fa0", 17, 15, 17, 0, 14, 0); for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(new THREE.TorusGeometry(24 + i * 9, 2.4, 6, 30, 4.2), team); m.rotation.set(Math.PI / 2, 0, i * 2.1); m.position.y = 6 + i * 5; kinds[8].add(m); }
-  cyl(kinds[9], 53, 55, 2, 1, glow("#7fe3ff")); cyl(kinds[9], 38, 40, 2.4, 1.4, glow("#c8f5ff")); cyl(kinds[9], 5, 5, 18, 10, team); cyl(kinds[9], 2.5, 5, 5, 21, team);
-  ball(kinds[10], "#ffe25a", 12, 11, 11, 0, 12, 0); ball(kinds[10], "#ffe25a", 8, 8, 8, 6, 25, 0); ball(kinds[10], "#ff9d2e", 4, 2, 2.6, 14, 24, 0); cyl(kinds[10], 9, 9, 3, 18, team);
-  for (const z of [-3.6, 3.6]) ball(kinds[10], "#1d2340", 1.6, 1.8, 1.6, 12, 27, z); for (const z of [-11, 11]) ball(kinds[10], "#ffd23a", 6, 4, 2.5, -1, 13, z);
+// 置いたサブ武器の形（武器と同じ作り。足もとが 0）
+const UPR = [0, 0, 0], ROLLZ = [Math.PI / 2, 0, 0];
+const eyes = (t, x, y, z, r = 1.4) => { for (const k of [-1, 1]) t.ball(r, NAVY, [x, y, k * z], [0.6, 1.2, 1]); };
+const GEARS = [
+  (t, c) => {                                                  // もち爆弾：色のついた包みから、おこったもちが顔を出す
+    t.ball(11.5, "#ffffff", [0, 11, 0], [1, 0.95, 1]); t.spin([[0, 0], [0.4, 7], [3, 10.8], [7, 12.2], [9, 12.3], [9.6, 11.6]], c, UPR, UPR); for (let i = 0; i < 8; i++) t.ball(2.4, c, [Math.cos(i * 0.785) * 11.4, 9.6, Math.sin(i * 0.785) * 11.4]);
+    eyes(t, 10.4, 14.5, 3.6, 1.3); for (const k of [-1, 1]) t.tube([[10.2, 18, k * 2], [9.6, 18.8, k * 4], [8.6, 19, k * 6]], 0.6, NAVY);
+    t.spin([[0, 3], [2.6, 2.6], [2.8, 0]], NAVY, [0, 21, 0], UPR); t.tube([[0, 23, 0], [1, 26, 1], [3, 28, 0], [4, 31, 1]], 0.8, CREAM); t.ball(2.2, "#ff9d2e", [4, 32, 1]); t.ball(1.1, "#fff27a", [4.6, 33, 1.8]);
+  },
+  (t, c) => {                                                  // ころころ爆弾：うずまきの車輪
+    t.spin([[-6, 0], [-6, 10], [-4.6, 12.6], [4.6, 12.6], [6, 10], [6, 0]], c, [0, 12.6, 0], ROLLZ); for (const k of [-1, 1]) {
+      const q = Array.from({ length: 26 }, (_, i) => [Math.cos(i * 0.5) * (1 + i * 0.32), 12.6 + Math.sin(i * 0.5) * (1 + i * 0.32), k * 6.3]); t.tube(q, 0.9, CREAM); t.ring(11.2, 0.9, NAVY, [0, 12.6, k * 5.4], UPR);
+    } for (let i = 0; i < 10; i++) t.box(3.4, 1.6, 9, tint(c, NAVY, 0.4), [Math.cos(i * 0.628) * 12.8, 12.6 + Math.sin(i * 0.628) * 12.8, 0], [0, 0, i * 0.628 + Math.PI / 2]);
+  },
+  (t, c) => {                                                  // ねばねばトラップ：のびたもちの水たまりと、まん中のスイッチ
+    t.spin([[0, 0], [0.2, 26], [1.6, 26.6], [3, 24], [3.4, 0]], c, UPR, UPR); for (let i = 0; i < 9; i++) { const a = i * 0.7, r = 25 + (i % 3) * 2; t.ball(4 + i % 3, c, [Math.cos(a) * r, 0.9, Math.sin(a) * r], [1, 0.35, 1]); }
+    for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.3; t.ball(2.4, tint(c, "#ffffff", 0.55), [Math.cos(a) * 16, 3.4, Math.sin(a) * 16], [1, 0.4, 1]); }
+    t.spin([[0, 9], [2, 9], [4, 7.6]], NAVY, [0, 3, 0], UPR); t.spin([[0, 7], [2.6, 6.4], [4, 3], [4.2, 0]], "#ffffff", [0, 6, 0], UPR); eyes(t, 5.6, 8.6, 2, 0.9);
+  },
+  (t, c) => {                                                  // かいふくポット：湯気の立つなべ
+    t.spin([[0, 0], [0, 8], [3, 12], [9, 13], [14, 12], [15, 12.8], [16, 12.8], [16, 10.6], [13, 10]], c, UPR, UPR); t.spin([[0, 11.4], [1.2, 6], [1.4, 0]], "#7ee29a", [0, 13.6, 0], UPR);
+    for (const k of [-1, 1]) t.tube([[-3, 11, k * 12.4], [-3, 12, k * 17], [3, 12, k * 17], [3, 11, k * 12.4]], 1.3, NAVY); t.box(3, 9, 1.4, "#ffffff", [12.8, 8, 0], [0, Math.PI / 2, 0]); t.box(3, 9, 1.4, "#ffffff", [12.9, 8, 0], [Math.PI / 2, Math.PI / 2, 0]);
+    for (const [x, z, h] of [[-4, 3, 8], [3, -4, 11], [4, 4, 6]]) t.tube([[x, 17, z], [x + 2, 17 + h * 0.4, z], [x - 1, 17 + h * 0.75, z], [x + 1, 17 + h, z]], 1, "#d8ffe4");
+  },
+  (t, c) => {                                                  // くるくるシャワー：スプリンクラー
+    t.spin([[0, 0], [0, 11], [2, 11], [3.4, 5], [12, 3.4], [13, 0]], STEEL, UPR, UPR); t.ring(10.4, 1, c, [0, 1.6, 0], ROLLZ); t.ball(4.6, c, [0, 15, 0]); t.ball(1.6, GOLD, [0, 20, 0]);
+    for (let i = 0; i < 3; i++) { const a = i * 2.094, C = Math.cos(a), S = Math.sin(a); t.tube([[C * 3, 15, S * 3], [C * 11, 17, S * 11], [C * 15 - S * 4, 18, S * 15 + C * 4]], 1.8, c); t.ball(3, CREAM, [C * 15.6 - S * 5.4, 18.2, S * 15.6 + C * 5.4]); }
+  },
+  (t, c) => { t.ball(11, c, [0, 14, 0]); t.ball(3.4, "#ffffff", [3, 20, 8.4], [1, 1, 0.5]); t.ring(17, 1.4, "#c9a4ff", [0, 14, 0], [1.3, 0.5, 0]); t.ring(17, 1.4, "#ffe27a", [0, 14, 0], [1.3, -0.7, 0]); for (const p of [[14, 24, 4], [-13, 6, 8]]) t.ball(1.8, "#ffffff", p); },
+  (t, c) => {                                                  // はじけるコーン：しましまの入れものと、こぼれるポップコーン
+    for (let i = 0; i < 12; i++) t.put(new THREE.CylinderGeometry(13, 9, 20, 3, 1, true, i * 0.5236, 0.5236), i % 2 ? CREAM : c, [0, 10, 0], UPR); t.ring(13, 1, c, [0, 20, 0], ROLLZ); t.ring(9, 1, c, [0, 0.8, 0], ROLLZ); t.spin([[0, 0], [0.1, 9]], NAVY, UPR, UPR);
+    for (const [x, y, z, r] of [[0, 27, 0, 5], [7, 23, 3, 4.6], [-7, 23, 3, 4.6], [3, 23, -7, 4.6], [-4, 23, -6, 4.4], [0, 22.6, 8, 4.6]]) { t.ball(r, "#fff1c0", [x, y, z]); t.ball(r * 0.6, "#ffffff", [x + r * 0.6, y + r * 0.5, z]); t.ball(r * 0.55, "#ffe08a", [x - r * 0.5, y + r * 0.3, z + r * 0.6]); }
+  },
+  (t, c) => {                                                  // せんべいバリア
+    const at = [0, 38, 0], F = [0, 0, -Math.PI / 2]; t.spin([[-3.4, 0], [-3.4, 42], [0, 45], [3.4, 42], [3.4, 0]], "#cf9148", at, F); t.spin([[-4.6, 0], [-4.6, 33], [4.6, 33], [4.6, 0]], "#e8b26c", at, F); t.ring(45, 2, c, at);
+    t.box(11, 40, 26, NORI, [0, 15, 0]); for (const k of [-1, 1]) t.box(1, 34, 1, "#3a5c43", [5.4, 15, k * 6]);
+    for (const [y, z] of [[56, -15], [60, 8], [46, 27], [47, -28], [33, 31], [67, -4], [30, -30]]) t.ball(2.6, CREAM, [0, y, z], [2.1, 1, 1]); for (const k of [-1, 1]) t.box(8, 6, 14, WOOD, [0, 1, k * 22]);
+  },
+  (t, c) => {                                                  // すいこみもち：大きな口をあけた、うずまきもち
+    t.ball(16, "#6a49b8", [0, 15, 0], [1, 0.92, 1]); t.spin([[0, 0], [1, 8], [2.6, 9.4], [3.4, 8]], NAVY, [0, 28.4, 0], UPR); for (const k of [-1, 1]) { t.ball(3.2, "#ffffff", [13, 19, k * 5]); t.ball(1.5, NAVY, [15.8, 19.6, k * 5]); }
+    for (let j = 0; j < 3; j++) t.tube(Array.from({ length: 15 }, (_, i) => { const a = j * 2.094 + i * 0.2, r = 34 - i * 1.1; return [Math.cos(a) * r, 3 + i * 1.3, Math.sin(a) * r]; }), 2, j ? c : tint(c, "#ffffff", 0.5));
+  },
+  (t, c) => {                                                  // ぴゅんぴゅんソーダ：たおれたびんと、あわの水たまり
+    t.spin([[0, 0], [0.2, 50], [1.4, 51], [2.2, 48], [2.2, 0]], "#6fd8ff", UPR, UPR); for (let i = 0; i < 8; i++) t.ball(8 + i % 3 * 2, "#6fd8ff", [Math.cos(i * 0.785) * 47, 0.6, Math.sin(i * 0.785) * 47], [1, 0.2, 1]); t.spin([[2.3, 0], [2.5, 30], [2.6, 0]], "#c4f3ff", UPR, UPR);
+    for (let i = 0; i < 12; i++) { const a = i * 2.4, r = 12 + i * 2.7; t.ball(1.4 + i % 3, "#ffffff", [Math.cos(a) * r, 3.4 + i % 3, Math.sin(a) * r]); }
+    t.spin([[0, 0], [0, 7], [1.6, 7.8], [13, 7.6], [18, 6], [22, 3], [28, 2.8], [28.6, 3.6], [30, 3.6], [30, 0]], c, [-4, 2, 0], [0, 0, 0.12]); t.spin([[0, 7.9], [6, 7.8]], CREAM, [-4.9, 7, 0], [0, 0, 0.12]); t.box(7, 3, 1, "#fff27a", [1.6, 12, 7.2], [0, 0, 0.7]);
+  },
+  (t, c) => {                                                  // おいかけひよこ
+    t.ball(12, "#ffe25a", [0, 13, 0], [1.05, 0.95, 1]); t.ball(9, "#ffe25a", [6, 26, 0]); t.put(new THREE.ConeGeometry(3, 6, 10), "#ff9d2e", [16.4, 25, 0], [0, 0, -Math.PI / 2]); eyes(t, 13.4, 28.4, 4.2, 1.5); for (const k of [-1, 1]) t.ball(1.7, PINK, [12.4, 24, k * 6.2], [0.6, 0.8, 1]);
+    t.ring(8.4, 1.7, c, [3.4, 19.4, 0], [Math.PI / 2, 0.4, 0]); t.box(9, 6, 1.6, c, [-4, 18, 7.4], [0, 0.5, -0.6]); for (const k of [-1, 1]) { t.ball(6, "#ffd23a", [-1, 14, k * 11.6], [1, 0.75, 0.4]); t.rod(1, 5, "#ff9d2e", [1, 2, k * 4.6], UPR); t.ball(2.6, "#ff9d2e", [3, 0.8, k * 4.6], [1.3, 0.35, 1]); }
+    t.tube([[4, 34, 0], [2, 38, 0], [5, 40, 0]], 0.9, "#ffd23a"); t.spin([[0, 4], [5, 1], [6, 0]], "#ffd23a", [-10, 16, 0], [0, 0, 1]);
+  },
+];
+const gearMade = new Map(), hazy = gunMat.clone(); hazy.transparent = true; hazy.opacity = 0.35;
+const gearParts = (k, team) => { const key = k + "/" + COLOR[team]; if (!gearMade.has(key)) { const t = kit3d(); GEARS[k](t, COLOR[team]); gearMade.set(key, t.done()); } return gearMade.get(key); };
+const gearModel = (k, team) => { const o = new THREE.Group(), [g, e] = gearParts(k, team); o.add(new THREE.Mesh(g, gunMat), new THREE.Mesh(e, gunRim)); if (k === 7) o.rotation.y = -1; if (k === 10 || k === 0 || k === 8) o.rotation.y = -0.6; return [o]; };
+const gearShape = () => {
+  const g = new THREE.Group(), ringMat = glow("#ffffff"), body = new THREE.Group(), solid = new THREE.Mesh(sphere, gunMat), edge = new THREE.Mesh(sphere, gunRim); body.add(solid, edge); g.add(body);
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.95, 1, 48).rotateX(-Math.PI / 2), ringMat); ring.position.y = 3; g.add(ring);
-  g.userData = { kinds, team, ring, ringMat }; return g;
-});
+  g.userData = { body, solid, edge, ring, ringMat }; return g;
+};
+const gearPool = pool(gearShape);
+
 // おだんごあつめ：くしにささった3色だんご。陣地には光の柱、持っている人のまわりには、持っている数だけ回る
 const DANGO = ["#ff9dbb", "#ffffff", "#8fce6a"], dangoPool = pool(() => {
   const g = new THREE.Group(), mats = DANGO.map((c) => lambert(c)), body = new THREE.Group(); g.add(body);
@@ -1315,18 +1587,19 @@ function drawDango(d, s, time) {
 }
 function drawGear(list, time) {
   gearPool(list, (o, [k, x, y, z, team, t, aim, hp]) => {
-    const u = o.userData, enemy = me.slot >= 0 && team !== (me.slot < HALF ? 1 : 2);
-    o.position.set(X(x), z, Z(y)); u.team.color.set(COLOR[team]);
-    u.kinds.forEach((m, i) => { m.visible = i === k; });
-    if (k === 0) { const puff = 1 + Math.max(0, 0.7 - t) * 0.6 + Math.sin(time * 40) * 0.06; u.kinds[0].scale.setScalar(puff); }
-    u.kinds[1].rotation.set(0, time * 6, 0); u.kinds[4].rotation.y = time * 9;
-    u.kinds[2].scale.set(1, enemy ? 0.25 : 1, 1);               // 敵のトラップは、ぺたんこで見つけにくい
-    u.team.transparent = true; u.team.opacity = k === 2 && enemy ? 0.3 : 1;
-    o.rotation.y = k === 7 || k === 10 ? -aim : 0;
-    if (k === 6) u.kinds[6].scale.set(1 + Math.sin(time * 30) * 0.05, 1 + Math.abs(Math.sin(time * 22)) * 0.16, 1);
-    if (k === 7) u.kinds[7].rotation.z = Math.sin(time * 50) * (hp < 0.4 ? 0.05 : 0);   // われそうになると、ふるえる
-    if (k === 8) { u.kinds[8].rotation.y = time * 11; u.kinds[8].scale.setScalar(1 + Math.sin(time * 18) * 0.08); }
-    if (k === 10) { u.kinds[10].position.y = Math.abs(Math.sin(time * 16)) * 7; u.kinds[10].rotation.x = Math.sin(time * 16) * 0.16; }
+    const u = o.userData, enemy = me.slot >= 0 && team !== (me.slot < HALF ? 1 : 2), b = u.body, [g, e] = gearParts(k, team);
+    o.position.set(X(x), z, Z(y)); o.rotation.y = k === 7 || k === 10 ? -aim : 0;
+    u.solid.geometry = g; u.edge.geometry = e; b.position.set(0, 0, 0); b.rotation.set(0, 0, 0); b.scale.set(1, 1, 1);
+    const sneaky = k === 2 && enemy; u.solid.material = sneaky ? hazy : gunMat; u.edge.visible = !sneaky;   // 敵のトラップは、ぺたんこで見つけにくい
+    if (sneaky) b.scale.y = 0.25;
+    if (k === 0) b.scale.setScalar(1 + Math.max(0, 0.7 - t) * 0.6 + Math.sin(time * 40) * 0.06);
+    if (k === 1) b.rotation.y = time * 6;
+    if (k === 3) b.scale.y = 1 + Math.sin(time * 6) * 0.05;
+    if (k === 4) b.rotation.y = -time * 9;
+    if (k === 6) b.scale.set(1 + Math.sin(time * 30) * 0.05, 1 + Math.abs(Math.sin(time * 22)) * 0.16, 1);
+    if (k === 7) b.rotation.z = Math.sin(time * 50) * (hp < 0.4 ? 0.05 : 0);   // われそうになると、ふるえる
+    if (k === 8) { b.rotation.y = time * 11; b.scale.setScalar(1 + Math.sin(time * 18) * 0.08); }
+    if (k === 10) { b.position.y = Math.abs(Math.sin(time * 16)) * 7; b.rotation.x = Math.sin(time * 16) * 0.16; }
     u.ring.visible = k === 3 || k === 4 || k === 8; u.ring.scale.setScalar(SUBS[k].near); u.ringMat.color.set(k === 3 ? "#3fdc72" : COLOR[team]); u.ringMat.opacity = 0.6;
   });
 }
@@ -1495,13 +1768,13 @@ function sendInput() {
 setInterval(sendInput, 66);
 
 // ---------- メニュー ----------
-function choices(id, title, items, first, pick) {
+function choices(id, title, items, first, pick, type) {
   $(id).replaceChildren();
   const note = (value) => { const it = items.find((x) => x[2] === value); $(id + "-note").replaceChildren(make("b", title), it ? it[1] : ""); };
   note(first);
   items.forEach(([name, , value]) => {
     const b = document.createElement("button");
-    b.textContent = name;
+    b.textContent = name; if (type) b.prepend(picture(type, value));
     b.className = value === first ? "on" : "";
     b.onclick = () => { pick(value); note(value); for (const x of $(id).children) x.classList.toggle("on", x === b); };
     $(id).appendChild(b);
@@ -1538,12 +1811,12 @@ function drawWeapons() {
   const have = ARMS.map((w, i) => [w.name, w.about, i]).filter(([, , i]) => !ARMS[i].price || bag?.arms?.includes(i));
   if (have.length !== $("weapons").children.length) {
     if (!have.some((x) => x[2] === weapon)) weapon = 0;
-    choices("weapons", "ぶき", have, weapon, (v) => { weapon = v; });
+    choices("weapons", "ぶき", have, weapon, (v) => { weapon = v; }, "arm");
   }
   const bags = SUBS.map((w, i) => [w.name, w.about, i]).filter(([, , i]) => !SUBS[i].price || bag?.subs?.includes(i));
   if (bags.length === $("kits").children.length) return;
   if (!bags.some((x) => x[2] === kit)) kit = 0;
-  choices("kits", "サブ武器（左クリック）", bags, kit, (v) => { kit = v; });
+  choices("kits", "サブ武器（左クリック）", bags, kit, (v) => { kit = v; }, "sub");
 }
 drawWeapons();
 // 画面の切りかえ。試合中と結果の間は、どれも出さない
@@ -1622,7 +1895,7 @@ function drawArms() {
   for (const [box, list, type] of [["arms", ARMS, "arm"], ["subs", SUBS, "sub"]])
     $(box).replaceChildren(...list.map((w, id) => [w, id]).filter(([w]) => w.price || type === "sub").map(([w, id]) => {
       const card = document.createElement("div"), mine = !w.price || !!bag?.[box]?.includes(id); card.className = mine ? "card mine" : "card";
-      card.append(make("b", w.name), Object.assign(make("div", w.from ? `${w.from}の仲間` : type === "arm" ? "新しい動きの武器" : `エネルギー ${w.cost}`), { className: "kind" }), make("div", w.about), Object.assign(make("div", ""), { className: "gap" }),
+      card.append(picture(type, id), make("b", w.name), Object.assign(make("div", w.from ? `${w.from}の仲間` : type === "arm" ? "新しい動きの武器" : `エネルギー ${w.cost}`), { className: "kind" }), make("div", w.about), Object.assign(make("div", ""), { className: "gap" }),
         mine ? Object.assign(make("div", w.price ? "★ 持っています。待つ部屋で選べます" : "★ 最初から使えます"), { className: "own" }) : make("button", `${w.price.toLocaleString()}P で買う`, () => { Sound.play("merge"); trade(type, { id }); }, !bag || bag.points < w.price));
       return card;
     }));
@@ -1711,6 +1984,7 @@ function frame(now) {
     if (e.life <= 0) { scene.remove(e.mesh); e.mesh.material.dispose(); effects.splice(effects.indexOf(e), 1); }
     else e.update(e, dt);
   }
+  moveSpray(dt);
   if (dirty.length) flushInk();
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
@@ -1832,8 +2106,12 @@ function apply(dt, time) {
     a.spin.scale.set(dive ? 1.25 : 1, dive ? 0.18 : 1 + (moving ? Math.sin(time * 14 + i) * 0.08 : 0), dive ? 1.25 : 1);
     a.spin.position.y = dive ? 3 : 18;
     a.spin.visible = a.spin.visible && !(dive && i !== me.slot && Math.floor(time * 3) % 3);
-    a.guns.forEach((g, n) => { g.visible = n === wp && !dive && !rolling; g.rotation.set(0, -face, ARMS[n].kind === 1 ? 0 : pitch * 0.7, "YZX"); g.scale.setScalar(1 + (ARMS[n].kind === 2 ? charge * 0.3 : 0)); });
-    if (ARMS[wp].kind === 1) a.guns[wp].position.y = rollerOn ? 0 : 10;
+    if (a.armed !== wp) { a.armed = wp; a.gun.clear(); a.gun.add(...gunModel(wp, a.team)); }
+    a.gun.visible = !dive && !rolling; a.gun.rotation.set(0, -face, ARMS[wp].kind === 1 ? 0 : pitch * 0.7, "YZX"); a.gun.scale.setScalar(1 + (ARMS[wp].kind === 2 ? charge * 0.3 : 0));
+    a.gun.position.y = ARMS[wp].kind === 1 && !rollerOn ? 10 : 0;
+    if (dive && moving && !dead && (i === me.slot || Math.floor(time * 3) % 3 === 0) && Math.random() < dt * 22) spray(X(a.x), a.z + 3, Z(a.y), COLOR[a.team], 2, 75);   // 溶けて泳ぐ
+    if (rolling && !dead && Math.random() < dt * 40) spray(X(a.x) + (Math.random() - 0.5) * 50, a.z + 6, Z(a.y) + (Math.random() - 0.5) * 50, COLOR[a.team], 4, 130);
+    if (rollerOn && moving && !dead && Math.random() < dt * 45) { const w = ARMS[wp].touch, q = (Math.random() - 0.5) * w * 1.7; spray(X(a.x + Math.cos(face) * 24 - Math.sin(face) * q), a.z + 6, Z(a.y + Math.sin(face) * 24 + Math.cos(face) * q), COLOR[a.team], 2, 90, Math.cos(face) * 60, Math.sin(face) * 60); }
     a.ring.visible = i === me.slot || safe;
     a.aura.visible = streak >= KOS && !(dive && i !== me.slot);    // 溶けてかくれている間は光らない
     if (a.aura.visible) {
@@ -1981,7 +2259,7 @@ function apply(dt, time) {
   $("sp").style.width = c[12] * 100 + "%";
   const team = mine < HALF ? 1 : 2;
   $("spl").textContent = c[12] >= 1 ? `Q で「${team === 1 ? "もちんもちんころころ" : "計算された機械"}」！` : `SP ${Math.floor(c[12] * 100)}%`; $("spl").className = c[12] >= 1 ? "ok" : "";
-  $("enl").textContent = team === 1 ? "もちエネルギー" : "こんエネルギー";
+  $("enl").textContent = team === 1 ? "もちエネルギー" : "こんエネルギー"; $("enl").textContent += ` ${c[20]} / ${c[23]}`;
   $("sname").textContent = `左クリック：${SUBS[c[19] || 0].name}`; $("sname").className = ev?.[0] === "rain" || c[20] >= SUBS[c[19] || 0].cost ? "" : "no";
   $("wname").textContent = `${TEAM[team]}・${special(c[8], team)}`;
 

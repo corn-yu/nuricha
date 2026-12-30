@@ -24,14 +24,15 @@ const SP_NEED = 800;              // SP がたまる量。塔では、1升目塗
 const SP_PACE = [1, 1.2, 1];   // 対戦で、1升目塗るとたまる量（もちたぴ / こーん）。こーんは塗るのが速いので少なめ
 const SP_WAIT = 38;               // 対戦では、どんなに塗っても、満タンまでこの秒数はかかる（1試合に多くて5〜6回）
 // 覚醒モード：やられずに KOS 人たおすと入り、AWAKE_TIME 秒で切れる（塔では、やられるまで続く）。数字は何倍になるか
-const AWAKE = { kos: 3, hp: 180, attack: 1.5, speed: 1.25, rate: 1.6, gauge: 2 };
+const AWAKE = { kos: 3, hp: 180, attack: 1.5, speed: 1.25, rate: 1.6, gauge: 2, tea: 1.5 };   // tea＝エネルギーの容量
 // 覚醒してからも、1人たおすごとに Lv が上がって強くなる。足と連射は速くなりすぎないよう、上限(max)に近づいていく
-const GROW = { hp: 25, attack: 0.2, gauge: 0.4, speed: { max: 1.6, k: 0.2 }, rate: { max: 2.6, k: 0.2 } };
+const GROW = { hp: 25, attack: 0.2, gauge: 0.4, speed: { max: 1.6, k: 0.2 }, rate: { max: 2.6, k: 0.2 }, tea: { max: 2.5, k: 0.2 } };
 function awake(c, key) {
   if (!c.awake) return key === "hp" ? 100 : 1;
   const up = c.streak - AWAKE.kos, g = GROW[key];
   return g.max ? g.max - (g.max - AWAKE[key]) * Math.exp(-g.k * up) : AWAKE[key] + g * up;
 }
+const tank = (c) => c.b.tea * awake(c, "tea");                // エネルギーの容量（1＝100）。c.tea は、そのうち何％残っているか
 const AWAKE_TIME = 15;            // 覚醒が続く秒数。1人たおすたびに、残りがこの秒数にもどる
 const DOWN = 7;                   // やられてから出てくるまでの秒数（塔では3秒）
 // 復活パワー：出てきたあと（台をおりるか、こうげきしてから）time 秒だけ強くなる。safe はその最初の無敵の秒数。guard は受けるダメージの倍率
@@ -97,6 +98,11 @@ function paint(x, y, r, team, by) {
   }
 }
 
+// 軌道から落ちる小さなしぶき。z の高さから落ちて、床に着いたときに塗る
+let drips = [];
+function drip(x, y, z, r, team, by) { drips.push({ x: x + rand(-4, 4), y: y + rand(-4, 4), r: r * rand(0.8, 1.2), team, by, t: Math.sqrt(2 * clamp(z - ground(x, y), 0, 300) / Stage.DRIP) }); }
+function dripping() { drips = drips.filter((d) => { if ((d.t -= DT) > 0) return true; paint(d.x, d.y, d.r, d.team, d.by); return false; }); }
+
 function broadcast(msg) { const text = JSON.stringify(msg); for (const c of [...clients.values()]) c.send(text); }
 
 // n はステージ番号。-1 なら、前と違うものをおまかせで選ぶ
@@ -125,7 +131,7 @@ function prepare(n, more) {
     field[k] = open[k] && !inWall(x, y) ? 1 : 0;
   }
   makeRoutes();
-  owner.fill(0); shots = []; ops = []; fx = []; turrets = []; falls = []; gear = []; event = null;
+  owner.fill(0); drips = []; shots = []; ops = []; fx = []; turrets = []; falls = []; gear = []; event = null;
   broadcast({ type: "reset", stage: n, mega: MEGA, ...more });
 }
 
@@ -174,7 +180,7 @@ const tower = makeTower({
   get time() { return time; }, set time(v) { time = v; }, get fx() { return fx; }, get falls() { return falls; },
   route: (x, y) => route(x, y), follow: (c, m) => follow(c, m), move: (...a) => move(...a), shoot: (...a) => shoot(...a), paint: (...a) => paint(...a),
   kind: (c) => armOf(c).kind, damage: (...a) => damage(...a), explode: (...a) => explode(...a), fullHp: (c) => fullHp(c),
-  wipe() { shots = []; falls = []; gear = []; },
+  wipe() { drips = []; shots = []; falls = []; gear = []; },
   send(id, m) { clients.get(id)?.send(JSON.stringify(m)); },
   pay(list, n) {
     const paid = new Set();
@@ -305,7 +311,7 @@ function hurtTurrets(x, y, r, amount, team, who, flat) {
 function shoot(c, o, by) {
   const a = c.aim + rand(-o.spread, o.spread), sp = o.v * rand(0.97, 1.03), flat = Math.cos(c.pitch) * sp;
   shots.push({ id: shotId++, x: c.x, y: c.y, z: c.z + 18, vx: Math.cos(a) * flat, vy: Math.sin(a) * flat, vz: Math.sin(c.pitch) * sp, g: o.g,
-    dmg: o.dmg, paint: o.paint, trail: o.trail || 0, t: 0, blast: o.blast || 0, splash: !!o.splash, bounce: !!o.bounce, split: o.split || 0, back: o.back, home: o.home || 0, burst: o.burst || 0, size: o.size,
+    dmg: o.dmg, paint: o.paint, trail: o.trail || 0, t: 0, blast: o.blast || 0, splash: !!o.splash, bounce: !!o.bounce, split: o.split || 0, hold: o.hold || 0, back: o.back, home: o.home || 0, burst: o.burst || 0, size: o.size,
     team: c.team, by, who: by || c.by });
 }
 const hits = (c, x, y, z, r) => { const big = c.big || 0; return Math.hypot(c.x - x, c.y - y) < r + big && Math.abs(c.z + 15 + big - z) < 17 + big + r / 2; };
@@ -334,7 +340,7 @@ function beam(c) {                                             // ストロー�
     const shield = gear.length ? wallBetween(c.team, x, y, z, nx, ny, nz) : null;
     if (shield) { crack(shield, power[0] + power[1] * p, c.team, c); stopped = true; break; }
     x = nx; y = ny; z = nz;
-    paint(x, y, 11 + 7 * p, c.team, c);                        // 高い所を通っても、真下の床に線がつく
+    drip(x, y, z, 11 + 7 * p, c.team, c);                      // 高い所を通っても、真下の床にしぶきが落ちて塗れる
     for (const [o, at] of foes) if (!hit.has(o) && hits(at, x, y, z, 18)) { hit.add(o); damage(o, power[0] + power[1] * p, c.team, c); }
     hurtTurrets(x, y, 4, 8, c.team, c);
   }
@@ -386,8 +392,8 @@ function weapon(c, held, moving) {
   c.held = held;
   if (c.dive) { c.charge = 0; return; }
   const free = eventIs("rain");                                // エネルギーの雨のあいだは使いほうだい
-  const can = (cost) => c.cool <= 0 && (free || c.tea >= cost / c.b.tea);
-  const use = (cost, cool) => { if (!free) c.tea -= cost / c.b.tea; c.cool = cool; };
+  const can = (cost) => c.cool <= 0 && (free || c.tea >= cost / tank(c));
+  const use = (cost, cool) => { if (!free) c.tea -= cost / tank(c); c.cool = cool; };
   const a = armOf(c);
   const spray = () => { for (const k of a.fan) shoot({ ...c, aim: c.aim + k }, { ...a, ...a.ball, splash: a.kind === 3 }, c); };
   if (a.kind === 0 || a.kind === 3) {
@@ -397,7 +403,7 @@ function weapon(c, held, moving) {
     if (pressed && can(a.cost)) {                              // ふりおろし
       use(a.cost, a.cool); spray();
     } else if (held && moving && c.tea > 1) {                  // ころがす
-      if (!free) c.tea -= a.eat * DT / c.b.tea;
+      if (!free) c.tea -= a.eat * DT / tank(c);
       const fx_ = c.x + Math.cos(c.aim) * 20, fy = c.y + Math.sin(c.aim) * 20;
       for (const k of a.wide) {
         const px = fx_ - Math.sin(c.aim) * k, py = fy + Math.cos(c.aim) * k;
@@ -409,7 +415,7 @@ function weapon(c, held, moving) {
   } else if (a.kind === 2) {
     if (held && can(6)) c.charge = Math.min(1, c.charge + DT * a.speed * awake(c, "rate") * c.b.rate);
     else if (!held && c.charge > 0) {
-      if (c.charge > 0.15) { use(Math.min(c.tea * c.b.tea, (6 + 12 * c.charge) * (a.thrift || 1)), 0.25); beam(c); }
+      if (c.charge > 0.15) { use(Math.min(c.tea * tank(c), (6 + 12 * c.charge) * (a.thrift || 1)), 0.25); beam(c); }
       c.charge = 0;
     }
   } else if (held && can(a.cost)) {                            // 専用：もちたぴは爆発する弾、こーんはふで
@@ -421,7 +427,7 @@ function weapon(c, held, moving) {
 // ---- サブ武器 --------------------------------------------------------------
 // 投げる。落ちた所で land() が、置きもの(gear)にするかワープする
 function toss(c, pitch) {
-  const k = SUBS[c.kit], cost = k.cost / c.b.tea, free = eventIs("rain");
+  const k = SUBS[c.kit], cost = k.cost / tank(c), free = eventIs("rain");
   if (c.throwAt > 0 || c.dive || c.roll > 0 || c.air || (!free && c.tea < cost)) return false;
   if (!free) c.tea -= cost;
   c.throwAt = 0.7;
@@ -557,7 +563,7 @@ function updateTurrets() {
     t.aim = foe ? Math.atan2(foe.y - t.y, foe.x - t.x) : t.aim + 2.6 * DT;
     if (t.cool <= 0) {                                          // 敵との距離を計算して、ぴったり届くように撃つ
       t.cool = 0.23;
-      const reach = foe ? best : rand(60, 210), ball = { v: 500, g: 500 };
+      const reach = foe ? best : rand(60, 210), ball = { v: 540, g: 1000, hold: 0.36 };
       t.pitch = solve(reach, foe ? foe.z - t.z - 4 : -18, ball);
       shoot(t, { spread: foe ? 0.05 : 0.15, ...ball, dmg: 10, paint: 19, trail: 8, size: 6 }, null);
     }
@@ -811,7 +817,7 @@ function update() {
     if (f && f !== c.team && c.safe <= 0 && c.roll <= 0) c.hp = Math.max(Math.min(c.hp, 25), c.hp - DT * 12);
     else c.hp = Math.min(fullHp(c), c.hp + DT * (c.dive || eventIs("rain") ? 50 : 15) * c.b.heal * (c.back > 0 ? BACK.heal : 1));
   }
-  updateTurrets(); updateGear();
+  updateTurrets(); updateGear(); dripping();
   falls = falls.filter((m) => {
     m.t -= DT;
     if (m.t > 0) return true;
@@ -820,7 +826,7 @@ function update() {
   });
   const born = [];                                             // このとき新しく生まれた弾
   shots = shots.filter((s) => {
-    s.t -= DT; s.vz -= s.g * DT;
+    s.t -= DT; if (s.hold > 0) s.hold -= DT; else s.vz -= s.g * DT;   // はじめは、まっすぐ飛ぶ
     if (s.home) chase(s);
     if (s.back !== undefined) return boomerang(s);
     const px = s.x, py = s.y, pz = s.z;
@@ -832,7 +838,7 @@ function update() {
     if (shield) { crack(shield, s.sub !== undefined ? 0 : s.blast ? 110 * (s.power || 1) : s.dmg, s.team, s.who); if (s.sub !== undefined) { s.x = px; s.y = py; s.vx = s.vy = 0; } else { if (s.blast) explode(s, px, py); return false; } }
     if (s.sub !== undefined) return flySub(s, px, py, pz, land, hitWall);
     const lx = hitWall ? px : s.x, ly = hitWall ? py : s.y;
-    if (!land && s.trail && (s.line || (s.t <= 0 && s.z - ground(s.x, s.y) < 90))) { s.t = 0.07; paint(s.x, s.y, s.trail, s.team, s.by); }
+    if (!land && s.trail && (s.line || (s.t <= 0 && s.z - ground(s.x, s.y) < 90))) { s.t = 0.07; drip(s.x, s.y, s.z, s.trail, s.team, s.by); }
     const target = all().find((c) => c.team !== s.team && c.dead <= 0 && c.safe <= 0 && hits(c, s.x, s.y, s.z, (c.roll > 0 ? 28 : 13) + s.size));
     const machine = turrets.find((t) => t.team !== s.team && hits(t, s.x, s.y, s.z, 14 + s.size));
     // 味方はすりぬけて、1つの弾で1人1回だけ回復する
@@ -843,14 +849,14 @@ function update() {
       explode(s, lx, ly);
       for (let i = 0; i < s.split; i++) {                      // ぶんれつもち砲：小さなもちが四方へ飛んで、もう一度爆発する
         const t = (i + 0.5) / s.split * Math.PI * 2;
-        born.push({ ...s, id: shotId++, x: lx, y: ly, z: Math.max(s.z, floor) + 6, vx: Math.cos(t) * 120, vy: Math.sin(t) * 120, vz: 240, blast: 32, power: 0.35, split: 0, size: 10, healed: null });
+        born.push({ ...s, id: shotId++, x: lx, y: ly, z: Math.max(s.z, floor) + 6, vx: Math.cos(t) * 120, vy: Math.sin(t) * 120, vz: 240, blast: 32, power: 0.35, split: 0, hold: 0, size: 10, healed: null });
       }
       return false;
     }
     if (s.burst && (land || target || machine || (s.vz < 0 && s.z - floor < 75 && Stage.onFloor(s.x, s.y)))) {   // はなびづつ：ねらった所の少し上ではじける
       for (let i = 0; i < s.burst; i++) {
         const t = i / s.burst * Math.PI * 2, far = i % 2 ? 190 : 95;
-        born.push({ ...s, id: shotId++, x: lx + Math.cos(t) * 30, y: ly + Math.sin(t) * 30, z: Math.max(s.z, floor) + 14, vx: Math.cos(t) * far, vy: Math.sin(t) * far, vz: 90, dmg: s.dmg * 0.5, paint: 25, trail: 9, burst: 0, splash: false, size: 6, healed: null });
+        born.push({ ...s, id: shotId++, x: lx + Math.cos(t) * 30, y: ly + Math.sin(t) * 30, z: Math.max(s.z, floor) + 14, vx: Math.cos(t) * far, vy: Math.sin(t) * far, vz: 90, dmg: s.dmg * 0.5, paint: 25, trail: 9, burst: 0, splash: false, hold: 0, size: 6, healed: null });
       }
       fx.push(["splash", lx | 0, ly | 0, 40, s.team]); s.burst = 0;   // しんは、そのままねらった所へ落ちる
     }
@@ -897,7 +903,7 @@ function boomerang(s) {                                        // せんべい�
     if (home) return false;                                    // 帰り道のじゃまな壁に当たると、こわれる
     s.back = 0; s.struck = null;
   } else { s.x = nx; s.y = ny; s.z = nz; if (!home && s.back <= 0) s.struck = null; }
-  if (s.t <= 0 && s.z - ground(s.x, s.y) < 90) { s.t = 0.06; paint(s.x, s.y, s.trail, s.team, s.by); }
+  if (s.t <= 0 && s.z - ground(s.x, s.y) < 90) { s.t = 0.06; drip(s.x, s.y, s.z, s.trail, s.team, s.by); }
   const once = (o) => !s.struck?.includes(o) && hits(o, s.x, s.y, s.z, 14 + s.size) && (s.struck ||= []).push(o);
   for (const o of all()) if (o.dead <= 0 && o !== w && (o.team === s.team || o.safe <= 0) && once(o)) o.team === s.team ? mend(o, s.dmg * MEND, w) : damage(o, s.dmg, s.team, w);
   for (const t of turrets) if (t.team !== s.team && once(t)) hurtTurret(t, s.dmg, s.team, w);
@@ -914,7 +920,7 @@ function snapshot() {
         c.dive && under(c) === c.team ? 1 : 0, c.safe > 0 ? 1 : 0, Math.round(c.tea), p ? p.name : "",
         c.weapon, +c.charge.toFixed(2), armOf(c).kind === 1 && c.held ? 1 : 0, Math.round(c.hp),
         +(c.gauge / SP_NEED).toFixed(2), c.roll > 0 ? 1 : 0, Math.round(c.z), +c.pitch.toFixed(2),
-        c.streak, p && p.ready ? 1 + p.mode : 0, Math.round(fullHp(c)), c.kit, Math.round(c.tea * c.b.tea), Math.ceil(calmLeft(c)), Math.ceil(c.back)];
+        c.streak, p && p.ready ? 1 + p.mode : 0, Math.round(fullHp(c)), c.kit, Math.round(c.tea * tank(c)), Math.ceil(calmLeft(c)), Math.ceil(c.back), Math.round(100 * tank(c))];
     }),
     shots: shots.map((s) => [s.id, Math.round(s.x), Math.round(s.y), Math.round(s.z), s.size, s.team, ...(s.back !== undefined ? [1] : [])]),
     turrets: turrets.map((t) => [Math.round(t.x), Math.round(t.y), +t.aim.toFixed(2), Math.round(t.z), +Math.max(0, t.hp / MACHINE).toFixed(2)]),
@@ -1684,28 +1690,28 @@ const build = (mega) => {
   // 武器の表。番号 0〜4 は初期武器、5 からはショップで買う新武器（price がある）
   // kind＝動きの種類：0 連射 / 1 ころがす / 2 ためて撃つ / 3 山なりの大つぶ / 4 専用 / 5 近くをたたく・つく
   // ball＝弾の速さと重力、cost＝使うエネルギー、cool＝次を撃つまでの秒、fan＝一度に出る弾の向き、range＝CPUが近づく距離
-  const splash = { v: 350, g: 620, high: true }, cannon = { v: 380, g: 600, high: true };
+  const splash = { v: 470, g: 700, hold: 0.12 }, cannon = { v: 470, g: 620, hold: 0.16 };   // hold＝出てからまっすぐ飛ぶ秒数。そのあと落ちはじめる
   const ARMS = [
-    { kind: 0, name: "バシャバシャ", about: "連射しやすい基本の武器", ball: { v: 470, g: 600 }, cost: 2, cool: 0.11, spread: 0.07, dmg: 24, paint: 22, trail: 9, size: 6, fan: [0], range: 190 },
-    { kind: 1, name: "めんぼう", about: "ころがして太く塗る。ふりおろしも", ball: { v: 380, g: 700 }, cost: 8, cool: 0.55, spread: 0.04, dmg: 34, paint: 18, size: 5, fan: [-0.4, -0.2, 0, 0.2, 0.4], wide: [-18, 0, 18], touch: 28, press: 250, eat: 9, run: 205, range: 110 },
-    { kind: 2, name: "ストロー鉄砲", about: "長押しでためて、遠くを撃つ", ball: null, len: [180, 340], power: [35, 70], speed: 1, range: 380 },
-    { kind: 3, name: "おたま", about: "山なりに飛ぶ大つぶ", ball: splash, cost: 8, cool: 0.6, spread: 0.03, dmg: 52, paint: 34, size: 9, fan: [-0.1, 0.1], range: 170 },
+    { kind: 0, name: "バシャバシャ", about: "連射しやすい基本の武器", ball: { v: 560, g: 1200, hold: 0.36 }, cost: 2, cool: 0.11, spread: 0.07, dmg: 24, paint: 22, trail: 9, size: 6, fan: [0], range: 190 },
+    { kind: 1, name: "めんぼう", about: "ころがして太く塗る。ふりおろしも", ball: { v: 430, g: 1000, hold: 0.14 }, cost: 8, cool: 0.55, spread: 0.04, dmg: 34, paint: 18, size: 5, fan: [-0.4, -0.2, 0, 0.2, 0.4], wide: [-18, 0, 18], touch: 28, press: 250, eat: 9, run: 205, range: 110 },
+    { kind: 2, name: "ストロー鉄砲", about: "長押しでためて、遠くを撃つ", ball: null, len: [180, 340], power: [38, 72], speed: 1.15, range: 380 },
+    { kind: 3, name: "おたま", about: "大つぶを2つ飛ばす。落ちた所でもはねる", ball: splash, cost: 8, cool: 0.6, spread: 0.03, dmg: 52, paint: 34, trail: 8, size: 9, fan: [-0.1, 0.1], range: 170 },
     { kind: 4, name: "専用武器", about: "もちたぴ：大爆発のもちもち砲／こーん：広い計算ふで", by: [null,
-      { name: "もちもち砲", ball: { ...cannon, blast: 80 }, cost: 35, cool: 1.35, range: 230 },
+      { name: "もちもち砲", ball: { ...cannon, blast: 80 }, cost: 31, cool: 1.2, range: 230 },
       { name: "計算ふで", ball: null, reach: 105, half: 0.9, dmg: 42, cost: 12, cool: 0.55, range: 105 }] },
     { kind: 2, price: 2000, name: "スコープストロー", about: "ためると画面が拡大。射程がとても長いけど、ためるのはゆっくり", from: "ストロー鉄砲", ball: null, len: [200, 500], power: [30, 80], speed: 0.85, scope: true, range: 480 },
-    { kind: 0, price: 1000, name: "シャワーバシャ", about: "こまかい弾をまきちらして、すごい速さで塗る。1発は弱い", from: "バシャバシャ", ball: { v: 400, g: 640 }, cost: 1.5, cool: 0.07, spread: 0.2, dmg: 13, paint: 20, trail: 9, size: 5, fan: [0], range: 150 },
-    { kind: 0, price: 1500, name: "みつまたバシャ", about: "3方向に同時に撃つ。近くで全部当てると強い", from: "バシャバシャ", ball: { v: 440, g: 640 }, cost: 5, cool: 0.32, spread: 0.02, dmg: 27, paint: 20, trail: 8, size: 6, fan: [-0.16, 0, 0.16], range: 150 },
-    { kind: 1, price: 1500, name: "でかめんぼう", about: "塗るはばが約2倍。でも足がおそく、ふりおろしもゆっくり", from: "めんぼう", ball: { v: 400, g: 700 }, cost: 12, cool: 0.85, spread: 0.04, dmg: 44, paint: 20, size: 7, fan: [-0.5, -0.25, 0, 0.25, 0.5], wide: [-40, -20, 0, 20, 40], touch: 42, press: 300, eat: 13, run: 165, range: 110 },
+    { kind: 0, price: 1000, name: "シャワーバシャ", about: "こまかい弾をまきちらして、すごい速さで塗る。1発は弱い", from: "バシャバシャ", ball: { v: 480, g: 1200, hold: 0.32 }, cost: 1.5, cool: 0.07, spread: 0.2, dmg: 13, paint: 20, trail: 9, size: 5, fan: [0], range: 150 },
+    { kind: 0, price: 1500, name: "みつまたバシャ", about: "3方向に同時に撃つ。近くで全部当てると強い", from: "バシャバシャ", ball: { v: 520, g: 1200, hold: 0.3 }, cost: 5, cool: 0.32, spread: 0.02, dmg: 27, paint: 20, trail: 8, size: 6, fan: [-0.16, 0, 0.16], range: 150 },
+    { kind: 1, price: 1500, name: "でかめんぼう", about: "塗るはばが約2倍。でも足がおそく、ふりおろしもゆっくり", from: "めんぼう", ball: { v: 450, g: 1000, hold: 0.14 }, cost: 12, cool: 0.85, spread: 0.04, dmg: 44, paint: 20, size: 7, fan: [-0.5, -0.25, 0, 0.25, 0.5], wide: [-40, -20, 0, 20, 40], touch: 42, press: 300, eat: 13, run: 165, range: 110 },
     { kind: 3, price: 2000, name: "ぴょんぴょんおたま", about: "床で何回でもはねて、塗りながら進む。何かに当たるか、落ちると止まる", from: "おたま", ball: { v: 300, g: 620, high: false }, cost: 8, cool: 0.6, spread: 0.03, dmg: 46, paint: 30, size: 9, fan: [0], bounce: true, range: 150 },
     { kind: 4, price: 3000, name: "専用武器・改", about: "もちたぴ：分裂するもち砲／こーん：まわり全部をなぎはらうふで", from: "専用武器", by: [null,
-      { name: "ぶんれつもち砲", ball: { ...cannon, blast: 58 }, split: 3, cost: 38, cool: 1.35, range: 230 },
+      { name: "ぶんれつもち砲", ball: { ...cannon, blast: 58 }, split: 3, cost: 34, cool: 1.2, range: 230 },
       { name: "ぐるぐる計算ふで", ball: null, reach: 82, half: Math.PI, dmg: 38, cost: 14, cool: 0.6, range: 78 }] },
     // back＝もどり始めるまでの秒 / spin＝撃ち続けると速くなる / home＝敵の方へ曲がる速さ / burst＝空ではじける数 / pound＝たたく広さ
     { kind: 2, price: 1800, name: "はやうちストロー", about: "すぐにたまるストロー。遠くへは届かないけど、つぎつぎ撃てる", from: "ストロー鉄砲", ball: null, len: [150, 150], power: [26, 34], speed: 2.6, thrift: 0.65, range: 260 },
     { kind: 0, price: 2500, name: "せんべいブーメラン", about: "まっすぐ飛んで、手元にもどってくる。行きと帰りの2回当たり、敵をつらぬく", ball: { v: 400, g: 0 }, back: 0.5, len: [200, 0], cost: 8, cool: 0.62, spread: 0.01, dmg: 40, paint: 18, trail: 21, size: 9, fan: [0], range: 170 },
-    { kind: 0, price: 2500, name: "ぽんぽんガトリング", about: "撃ち続けると、どんどん連射が速くなる。撃っている間は足がおそい", ball: { v: 490, g: 600 }, spin: 1.3, cost: 1.7, cool: 0.065, spread: 0.1, dmg: 15, paint: 20, trail: 9, size: 6, fan: [0], range: 200 },
-    { kind: 0, price: 3000, name: "おっかけだんご", about: "近くの敵の方へ曲がって飛ぶ。1発は弱い", ball: { v: 330, g: 200 }, home: 3, cost: 5, cool: 0.32, spread: 0.05, dmg: 31, paint: 27, trail: 12, size: 8, fan: [0], range: 200 },
+    { kind: 0, price: 2500, name: "ぽんぽんガトリング", about: "撃ち続けると、どんどん連射が速くなる。撃っている間は足がおそい", ball: { v: 580, g: 1200, hold: 0.36 }, spin: 1.3, cost: 1.7, cool: 0.065, spread: 0.1, dmg: 15, paint: 20, trail: 9, size: 6, fan: [0], range: 200 },
+    { kind: 0, price: 3000, name: "おっかけだんご", about: "近くの敵の方へ曲がって飛ぶ。1発は弱い", ball: { v: 340, g: 500, hold: 0.6 }, home: 3, cost: 5, cool: 0.32, spread: 0.05, dmg: 31, paint: 27, trail: 12, size: 8, fan: [0], range: 200 },
     { kind: 3, price: 3000, name: "はなびづつ", about: "ねらった所の空ではじけて、まわりに火花がふりそそぐ。広く塗れる", ball: { v: 400, g: 600, high: true }, burst: 9, cost: 20, cool: 1, spread: 0.02, dmg: 50, paint: 32, size: 11, fan: [0], range: 230 },
     { kind: 5, price: 2000, name: "もちつききね", about: "目の前をドスンとたたく。とても強く、前の床に塗れるひびが走る。ふるのはおそい", ball: null, pound: 54, wave: 190, reach: 100, half: 0.5, dmg: 85, cost: 13, cool: 0.8, range: 80 },
     { kind: 5, price: 2000, name: "だんごぐし", about: "細長くつく。ふでより遠くまで届くけど、はばはせまい", ball: null, reach: 165, half: 0.15, dmg: 36, cost: 5, cool: 0.34, wide: 9, range: 145 },
@@ -1795,7 +1801,8 @@ const build = (mega) => {
         d -= n;
       }
     },
-    // 武器ごとの弾の速さ v と重力 g。high は山なり。null はまっすぐ
+    DRIP: 700,                                   // 軌道から落ちるしぶきの重力。塗られるのは、しぶきが床に着いたとき
+    // 武器ごとの弾の速さ v と重力 g。hold はまっすぐ飛ぶ秒数、high は山なり。null はずっとまっすぐ
     BALL: { tip: { v: 420, g: 600 } },            // tip＝ストローの先から落ちる弾
     ARMS,
     // 専用武器はチームでちがう
@@ -1804,7 +1811,13 @@ const build = (mega) => {
     solve(d, dz, ball) {
       d = Math.max(d, 1);
       if (!ball?.g) return Math.atan2(dz, d);    // まっすぐ飛ぶもの
-      const { v, g, high } = ball, q = v ** 4 - g * (g * d * d + 2 * dz * v * v);
+      const { v, g, high, hold = 0 } = ball;
+      if (hold) {                                // まっすぐ飛ぶ間に届くなら、そのままねらう。その先は、落ちる分だけ上へ
+        let p = Math.atan2(dz, d);
+        for (let i = 0; i < 14; i++) { const t = Math.max(0, d / (v * Math.cos(p)) - hold), next = Math.atan2(dz + g / 2 * t * t, d); if (next > 0.9) return 0.6; if (Math.abs(next - p) < 0.001) return next; p = next; }
+        return Math.min(p, 0.6);
+      }
+      const q = v ** 4 - g * (g * d * d + 2 * dz * v * v);
       if (q < 0) return Math.PI / 4;             // 届かないときは、いちばん遠くへ
       return Math.min(1.25, Math.atan((v * v + (high ? 1 : -1) * Math.sqrt(q)) / (g * d)));
     },
