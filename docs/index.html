@@ -1480,7 +1480,7 @@ setInterval(sendInput, 66);
 // ---------- メニュー ----------
 function choices(id, title, items, first, pick) {
   $(id).replaceChildren();
-  const note = (value) => { const it = items.find((x) => x[2] === value); $(id + "-note").replaceChildren(make("b", title), it[1]); };
+  const note = (value) => { const it = items.find((x) => x[2] === value); $(id + "-note").replaceChildren(make("b", title), it ? it[1] : ""); };
   note(first);
   items.forEach(([name, , value]) => {
     const b = document.createElement("button");
@@ -1507,7 +1507,7 @@ function setMode(v) {
     "真ん中のみこしに自分のチームだけが乗ると、相手の陣地へ進む。とちゅうの関門は、乗ったままこわそう。着いたら勝ち、時間切れなら遠くまで運んだ方の勝ち。", "10人対10人の大乱戦。ステージの広さは3倍、時間は7分。広く塗った方の勝ち。"][v];
 }
 function drawRules() {
-choices("rules", "ルール", [["ぬりあい", "広く塗った方の勝ち", 0], ["おだんごあつめ", "たくさん運んだ方の勝ち", 2], ["コーンみこし", "みこしを運んだ方の勝ち", 3], ["メガバトル", "10対10・広さ3倍・7分", 4]].filter((x) => !match || (x[2] === 4) === (match.mode === 4)), rule, (v) => { rule = v; setMode(v); change(); });
+choices("rules", "ルール", [["ぬりあい", "広く塗った方の勝ち", 0], ["おだんごあつめ", "たくさん運んだ方の勝ち", 2], ["コーンみこし", "みこしを運んだ方の勝ち", 3], ["メガバトル", "10対10・広さ3倍・7分", 4]].filter((x) => !match || match.mode === 1 || (x[2] === 4) === (match.mode === 4)), rule, (v) => { rule = v; setMode(v); change(); });
 choices("stages", "ステージ", [["おまかせ", "毎回ちがうステージ", -1], ...Stage.list.slice(0, Stage.battle).map((x, i) => [x.name, x.note, i])], stageNo, (v) => { stageNo = v; change(); });
 choices("levels", "相手の強さ", [["よわい", "ねらいがあまく、動きがゆっくり", 0], ["ふつう", "ちょうどいい強さ", 1], ["つよい", "動きを読んで撃ってくる。タワーでは、もらえるポイントが1.4倍", 2]], level,
   (v) => { level = v; change(); });
