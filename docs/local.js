@@ -15,8 +15,10 @@ const armOf = (c) => arm(c.weapon, c.team);
 // その人が使える武器。持っていない新武器を選んでいたら、初期武器のバシャバシャ
 const chosenSub = (p) => Up.canSub(p.profile, p.input.kit) ? p.input.kit : 0;
 const chosen = (p) => Up.canUse(p.profile, p.input.weapon) ? p.input.weapon : 0;
-const ROLL = { time: 4, speed: 215, dmg: 60, gap: 0.6, guard: 1 / 3 };   // もちんもちんころころ：2回ひくと倒せる強さ。同じ相手は gap 秒あけてから次の1回。guard=転がっている間に受けるダメージの割合
-const SP_NEED = 800;              // この升目ぶん塗ると SP がたまる
+const ROLL = { time: 5, speed: 215, dmg: 40, gap: 0.6, guard: 1 / 3 };   // もちんもちんころころ：3回ひくと倒せる強さ。同じ相手は gap 秒あけてから次の1回。guard=転がっている間に受けるダメージの割合
+const SP_NEED = 800;              // SP がたまる量。塔では、1升目塗ると 1 たまる
+const SP_PACE = [1, 1.2, 1];   // 対戦で、1升目塗るとたまる量（もちたぴ / こーん）。こーんは塗るのが速いので少なめ
+const SP_WAIT = 38;               // 対戦では、どんなに塗っても、満タンまでこの秒数はかかる（1試合に多くて5〜6回）
 // 覚醒モード：やられずに KOS 人たおすと入り、AWAKE_TIME 秒で切れる（塔では、やられるまで続く）。数字は何倍になるか
 const AWAKE = { kos: 3, hp: 180, attack: 1.5, speed: 1.25, rate: 1.6, gauge: 2 };
 // 覚醒してからも、1人たおすごとに Lv が上がって強くなる。足と連射は速くなりすぎないよう、上限(max)に近づいていく
@@ -60,10 +62,15 @@ function respawn(c) {
   Object.assign(c, { x: home.x, y: home.y + (c.i - 1.5) * 46, hp: 100 * c.b.hp, tea: 100,
     weapon: p ? chosen(p) : c.i, kit: p ? chosenSub(p) : 0, throwAt: 0, sticky: 0,
     cool: 0, dead: 0, dive: false, safe: 1.5, aim: c.team === 1 ? 0 : Math.PI,
-    held: false, charge: 0, roll: 0, ran: 0, lit: 0, soft: 0, think: 0, pitch: 0, z: support(home.x, H / 2, 999), fresh: !tower.on, vz: 0, vx: 0, vy: 0, air: null, jump: false, onFloor: true, goal: null, route: null, resting: false, streak: 0, awake: false, calm: 0, back: 0 });
+    held: false, charge: 0, roll: 0, ran: 0, lit: 0, soft: 0, think: 0, pitch: 0, z: support(home.x, H / 2, 999), fresh: !tower.on, vz: 0, vx: 0, vy: 0, air: null, jump: false, onFloor: true, goal: null, route: null, resting: false, streak: 0, awake: false, calm: 0, back: 0, fill: 0 });
   if (tower.on) { tower.rise(c); c.hp = fullHp(c); }
 }
 
+// 1升目塗った分の SP をためる。c.fill は今ためてよい残りで、時間がたつとふえる
+function charge(c) {
+  const add = awake(c, "gauge") * c.b.sp, give = tower.on ? add : Math.min(c.fill, add * SP_PACE[c.team]);
+  c.fill -= give; c.gauge = Math.min(SP_NEED, c.gauge + give);
+}
 // by を渡すと、新しく自分の色にした分だけ SP がたまる
 function paint(x, y, r, team, by) {
   if (by) r *= by.b.paint * tower.wide(by);
@@ -79,7 +86,7 @@ function paint(x, y, r, team, by) {
         if (Math.hypot(cx * CELL + 4 - bx, cy * CELL + 4 - by_) > br ) continue;
         const k = cy * COLS + cx;
         if (!open[k]) continue;
-        if (by && owner[k] !== team) { by.did.paint++; by.gauge = Math.min(SP_NEED, by.gauge + awake(by, "gauge") * by.b.sp); }
+        if (by && owner[k] !== team) { by.did.paint++; charge(by); }
         owner[k] = team;
       }
   }
@@ -561,7 +568,8 @@ function move(c, dx, dy) {
 function rolling(c) {
   c.roll -= DT; c.held = false;
   paint(c.x, c.y, 52, c.team);
-  for (const o of all()) if (o.team !== c.team && o.ran <= 0 && Math.hypot(o.x - c.x, o.y - c.y) < 46 + (o.big || 0) && damage(o, ROLL.dmg, c.team, c)) { o.ran = ROLL.gap; fx.push(["splash", o.x | 0, o.y | 0, 40, c.team]); }
+  const back = c.back > 0 ? BACK.attack : 1;                   // ひくダメージに、覚醒の分は乗せない
+  for (const o of all()) if (o.team !== c.team && o.ran <= 0 && Math.hypot(o.x - c.x, o.y - c.y) < 46 + (o.big || 0) && damage(o, ROLL.dmg * back / Math.max(awake(c, "attack"), back), c.team, c)) { o.ran = ROLL.gap; fx.push(["splash", o.x | 0, o.y | 0, 40, c.team]); }
   hurtTurrets(c.x, c.y, 30, 200 * DT, c.team, c);
 }
 
@@ -703,6 +711,7 @@ function update() {
     // 出てきてから、こうげきするか台をおりるまでは守られている。おりたあとも少しの間だけ
     if (c.fresh) { const p = c.player && clients.get(c.player); if (!c.air && c.safe > 0 && Stage.atHome(c.team, c.x, c.y) && !(p && (p.input.shoot || p.input.sub || p.input.sp))) c.safe = BACK.safe; else c.fresh = false; }
     if (!c.fresh) c.back = Math.max(0, c.back - DT);
+    c.fill = Math.min(SP_NEED * 0.2, Math.max(0, c.fill) + SP_NEED / SP_WAIT * c.b.sp * DT);
     c.cool -= DT * awake(c, "rate") * c.b.rate; c.throwAt -= DT; c.safe -= DT; c.ran -= DT; c.lit -= DT; c.soft -= DT;
     const p = state === "play" && c.player && clients.get(c.player);
     p ? human(c, p.input) : cpu(c);

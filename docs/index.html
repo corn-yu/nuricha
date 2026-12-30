@@ -12,17 +12,17 @@
   :root { --ink:#1d2340; --mochi:#1597ff; --corn:#ffc83d; --paper:#fbfbf8; --hi:#fff27a; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); color: var(--ink); user-select: none;
-    font-family: 'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', 'Yu Gothic', sans-serif; font-weight: 700; }
+    font-family: 'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', 'Yu Gothic', sans-serif; font-weight: 700; word-break: auto-phrase; }
   canvas#view { display: block; width: 100vw; height: 100vh; touch-action: none; }
   #hud { position: fixed; inset: 0; pointer-events: none; }
-  #top { position: absolute; top: 8px; left: 0; right: 0; text-align: center; font-size: 34px; text-shadow: 0 0 6px #fff, 0 0 6px #fff; }
-  #event { position: absolute; top: 58px; left: 50%; transform: translateX(-50%); background: var(--hi); border: 3px solid var(--ink);
+  #top { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); background: #1d2340e0; color: #fff; border-radius: 12px; padding: 0 18px; font-size: 32px; line-height: 1.35; font-variant-numeric: tabular-nums; }
+  #event { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); background: var(--hi); border: 3px solid var(--ink);
     border-radius: 99px; padding: 4px 20px; white-space: nowrap; }
-  #bars { position: absolute; left: 14px; bottom: 14px; width: 230px; font-size: 13px; }
+  #bars { position: absolute; left: 14px; bottom: 14px; width: 272px; font-size: 14px; color: #fff; background: #1d2340e0; border-radius: 16px; padding: 10px 14px; }
   .bar { height: 14px; border: 2px solid var(--ink); border-radius: 99px; background: #fff; overflow: hidden; margin-bottom: 4px; }
   .bar i { display: block; height: 100%; width: 0; }
-  #sname { background: #fffc; border-radius: 8px; padding: 2px 8px; width: fit-content; margin-bottom: 4px; } #sname.no { opacity: .45; }
-  #wname { background: #fffc; border-radius: 8px; padding: 2px 8px; width: fit-content; margin-bottom: 4px; }
+  #sname { font-size: 13px; margin-bottom: 6px; } #sname.no { opacity: .45; }
+  #wname { font-size: 16px; }
   #cross { position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px; border: 3px solid var(--ink); border-radius: 50%; }
   #mark.good { filter: hue-rotate(145deg) brightness(1.1); }
   #mark { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px; opacity: 0;
@@ -36,13 +36,13 @@
   #charged { position: absolute; left: 50%; top: calc(50% + 52px); transform: translateX(-50%); white-space: nowrap; font-size: 18px;
     background: #fffd; border: 3px solid var(--ink); border-radius: 99px; padding: 1px 14px; }
   #charged.full { background: #ff5f6d; color: #fff; font-size: 24px; }
-  #awake { position: absolute; left: 14px; bottom: 168px; background: #fffd; border: 3px solid var(--ink); border-radius: 99px; padding: 2px 14px; font-size: 15px; }
-  #awake.on { color: #fff; font-size: 20px; box-shadow: 0 0 18px 6px currentColor; }
+  #awake { background: #ffffff2e; border-radius: 10px; padding: 3px 10px; margin: 0 0 8px; font-size: 15px; text-align: center; white-space: nowrap; }
+  #awake.on { font-size: 18px; border: 2px solid #fff; }
   /* スコープ：まるい窓の外を暗くして、十字の線を出す */
   #scope { position: absolute; inset: 0; opacity: 0; background: linear-gradient(#1d2340, #1d2340) 50% 50% / 1px 76vmin no-repeat, linear-gradient(#1d2340, #1d2340) 50% 50% / 76vmin 1px no-repeat, radial-gradient(circle, transparent 38vmin, #1d2340 38.4vmin, #0b0e1cd9 41vmin); }
-  #hud.scoped #top, #hud.scoped #bars span { color: #fff; text-shadow: 0 0 4px #000; } #hud.scoped #charged { top: calc(50% + 40vmin); }
-  #tabs { display: flex; gap: 10px; } #tabs button.on { background: var(--hi); }
-  .card.mine { background: #fff6c9; }
+  #bars .bar { height: 23px; border-color: #fff; background: #ffffff38; margin: 0 0 6px; } #bars .bar:last-child { margin-bottom: 0; }
+  #bars span { display: block; height: 0; position: relative; z-index: 1; top: 2px; padding-left: 12px; line-height: 19px; font-size: 13px; white-space: nowrap; -webkit-text-stroke: 4px #1d2340; paint-order: stroke fill; } #spl.ok { color: var(--hi); }
+  #hud.scoped #charged { top: calc(50% + 40vmin); }
   /* 本物のカーソルはいつも消し、メニューではゲームの絵のカーソル(#cur)を出す */
   *, *::before, *::after { cursor: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAEklEQVR4nGNgGAWjYBSMAggAAAQQAAFVN1rQAAAAAElFTkSuQmCC") 1 1, none !important; }
   /* どちらも、すきとおった絵の見えないカーソル（none にすると、たまり場の小窓が「ゲームがマウスを使っている」と思って押せなくなる）。交互に切りかえて、Windows に消しなおさせる */
@@ -50,12 +50,12 @@
   #cur { position: fixed; left: 0; top: 0; z-index: 99; width: 30px; height: 34px; pointer-events: none; } #cur.down { filter: brightness(.8); }
   body.fighting #install, body.fighting #full, body.fighting #cur, body.touching #cur { display: none; }
   /* ぬりぬりタワー */
-  #dscore { position: absolute; left: 50%; top: 54px; transform: translateX(-50%); display: flex; gap: 14px; align-items: center; background: #fffd; border: 3px solid var(--ink); border-radius: 99px; padding: 2px 18px; font-size: 15px; white-space: nowrap; } #dscore b { font-size: 28px; min-width: 34px; text-align: center; } #dscore[hidden], #carry[hidden] { display: none; }
+  #dscore { position: absolute; left: 50%; top: 60px; transform: translateX(-50%); display: flex; gap: 14px; align-items: center; background: #1d2340e0; color: #fff; border: 0; border-radius: 99px; padding: 2px 18px; font-size: 15px; white-space: nowrap; } #dscore b { font-size: 28px; min-width: 34px; text-align: center; } #dscore[hidden], #carry[hidden] { display: none; }
   #dscore:not([hidden]) ~ #event { top: 112px; }
   #carry { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); background: #fff27af2; border: 3px solid var(--ink); border-radius: 99px; padding: 5px 22px; font-size: 20px; white-space: nowrap; }
-  #tower { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); width: min(420px, 60vw); text-align: center; background: #fffd; border: 3px solid var(--ink); border-radius: 14px; padding: 4px 12px 8px; font-size: 16px; }
-  #tower .bar { width: 100%; } #tower b { font-size: 20px; }
-  #pick { position: fixed; inset: 0; z-index: 7; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: #14122ccc; color: #fff; }
+  #tower { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); width: min(420px, 60vw); text-align: center; background: #1d2340e0; color: #fff; border-radius: 14px; padding: 4px 12px 8px; font-size: 16px; }
+  #tower .bar { width: 100%; border-color: #fff; background: #ffffff38; } #tower b { font-size: 20px; }
+  #pick { position: fixed; inset: 0; z-index: 7; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: #14122cf0; color: #fff; }
   #pick h2 { margin: 0; font-size: 30px; } #offers { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
   #offers button { color: var(--ink); width: 210px; min-height: 150px; border-radius: 18px; font-size: 15px; } #offers b { display: block; font-size: 24px; margin: 6px 0; } #offers em { display: block; font-style: normal; font-size: 19px; margin: 4px 0; padding: 3px 0; border-radius: 9px; background: #1597ff22; } #offers button:hover { background: var(--hi); transform: translateY(-4px); }
   #climb { position: fixed; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #14122cb0; color: #fff; font-size: 22px; } #climb b { font-size: clamp(34px, 7vw, 72px); color: var(--hi); -webkit-text-stroke: 8px var(--ink); paint-order: stroke fill; }
@@ -72,14 +72,15 @@
   #hurt { background: radial-gradient(ellipse at center, transparent 42%, #ff2038 125%); opacity: 0; }
   #map { position: absolute; right: 10px; top: 10px; width: 210px; height: 140px; border: 3px solid var(--ink); border-radius: 8px; background: #e6e2d6; }
   #msg { position: absolute; top: 34%; width: 100%; text-align: center; font-size: 34px; text-shadow: 0 0 8px #fff, 0 0 8px #fff; }
-  #feed { position: absolute; left: 14px; top: 14px; font-size: 14px; line-height: 1.9; }
-  #feed div { background: #fffd; border-radius: 8px; padding: 0 10px; margin-bottom: 4px; width: fit-content; }
-  #feed .mine { background: var(--hi); border: 2px solid var(--ink); }
+  #feed { position: absolute; left: 14px; top: 14px; font-size: 13px; line-height: 1.8; }
+  #feed div { background: #1d2340b8; color: #fff; border-radius: 8px; padding: 0 10px; margin-bottom: 4px; width: fit-content; }
+  #feed .mine { background: var(--hi); color: var(--ink); border: 2px solid var(--ink); font-size: 16px; }
+  #feed .big { background: #1d2340f0; font-size: 15px; }
   #final { position: fixed; inset: 0; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 20px 0 26px; }
   #win { font-size: clamp(30px, 8vw, 72px); text-shadow: 0 0 10px #fff, 0 0 10px #fff, 0 0 10px #fff; min-height: 1.3em; }
   #final > * { position: relative; }
   #rays { position: absolute !important; inset: -60vmax; background: repeating-conic-gradient(var(--w) 0 9deg, #fff0 9deg 18deg); opacity: 0; transition: opacity .5s; -webkit-mask: radial-gradient(circle, #0000 12vmin, #000 60vmin); mask: radial-gradient(circle, #0000 12vmin, #000 60vmin); animation: turn 26s linear infinite; }
-  #final.done #rays { opacity: .5; } @keyframes turn { to { transform: rotate(360deg); } }
+  #final.done #rays { opacity: .72; } @keyframes turn { to { transform: rotate(360deg); } }
   #paper { position: fixed !important; inset: 0; width: 100%; height: 100%; }
   #final.done #win { font-size: clamp(40px, 11vw, 118px); -webkit-text-stroke: 12px var(--ink); paint-order: stroke fill; text-shadow: 0 8px 0 #1d234055; line-height: 1.15; }
   #verdict { font-size: clamp(22px, 4vw, 40px); background: #1d2340; color: #fff; border-radius: 99px; padding: 4px 30px; transform: rotate(-2deg); margin-top: -8px; } #verdict.won { background: #ff5f6d; } #mvp { background: var(--hi); border: 4px solid var(--ink); border-radius: 99px; padding: 5px 24px; font-size: clamp(15px, 2.4vw, 22px); margin-bottom: 10px; } #verdict[hidden], #mvp[hidden] { display: none; }
@@ -88,51 +89,72 @@
   #intro { position: fixed; inset: 0; z-index: 6; pointer-events: none; overflow: hidden; } #intro[hidden] { display: none; }
   #ititle { position: absolute; top: 5%; left: 0; right: 0; text-align: center; } #ititle b { display: block; font-size: clamp(32px, 6.5vw, 72px); color: var(--hi); -webkit-text-stroke: 10px var(--ink); paint-order: stroke fill; } #ititle span { display: inline-block; background: #1d2340e8; color: #fff; border-radius: 99px; padding: 4px 24px; font-size: clamp(14px, 2.2vw, 22px); }
   .iside { position: absolute; top: 31%; width: 47%; padding: 14px 0 18px; color: #fff; border: 5px solid var(--ink); font-size: clamp(15px, 2.2vw, 24px); display: grid; gap: 5px; align-content: center; } .iside.l { left: -4%; background: linear-gradient(100deg, #0b6fc4, #1597ff); transform: skewX(-10deg); padding-left: 7%; } .iside.r { right: -4%; background: linear-gradient(100deg, #f0a800, #c98300); transform: skewX(-10deg); padding-right: 7%; text-align: right; }
-  .iside > * { transform: skewX(10deg); } .iside h3 { margin: 0; font-size: clamp(26px, 4.6vw, 52px); -webkit-text-stroke: 8px var(--ink); paint-order: stroke fill; } .iside div { -webkit-text-stroke: 4px #1d2340; paint-order: stroke fill; } .iside div.me { color: var(--hi); } .iside svg { position: absolute; bottom: 10px; height: 44%; } .iside.l svg { right: 3%; } .iside.r svg { left: 5%; }
+  .iside > * { transform: skewX(10deg); } .iside h3 { margin: 0; font-size: clamp(26px, 4.6vw, 52px); -webkit-text-stroke: 8px var(--ink); paint-order: stroke fill; } .iside div { -webkit-text-stroke: 4px #1d2340; paint-order: stroke fill; } .iside div.me { color: var(--hi); } .iside svg { position: absolute; bottom: 12px; height: 34%; } .iside.l svg { right: 3%; } .iside.r svg { left: 5%; }
   #ivs { position: absolute; left: 50%; top: 47%; font-size: clamp(60px, 12vw, 140px); color: #ff5f6d; -webkit-text-stroke: 16px #fff; paint-order: stroke fill; filter: drop-shadow(0 6px 0 var(--ink)); }
   #inum { position: absolute; left: 0; right: 0; top: 24%; text-align: center; font-size: clamp(120px, 30vw, 330px); line-height: 1; color: var(--hi); -webkit-text-stroke: 24px var(--ink); paint-order: stroke fill; opacity: 0; } #inum.go { color: #ff5f6d; font-size: clamp(70px, 17vw, 210px); top: 30%; -webkit-text-stroke: 22px #fff; filter: drop-shadow(0 8px 0 var(--ink)); }
   #white { position: fixed; inset: 0; z-index: 7; pointer-events: none; opacity: 0; background: #fff; }
-  #scale { width: min(620px, 92vw); background: #fbfbf8ee; border: 4px solid var(--ink); border-radius: 24px; padding: 14px 20px 10px; }
+  #scale { width: min(620px, 92vw); background: #fbfbf8ee; border: 4px solid var(--ink); border-radius: 24px; padding: 34px 20px 10px; }
   #beam { display: flex; justify-content: space-between; border-bottom: 10px solid var(--ink); border-radius: 6px; font-size: clamp(20px, 5vw, 34px); padding: 0 8px; }
   #beam span { text-align: center; line-height: 1.2; } #beam svg { display: block; height: 64px; margin: auto; }
   #pivot { width: 0; margin: 0 auto; border: 24px solid transparent; border-top: 0; border-bottom: 34px solid var(--ink); }
-  #menu { position: fixed; inset: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px;
-    background: #fbfbf840; }
-  #home, #shop { position: fixed; inset: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 20px; background: #fbfbf840; }
-  #home { justify-content: center; } #home h1 { background: #fbfbf8e6; border-radius: 22px; padding: 8px 28px; font-size: clamp(28px, 7vw, 62px); }
-  .big { font-size: 28px; padding: 16px 20px; width: min(340px, 86vw); border-radius: 99px; } .big.main { background: var(--hi); }
-  .points { background: var(--ink); color: #fff; border-radius: 99px; padding: 5px 22px; font-size: 18px; }
-  #shop { background: #fbfbf8f2; gap: 12px; } #shop h2 { margin: 0; } #shopbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center; }
   #ups { display: contents; }
-  #worn, #cards, #arms, #subs { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; max-width: 1000px; }
-  #worn button { width: 150px; min-height: 58px; font-size: 14px; } #worn .empty { border-style: dashed; opacity: .55; cursor: default; }
+  #worn button { min-height: 64px; font-size: 14px; border-radius: 16px; padding: 6px; } #worn .empty { border-style: dashed; opacity: .55; cursor: default; }
   #worn .star { border-color: #e8a400; background: #fff6c9; box-shadow: 0 0 0 3px #ffd84d; } #worn small { display: block; color: #a86f00; }
   #worn .over { outline: 5px solid var(--mochi); outline-offset: 3px; } .chip { touch-action: none; cursor: grab; border: 2px solid var(--ink); border-radius: 99px; padding: 3px 8px; background: #fff; }
   .chip.off { opacity: .4; cursor: default; } #ghost { position: fixed; z-index: 9; pointer-events: none; transform: translate(-50%, -60%) rotate(-4deg); background: var(--hi); border: 3px solid var(--ink); border-radius: 99px; padding: 8px 16px; box-shadow: 0 6px 14px #0005; }
-  .panel { position: fixed; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 20px; background: #fbfbf8f2; text-align: center; } .panel[hidden] { display: none; }
-  .panel button, #tomove, #quitapp { color: var(--ink); background: #fff; border: 3px solid var(--ink); border-radius: 99px; padding: 7px 18px; font: inherit; } .panel input { font: inherit; padding: 7px 12px; border: 3px solid var(--ink); border-radius: 12px; width: 260px; } #movenote, #friendnote { min-height: 1.5em; color: #c2293d; }
   #roomcode { font-size: 40px; letter-spacing: 6px; margin: 0 10px; } #joincode { text-transform: uppercase; }
   #away { position: fixed; left: 50%; top: 32%; transform: translate(-50%, -50%); z-index: 7; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 4px; background: #fff27af2; border: 4px solid var(--ink); border-radius: 20px; padding: 14px 30px; } #away b { font-size: 30px; } #away[hidden] { display: none; }
-  #corner { position: fixed; right: 12px; bottom: 12px; z-index: 8; display: flex; gap: 8px; } #install, #corner #update { background: var(--hi); } body.fighting #update { display: none; }
-  #corner button { font-size: 13px; padding: 5px 12px; border-radius: 99px; }
-  .card { width: 235px; background: #fff; border: 3px solid var(--ink); border-radius: 16px; padding: 10px 12px; font-size: 13px; }
-  .card b { font-size: 17px; } .card button { font-size: 13px; padding: 4px 10px; border-radius: 99px; } .card .row { display: flex; gap: 6px; align-items: center; margin-top: 6px; flex-wrap: wrap; }
-  .card .row span { flex: 1; min-width: 72px; } button:disabled { opacity: .4; cursor: default; }
-  #note { font-size: 13px; min-height: 1.4em; } #back { align-self: flex-start; }
-  #menu > div:not(.choices), #menu h1 { background: #fbfbf8e6; border-radius: 14px; padding: 4px 16px; text-align: center; }
-  #status { margin-bottom: auto; } /* 真ん中をあけて、後ろのデモ試合を見せる */
-  h1 { margin: 0; font-size: clamp(22px, 5vw, 38px); text-align: center; }
-  .choices { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; max-width: 820px; }
   button, input { font: inherit; color: inherit; }
   button { cursor: pointer; background: #fff; border: 3px solid var(--ink); border-radius: 14px; padding: 8px 12px; }
-  .choices button { font-size: 13px; padding: 5px 11px; border-radius: 99px; }
-  .choices button.on { background: var(--hi); }
-  #name { border: 3px solid var(--ink); border-radius: 12px; padding: 6px 12px; }
-  #go { background: var(--hi); font-size: 22px; padding: 10px 36px; border-radius: 99px; }
-  #lockbox input { font: inherit; padding: 4px 10px; border: 3px solid var(--ink); border-radius: 12px; width: 150px; } #go { position: sticky; bottom: 12px; z-index: 2; flex: none; } #go:disabled { background: #d9d6cc; }
-  #rooms { display: flex; flex-direction: column; gap: 10px; width: min(720px, 94vw); max-height: 56vh; overflow: auto; } .room { display: flex; align-items: center; gap: 12px; background: #fff; border: 3px solid var(--ink); border-radius: 16px; padding: 10px 14px; text-align: left; } .room div { flex: 1; } .room b { font-size: 17px; } .room small { display: block; font-size: 13px; } .room input { width: 110px; }
-  #people { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; } #people span { background: #fff; border: 3px solid var(--ink); border-radius: 99px; padding: 3px 12px; font-size: 14px; } #people .ok { background: #c9f2c0; } #menu > div:empty { display: none; }
-  #menu > div { font-size: 14px; } #menu > #help { font-size: 11px; font-weight: 500; text-align: center; line-height: 1.8; }
+  /* ---- メニューの共通の形：上に「もどる」と題名、真ん中に中身、下に決定ボタン */
+  h1, h2, h3 { margin: 0; }
+  .page { position: fixed; inset: 0; z-index: 6; display: flex; flex-direction: column; background: #fdf9ef radial-gradient(#ecdfc4 2.5px, transparent 3px) 0 0 / 26px 26px; }
+  .head { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 68px; padding: 10px 14px; background: #fff; border-bottom: 3px solid var(--ink); }
+  .head h1, .head h2 { grid-column: 2; font-size: 24px; line-height: 1.2; text-align: center; } .head .back { grid-column: 1; grid-row: 1; justify-self: start; }
+  .body { flex: 1; min-height: 0; overflow: auto; padding: 22px 16px 28px; scrollbar-width: thin; scrollbar-color: #1d234066 transparent; }
+  .in > *, .in > * > * { min-width: 0; }
+  .in { width: min(960px, 100%); margin: 0 auto; display: grid; gap: 16px; } .in.slim { width: min(480px, 100%); }
+  .foot { flex: none; display: flex; justify-content: center; padding: 12px 16px; background: #fff; border-top: 3px solid var(--ink); }
+  .box { background: #fff; border: 3px solid var(--ink); border-radius: 18px; padding: 14px 18px; display: grid; gap: 10px; align-content: start; }
+  .box h3 { font-size: 17px; } .box p { margin: 0; font-size: 14px; line-height: 1.7; } .line { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .warn { min-height: 1.5em; color: #c2293d; text-align: center; font-size: 14px; } .warn:empty, #people:empty, #note:empty { display: none; }
+  button { border-radius: 99px; padding: 7px 18px; font-size: 15px; line-height: 1.4; transition: transform .1s, background .15s; } button:not(:disabled):hover { background: #fff9c4; } button:not(:disabled):active { transform: translateY(2px); }
+  button:disabled { opacity: 1; background: #efede6; color: #6f7288; border-color: #a9abba; cursor: default; }
+  button:focus-visible, input:focus-visible { outline: 4px solid #1597ff88; outline-offset: 2px; }
+  input { background: #fff; border: 3px solid var(--ink); border-radius: 12px; padding: 7px 12px; min-width: 0; } input::placeholder { color: #7c7f93; }
+  .big { width: 100%; padding: 13px 20px; font-size: 24px; } .big small { display: block; font-size: 13px; } .main, .main:not(:disabled):hover { background: var(--hi); }
+  /* ホーム */
+  #home { position: fixed; inset: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; padding: 76px 20px 24px; background: linear-gradient(#fdf9ef66, #fdf9ef00 40%); } #home::before, #home::after { content: ""; flex: 1; }
+  .logo { display: flex; align-items: center; gap: 18px; margin-bottom: 14px; } .logo svg { height: clamp(64px, 11vw, 132px); flex: none; filter: drop-shadow(0 5px 0 #1d234033); }
+  .logo h1 { text-align: center; line-height: 1.12; font-size: clamp(28px, 5.6vw, 68px); white-space: nowrap; -webkit-text-stroke: .2em #fff; paint-order: stroke fill; filter: drop-shadow(0 0 1px var(--ink)) drop-shadow(0 5px 0 #1d234040); } .logo em { font-style: normal; font-size: .56em; } .logo b { display: block; font-size: 1.12em; letter-spacing: .08em; }
+  .points { background: var(--ink); color: #fff; border-radius: 99px; padding: 5px 22px; font-size: 16px; line-height: 1.6; text-align: center; text-wrap: balance; justify-self: center; }
+  #homes { display: grid; gap: 12px; width: min(340px, 100%); margin: 16px 0; } #homes .big { border-width: 4px; box-shadow: 0 5px 0 #1d234033; }
+  /* 対戦を立てる・待つ部屋 */
+  #menu .in { grid-template-columns: 1fr 1fr; } #menu .wide { grid-column: 1 / -1; } .field:has(> .choices[hidden]) { display: none; } #sides { display: contents; }
+  #menu:has(#lockbox:not([hidden])) .info { order: -2; } #menu:has(#lockbox:not([hidden])) .rule { order: -1; }
+  /* 左右2列に並べて半端が出るときは、「そうさ」がすき間に入る */
+  #menu:has(#levels[hidden]):not(:has(#teams[hidden])) .keys, #menu:has(#teams[hidden]):has(#levels:not([hidden])):has(#lockbox[hidden]) .keys { grid-column: auto; }
+  #status { white-space: pre-line; text-wrap: balance; text-align: center; font-size: 15px; line-height: 1.6; } #modes-note { font-size: 14px; line-height: 1.7; text-align: center; color: #4a4e69; text-wrap: balance; }
+  .note { font-size: 13px; color: #4a4e69; line-height: 1.5; } .note b { font-size: 17px; color: var(--ink); margin-right: 10px; }
+  .choices { display: flex; flex-wrap: wrap; gap: 8px; } .choices button { font-size: 14px; padding: 5px 14px; } .choices button.on, #tabs button.on { background: var(--hi); }
+  #people { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; } #people span { border: 2px solid var(--ink); border-radius: 99px; padding: 3px 14px; font-size: 14px; } #people .ok { background: #c9f2c0; }
+  #go { width: min(420px, 100%); font-size: 22px; padding: 10px 20px; } #go:not(:disabled) { background: var(--hi); }
+  #help { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 6px 18px; font-size: 13px; } #help span { display: inline-block; min-width: 70px; } #help kbd { font: inherit; background: #f3efe2; border: 2px solid #1d234055; border-radius: 7px; padding: 0 7px; }
+  /* 対戦の一覧 */
+  #rooms { display: grid; gap: 12px; } #rooms .empty { text-align: center; padding: 30px 18px; line-height: 1.8; }
+  .room { display: flex; align-items: center; gap: 12px; background: #fff; border: 3px solid var(--ink); border-radius: 18px; padding: 12px 18px; flex-wrap: wrap; } .room div { flex: 1 1 240px; } .room b { font-size: 18px; } .room small { display: block; font-size: 13px; line-height: 1.6; color: #4a4e69; } .room input { width: 130px; } .room button { flex: none; }
+  /* ショップ */
+  #tabs { display: flex; gap: 10px; justify-content: center; } #tabs button { min-width: 108px; } #note { text-align: center; font-size: 14px; } #ups { display: grid; gap: 14px; } #ups > .say { text-wrap: balance; text-align: center; font-size: 14px; line-height: 1.6; }
+  #cards, #arms, #subs { display: grid; grid-template-columns: repeat(auto-fill, minmax(222px, 1fr)); gap: 12px; } #worn { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  .card { background: #fff; border: 3px solid var(--ink); border-radius: 18px; padding: 12px 14px; font-size: 13px; line-height: 1.55; display: flex; flex-direction: column; } .card.mine { background: #fff6c9; }
+  .card b { font-size: 18px; } .card .kind { color: #6a6d84; } .card .own { margin-top: auto; padding-top: 10px; color: #7a5200; } .card > button { margin-top: auto; width: 100%; } .card > button:not(:first-child) { margin-top: auto; } .card .gap { height: 10px; flex: none; }
+  .card button { font-size: 13px; padding: 4px 8px; white-space: pre-line; } .card .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 8px; } .card .row.buy { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: auto; padding-top: 10px; } .card .row.buy button { border-radius: 12px; line-height: 1.35; padding: 4px 2px; } .card .row span { flex: 1 0 100%; }
+  /* 右上の小さいボタン。試合中だけ、地図とぶつからないように右下へ */
+  #corner { position: fixed; right: 14px; top: 15px; z-index: 8; display: flex; gap: 8px; } #corner button { font-size: 13px; padding: 6px 14px; white-space: nowrap; } .page:not([hidden]) ~ #corner #install, .page:not([hidden]) ~ #corner #full { display: none; } #install, #corner #update { background: var(--hi); } body.fighting #corner { top: auto; bottom: 14px; } body.fighting #update { display: none; }
+  #final:not([hidden]) ~ #corner #install, #final:not([hidden]) ~ #corner #full, #pick:not([hidden]) ~ #corner #install, #pick:not([hidden]) ~ #corner #full { display: none; }
+  @media (max-width: 760px) { #menu .in { grid-template-columns: 1fr; } #corner { top: 10px; right: 10px; } .head { min-height: 58px; padding: 8px 10px; } .head h1, .head h2 { font-size: 18px; } .head .back { font-size: 13px; padding: 6px 12px; } #worn { grid-template-columns: repeat(3, 1fr); } .logo { gap: 6px; } .logo svg { height: 54px; } }
+  @media (max-height: 560px) { #home { padding-top: 14px; } .logo { margin-bottom: 8px; } .logo svg { height: 76px; } .logo h1 { font-size: clamp(24px, 5vw, 40px); } #homes { grid-template-columns: 1fr 1fr; width: min(560px, 100%); gap: 10px; margin: 10px 0; } #homes .big { font-size: 19px; padding: 9px; } .head { min-height: 54px; padding: 6px 14px; } #corner { top: 9px; } .body { padding: 14px; } .foot { padding: 8px; } #go { font-size: 18px; padding: 7px; } #home:not([hidden]) ~ #corner { top: auto; bottom: 10px; } }
+  @media (max-height: 560px) { #scale { padding: 16px 16px 6px; width: 360px; } #beam { font-size: 20px; border-bottom-width: 7px; } #beam svg { height: 40px; } #pivot { border-width: 14px; border-top: 0; border-bottom-width: 20px; } #final { padding: 6px 0 8px; } #final.done #win { font-size: 46px; } #mvp { padding: 0 14px; margin-bottom: 4px; font-size: 14px; border-width: 3px; } #verdict { font-size: 17px; padding: 1px 18px; } #ititle { top: 1%; } #ititle b { font-size: 40px; line-height: 1.2; } .iside { top: 27%; padding-top: 8px; padding-bottom: 10px; } #ivs { top: 40%; } .iside svg { height: 26%; } #map { width: 150px; height: 100px; } #bars { width: 220px; padding: 7px 10px; left: 8px; bottom: 8px; } #wname { display: none; } #sname { font-size: 12px; margin-bottom: 4px; } #bars .bar { margin-bottom: 4px; height: 21px; } #bars span { top: 1px; font-size: 12px; } #awake.on { font-size: 15px; } #top { font-size: 24px; } #dscore { top: 46px; } #tower { top: 46px; } #event { top: 46px; } #dscore:not([hidden]) ~ #event { top: 92px; } }
   .touch { font-size: 11px; padding: 0; position: fixed; display: none; width: 68px; height: 68px; border-radius: 50%; right: 14px; }
   body.touching .touch { display: block; }
   [hidden] { display: none !important; }
@@ -141,26 +163,26 @@
 <body>
 <canvas id="view"></canvas>
 <div id="hud" hidden>
+  <div id="aura" hidden></div>
   <div id="scope"></div>
   <div id="hurt"></div><div id="flash"></div><div id="ko"></div>
   <div id="cutin"></div>
   <div id="top"></div>
-  <div id="dscore" hidden><b style="color:var(--mochi)"></b><span></span><b style="color:var(--corn)"></b></div>
+  <div id="dscore" hidden><b style="color:#6cc0ff"></b><span></span><b style="color:var(--corn)"></b></div>
   <div id="carry" hidden></div>
   <div id="tower" hidden><b id="tfloor"></b> <span id="tlives"></span><div id="tgoal"></div><div class="bar"><i id="tbar" style="background:#9b5fd0"></i></div></div>
   <div id="event" hidden></div>
   <canvas id="map" width="240" height="160"></canvas>
-  <div id="aura" hidden></div>
   <div id="cross"></div>
   <div id="tank" hidden><i></i></div>
   <div id="dry" hidden><b>インク切れ！</b><span></span></div>
   <div id="mark"></div>
   <div id="charge" hidden></div>
   <div id="charged" hidden></div>
-  <div id="awake" hidden></div>
   <div id="msg"></div>
   <div id="feed"></div>
   <div id="bars">
+    <div id="awake" hidden></div>
     <div id="wname"></div>
     <div id="sname"></div>
     <span id="hpn">HP</span><div class="bar"><i id="hp" style="background:#ff5f6d"></i></div>
@@ -190,79 +212,83 @@
 <button class="touch" id="tsub" style="bottom:326px">サブ</button>
 <button class="touch" id="tdive" style="bottom:92px">溶ける</button>
 <div id="home">
-  <h1><span style="color:var(--mochi)">もちたぴ</span> vs <span style="color:var(--corn)">こーん</span> ぬりあい</h1>
+  <div class="logo"><h1><span style="color:var(--mochi)">もちたぴ</span> <em>vs</em> <span style="color:#f5a800">こーん</span><b>ぬりあい</b></h1></div>
   <div class="points">つないでいます…</div>
-  <button class="big main" id="tobattle">戦いに行く</button>
-  <button class="big" id="totower">ぬりぬりタワー</button>
-  <button class="big" id="toshop">ショップ</button>
-  <button class="big" id="tofriends" hidden>友達と遊ぶ</button>
-  <button id="tomove">ポイントの引きつぎ</button>
-  <button id="quitapp" hidden>ゲームをおわる</button>
-</div>
-<div id="friends" class="panel" hidden>
-  <h2>友達と遊ぶ</h2>
-  <div>1人が部屋を作り、友達にコードを教えてね。PC同士で直接つながります。</div>
-  <div id="hostbox"><button id="makeroom">部屋を作る</button></div>
-  <div id="codebox" hidden>部屋コード <b id="roomcode"></b> <button id="copycode">コピー</button><div>作った人がゲームを閉じると、部屋も終わります</div></div>
-  <div id="joinbox">コードを入れて入る　<input id="joincode" maxlength="6" autocomplete="off" placeholder="6文字"> <button id="joinroom">入る</button></div>
-  <div id="friendnote"></div>
-  <button id="leaveroom" hidden>部屋から出る</button>
-  <button id="friendsback">← もどる</button>
-</div>
-<div id="move" class="panel" hidden>
-  <h2>ポイントの引きつぎ</h2>
-  <div>ポイント・武器・強化を、ほかのブラウザやアプリでも使えるようにします。</div>
-  <div><b>1.</b> 今までの方で、コードをコピー　<button id="copykey">コードをコピー</button></div>
-  <div><b>2.</b> 新しい方で、コードを貼りつけ　<input id="newkey" type="password" autocomplete="off" placeholder="ここに貼りつけ (Ctrl+V)"> <button id="usekey">使う</button></div>
-  <div>コードを知っている人は、あなたのポイントを使えます。人に見せないでね。</div>
-  <div id="movenote"></div>
-  <button id="moveback">← もどる</button>
-</div>
-<div id="shop" hidden>
-  <div id="shopbar"><button id="shopback">← もどる</button><h2>ショップ</h2><div class="points"></div></div>
-  <div id="tabs"><button id="tab-arms">新武器</button><button id="tab-subs">サブ武器</button><button id="tab-ups">強化</button></div>
-  <div id="note"></div>
-  <div id="arms"></div>
-  <div id="subs"></div>
-  <div id="ups">
-  <div>下の強化をつかんで、わくに入れよう（★のわくは効果1.5倍・押すとはずす）</div>
-  <div id="worn"></div>
-  <div>同じ強化を30個あつめると、1つ上のレベルに合体できます（レベルに上限なし）</div>
-  <div id="cards"></div>
+  <div id="homes">
+    <button class="big main" id="tobattle">戦いに行く</button>
+    <button class="big" id="totower">ぬりぬりタワー</button>
+    <button class="big" id="toshop">ショップ</button>
+    <button class="big" id="tofriends" hidden>友達と遊ぶ</button>
   </div>
+  <div class="line"><button id="tomove">ポイントの引きつぎ</button><button id="quitapp" hidden>ゲームをおわる</button></div>
 </div>
-<div id="hub" class="panel" hidden>
-  <h2 id="hubtitle"></h2>
-  <div>なまえ　<input id="name" maxlength="8" placeholder="なまえ"></div>
-  <button class="big main" id="tomake">対戦を立てる</button>
-  <button class="big" id="tojoin">対戦に参加</button>
-  <div id="hubnote"></div>
-  <button id="hubback">← もどる</button>
+<div id="friends" class="page" hidden>
+  <div class="head"><button class="back" id="friendsback">← もどる</button><h2>友達と遊ぶ</h2></div>
+  <div class="body"><div class="in slim">
+    <div class="box" id="hostbox"><h3>部屋を作る</h3><p>出てきたコードを、友達に教えてね。</p><button class="main" id="makeroom">部屋を作る</button></div>
+    <div class="box" id="codebox" hidden><h3>部屋コード</h3><div class="line"><b id="roomcode"></b><button id="copycode">コピー</button></div><p>作った人がゲームを閉じると、部屋も終わります。</p></div>
+    <div class="box" id="joinbox"><h3>友達の部屋に入る</h3><p>友達から聞いたコードを入れてね。</p><div class="line"><input id="joincode" maxlength="6" autocomplete="off" placeholder="6文字のコード" style="flex:1"><button id="joinroom">入る</button></div></div>
+    <div class="warn" id="friendnote"></div>
+    <button id="leaveroom" hidden>部屋から出る</button>
+  </div></div>
 </div>
-<div id="join" class="panel" hidden>
-  <h2>対戦に参加</h2>
-  <div id="rooms"></div>
-  <div id="joinnote"></div>
-  <button id="joinback">← もどる</button>
+<div id="move" class="page" hidden>
+  <div class="head"><button class="back" id="moveback">← もどる</button><h2>ポイントの引きつぎ</h2></div>
+  <div class="body"><div class="in slim">
+    <p style="margin:0;text-align:center;line-height:1.7;font-size:14px">ポイント・武器・強化を、<br>ほかのブラウザやアプリでも使えるようにします。</p>
+    <div class="box"><h3>1. 今まで使っていた方で</h3><button class="main" id="copykey">コードをコピー</button></div>
+    <div class="box"><h3>2. 新しく使う方で</h3><div class="line"><input id="newkey" type="password" autocomplete="off" placeholder="ここに貼りつけ（Ctrl+V）" style="flex:1"><button id="usekey">使う</button></div></div>
+    <div class="warn" id="movenote"></div>
+    <p style="margin:0;text-align:center;font-size:13px;color:#4a4e69;line-height:1.7">コードを知っている人は、あなたのポイントを使えます。<br>人には見せないでね。</p>
+  </div></div>
 </div>
-<div id="menu" hidden>
-  <button id="back">← もどる</button>
-  <h1 id="mtitle"></h1>
-  <div id="status">つないでいます…</div>
-  <div id="people"></div>
-  <div id="modes-note"></div>
-  <div id="rules-note"></div><div id="rules" class="choices"></div>
-  <div id="teams-note"></div><div id="teams" class="choices"></div>
-  <div id="weapons-note"></div><div id="weapons" class="choices"></div>
-  <div id="kits-note"></div><div id="kits" class="choices"></div>
-  <div id="stages-note"></div><div id="stages" class="choices"></div>
-  <div id="levels-note"></div><div id="levels" class="choices"></div>
-  <div id="lockbox">鍵をかける　<input id="lock" maxlength="12" autocomplete="off" placeholder="なしでもOK">　知っている人だけ入れます</div>
-  <button id="go" disabled>じゅんび中…</button>
-  <div id="help">移動 WASD ／ 上下左右を向く マウス（または矢印キー）／ こうげき 右クリック ／ ジャンプ スペース<br>
-    サブ武器 左クリック ／ 溶ける E・C・Shift（自分の色の上で速く進み、エネルギーを補給）／ SP Q<br>
-    スマホ：左半分ドラッグで移動、右半分ドラッグで見回しながらこうげき<br>
-    SP もちたぴ「もちんもちんころころ」／ こーん「計算された機械」</div>
+<div id="shop" class="page" hidden>
+  <div class="head"><button class="back" id="shopback">← もどる</button><h2>ショップ</h2></div>
+  <div class="body"><div class="in">
+    <div class="points"></div>
+    <div id="tabs"><button id="tab-arms">新武器</button><button id="tab-subs">サブ武器</button><button id="tab-ups">強化</button></div>
+    <div id="note"></div>
+    <div id="arms"></div>
+    <div id="subs"></div>
+    <div id="ups">
+      <div class="say">持っている強化をつかんで、わくに入れよう。★のわくは効果が1.5倍。押すとはずれます</div>
+      <div id="worn"></div>
+      <div class="say">同じ強化を30個あつめると、1つ上のレベルに合体できます（上限なし）</div>
+      <div id="cards"></div>
+    </div>
+  </div></div>
+</div>
+<div id="hub" class="page" hidden>
+  <div class="head"><button class="back" id="hubback">← もどる</button><h2 id="hubtitle"></h2></div>
+  <div class="body"><div class="in slim">
+    <label class="box"><h3>なまえ</h3><input id="name" maxlength="8" placeholder="8文字まで" autocomplete="off"></label>
+    <button class="big main" id="tomake"></button>
+    <button class="big" id="tojoin"></button>
+    <div class="warn" id="hubnote"></div>
+  </div></div>
+</div>
+<div id="join" class="page" hidden>
+  <div class="head"><button class="back" id="joinback">← もどる</button><h2>参加する対戦を選ぶ</h2></div>
+  <div class="body"><div class="in" style="max-width:720px"><div id="rooms"></div><div class="warn" id="joinnote"></div></div></div>
+</div>
+<div id="menu" class="page" hidden>
+  <div class="head"><button class="back" id="back">← もどる</button><h1 id="mtitle"></h1></div>
+  <div class="body"><div class="in">
+    <div class="box wide info"><div id="status">つないでいます…</div><div id="modes-note"></div><div id="people"></div></div>
+    <div class="box field"><div class="note" id="teams-note"></div><div id="teams" class="choices"></div></div>
+    <div class="box field"><div class="note" id="weapons-note"></div><div id="weapons" class="choices"></div></div>
+    <div class="box field"><div class="note" id="kits-note"></div><div id="kits" class="choices"></div></div>
+    <div class="box field"><div class="note" id="levels-note"></div><div id="levels" class="choices"></div></div>
+    <label class="box" id="lockbox"><div class="note"><b>鍵</b>かけると、鍵を知っている人だけが入れます</div><input id="lock" maxlength="12" autocomplete="off" placeholder="鍵なし"></label>
+    <div class="box field wide rule"><div class="note" id="rules-note"></div><div id="rules" class="choices"></div></div>
+    <div class="box field wide rule"><div class="note" id="stages-note"></div><div id="stages" class="choices"></div></div>
+    <div class="box wide keys"><div class="note"><b>そうさ</b></div><div id="help">
+      <div><span>移動</span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></div><div><span>見回す</span><kbd>マウス</kbd></div>
+      <div><span>こうげき</span><kbd>右クリック</kbd></div><div><span>サブ武器</span><kbd>左クリック</kbd></div>
+      <div><span>ジャンプ</span><kbd>スペース</kbd></div><div><span>必殺技</span><kbd>Q</kbd></div>
+      <div><span>溶ける</span><kbd>E</kbd>　自分の色の上で補給</div><div><span>スマホ</span>左半分で移動、右半分でこうげき</div></div></div>
+  </div></div>
+  <div class="foot"><button id="go" disabled>じゅんび中…</button></div>
 </div>
 
 <svg id="cur" viewBox="0 0 30 34" hidden><path d="M3 2L26 17L15.500 19.500L10 30Z" fill="#fff27a" stroke="#1d2340" stroke-width="3" stroke-linejoin="round"/></svg>
@@ -383,7 +409,7 @@ function buildStage(n) {
     slab.rotation.x = -Math.PI / 2; slab.position.y = -52; land.add(slab);
   }
   if (st.sea) {                                                // 川や海の水面
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshBasicMaterial({ color: st.sea }));
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(60000, 60000), new THREE.MeshBasicMaterial({ color: st.sea }));
     sea.rotation.x = -Math.PI / 2; sea.position.y = -30; land.add(sea);
   }
   const disc = (geo, color, x, y, h) => {
@@ -981,6 +1007,13 @@ function cheer(text, team) {
 let run = 0;                                                   // やられずにたおした数
 let shake = 0, killer = "", hurt = 0, foe = -1;                 // foe = たったいま自分をたおした人（決め台詞は、たおした知らせのすぐ次に届く）
 const nameOf = (i) => i < -1 ? FOE[-2 - i] : i < 0 ? "巨大もち" : i === me.slot ? "あなた" : snap?.chars[i][7] || `${TEAM[i < 4 ? 1 : 2]}CPU${i % 4 + 1}`;
+function notice(row) {
+  const feed = $("feed"), big = /[★]|関門/.test(row.textContent);
+  if (!row.className && big) row.className = "big";
+  feed.prepend(row);
+  while (feed.children.length > 3) ([...feed.children].reverse().find((e) => !e.className) || feed.lastChild).remove();
+  setTimeout(() => row.remove(), row.className ? 5000 : 3000);
+}
 function knockout(victim, by, x, y) {
   const row = document.createElement("div"), mine = victim === me.slot || by === me.slot;
   row.textContent = by === me.slot ? `${nameOf(victim)} をたおした！` : `${nameOf(victim)} が ${nameOf(by)} にやられた！`;
@@ -991,9 +1024,7 @@ function knockout(victim, by, x, y) {
   fireworks(x ?? v.x, y ?? v.y, COLOR[3 - v.team], own);
   own ? Sound.play("myko") : heard("ko", x ?? v.x, y ?? v.y);
   if (own) { run++; cheer(run > 1 ? `${run}人ぬき！！` : "たおした！", 3 - v.team); }
-  $("feed").prepend(row);
-  while ($("feed").children.length > 4) $("feed").lastChild.remove();
-  setTimeout(() => row.remove(), 5000);
+  notice(row);
 }
 // 決め台詞：[覚醒した瞬間, 覚醒中にたおしたとき]
 const LINES = [null,
@@ -1009,8 +1040,7 @@ function say(who, first, n, lv) {
   const row = document.createElement("div");
   row.textContent = first ? `★${nameOf(who)} が覚醒！「${text}」` : `${nameOf(who)}「${text}」`;
   if (who === me.slot) row.className = "mine";
-  if (first) { $("feed").prepend(row); while ($("feed").children.length > 4) $("feed").lastChild.remove(); }
-  setTimeout(() => row.remove(), 5000);
+  if (first) notice(row);
   if (first) burst(X(a.x), Z(a.y), COLOR[a.team], 30, 5, 240);
 }
 function effect([kind, a, b, c, d, t, u, v]) {
@@ -1027,13 +1057,13 @@ function effect([kind, a, b, c, d, t, u, v]) {
   if (kind === "calm") { if (joined && a === me.slot) { Sound.play("off"); cheer("覚醒が切れた…", actors[a].team); } return; }
   if (kind === "dpick") { if (joined && a === me.slot) Sound.play(b > 1 ? "take" : "grab"); burst(X(actors[a].x), Z(actors[a].y), b > 1 ? "#ffc928" : "#ff9dbb", b > 1 ? 20 : 7, 3, 130); return; }
   if (kind === "ddrop") { burst(X(actors[a].x), Z(actors[a].y), "#ff9dbb", 8 + b * 3, 4, 190); return; }
-  if (kind === "kgate") { if (joined) { const good = me.slot >= 0 && (me.slot < 4) === (a === 1); Sound.play("boom"); Sound.play(good ? "win" : "drum"); const row = document.createElement("div"); row.textContent = `${TEAM[a]}が ${b + 1}つ目の関門をこわした！`; row.className = good ? "mine" : ""; $("feed").prepend(row); while ($("feed").children.length > 4) $("feed").lastChild.remove(); setTimeout(() => row.remove(), 6000); } return; }
-  if (kind === "kgo") { if (joined) { Sound.play("drum"); const row = document.createElement("div"); row.textContent = `${TEAM[a]}が みこしを進めている！`; row.className = me.slot >= 0 && (me.slot < 4) === (a === 1) ? "mine" : ""; $("feed").prepend(row); while ($("feed").children.length > 4) $("feed").lastChild.remove(); setTimeout(() => row.remove(), 4000); } return; }
+  if (kind === "kgate") { if (joined) { const good = me.slot >= 0 && (me.slot < 4) === (a === 1); Sound.play("boom"); Sound.play(good ? "win" : "drum"); const row = document.createElement("div"); row.textContent = `${TEAM[a]}が ${b + 1}つ目の関門をこわした！`; row.className = good ? "mine" : ""; notice(row); } return; }
+  if (kind === "kgo") { if (joined) { Sound.play("drum"); } return; }
   if (kind === "dgold" || kind === "dbank") {
     const gold = kind === "dgold", row = document.createElement("div"); row.textContent = gold ? "★金のおだんごが出た！（3こ分）" : `${nameOf(a)} が ${b}こ とどけた！`;
     if (gold) { burst(X(a), Z(b), "#ffc928", 26, 5, 240); if (joined) Sound.play("event"); }
     else { burst(X(actors[a].x), Z(actors[a].y), COLOR[actors[a].team], 12 + b * 4, 5, 230); if (joined && a === me.slot) { row.className = "mine"; Sound.play("point"); cheer(`${b}こ とどけた！`, actors[a].team); } }
-    $("feed").prepend(row); while ($("feed").children.length > 4) $("feed").lastChild.remove(); setTimeout(() => row.remove(), 5000); return;
+    notice(row); return;
   }
   if (kind === "ko") return knockout(a, b, c, d);
   if (kind === "say") return say(a, b, c, d);
@@ -1041,12 +1071,12 @@ function effect([kind, a, b, c, d, t, u, v]) {
     const row = document.createElement("div"); row.textContent = `★${nameOf(a)} が覚醒 Lv${b} を引きついだ！`;
     if (a === me.slot) { row.className = "mine"; if (joined) { Sound.play("take"); cheer(`覚醒 Lv${b} を引きついだ！`, actors[a].team); } }
     burst(X(actors[a].x), Z(actors[a].y), "#fff27a", 24, 5, 260);
-    $("feed").prepend(row); while ($("feed").children.length > 4) $("feed").lastChild.remove(); setTimeout(() => row.remove(), 5000); return;
+    notice(row); return;
   }
   if (kind === "break") {
     burst(X(a), Z(b), "#ff9d2e", 26, 6, 220); burst(X(a), Z(b), "#1d2340", 12, 5, 170);
     const row = document.createElement("div"); row.textContent = "計算された機械 がこわれた！";
-    $("feed").prepend(row); setTimeout(() => row.remove(), 5000); return;
+    notice(row); return;
   }
   if (kind === "boom") {
     const m = new THREE.Mesh(sphere, glow(COLOR[d]));
@@ -1278,8 +1308,6 @@ const keys = {}, stick = new Map();
 let yaw = 0, look = -0.35, jumpKey = false, fire = false, spKey = false, subKey = false, noLock = false, touchDive = false, dragging = false;
 // マウスの固定。通知や Esc で外れることがあるので、試合中にキーかクリックがあれば、そのつど固定しなおす。
 // 外れている間も、カーソルは見せずに、動かした分だけ向きを変える（画面のはしでは回り続ける）
-let lastKey = null, lostBy = "";                                // 窓が外れる直前に押していたキー（原因をさがす手がかりに、お知らせへ出す）
-addEventListener("blur", () => { const ago = lastKey && (performance.now() - lastKey[1]) / 1000; lostBy = ago !== null && ago < 3 ? `直前のキー：${lastKey[0]}` : "直前のキー：なし"; });
 let edge = 0;
 const locked = () => document.pointerLockElement === canvas, fighting = () => joined && snap?.state === "play" && !offer;
 // 窓が選ばれていないときに断られたのは、数えない（もどってきたら、また固定できる）
@@ -1342,7 +1370,7 @@ addEventListener("contextmenu", (e) => e.preventDefault());
 addEventListener("keydown", (e) => {
   if (e.target.tagName === "INPUT") { if (!fighting()) return; e.target.blur(); e.preventDefault(); }   // 試合中は、文字の欄にキーをとられないように
   if (fighting() && (e.key === "Alt" || e.code === "Tab" || e.code === "F10" || e.code === "F6" || e.code === "F7" || e.key === "ContextMenu")) e.preventDefault();   // Alt や Tab で、メニューやボタンに移らないように
-  keys[e.code] = true; lastKey = [e.key === " " ? "スペース" : e.key, performance.now()];
+  keys[e.code] = true;
   if (e.code !== "Escape") lock();
   if (e.code === "KeyQ") spKey = true;
   if (e.code === "Space") jumpKey = true;
@@ -1431,7 +1459,7 @@ setInterval(sendInput, 66);
 // ---------- メニュー ----------
 function choices(id, title, items, first, pick) {
   $(id).replaceChildren();
-  const note = (value) => { const it = items.find((x) => x[2] === value); $(id + "-note").textContent = `${title}：${it[0]}（${it[1]}）`; };
+  const note = (value) => { const it = items.find((x) => x[2] === value); $(id + "-note").replaceChildren(make("b", title), it[1]); };
   note(first);
   items.forEach(([name, , value]) => {
     const b = document.createElement("button");
@@ -1454,16 +1482,17 @@ function setMode(v) {
   for (const id of ["teams", "teams-note"]) $(id).hidden = !here || v === 1;
   for (const id of ["weapons", "weapons-note", "kits", "kits-note"]) $(id).hidden = !here;
   $("lockbox").hidden = here;
-  $("modes-note").textContent = v === 3 ? "コーンみこし：真ん中のみこしに自分のチームだけが乗ると、相手の陣地へ進む。とちゅうの関門は、乗ったままこわす。何人か乗ると速い。着いたら勝ち、時間切れなら遠くまで運べた方の勝ち" : v === 2 ? "おだんごあつめ：拾って、自分の陣地へ運ぼう。先に90こ、または時間切れで多い方の勝ち。やられると全部落とす" : v ? "ぬりぬりタワー：1〜4人で協力。部屋を選んで、すすのおばけをたおして10階まで" : "対戦：4人対4人で、どっちが広く塗れるか";
+  $("modes-note").textContent = ["4人対4人。4分で広く塗った方の勝ち。", "1〜4人で協力。部屋を選び、すすのおばけをたおして10階を目指そう。", "おだんごを拾って、自分の陣地へ運ぼう。先に90こ運ぶか、時間切れのときに多い方の勝ち。やられると全部落とす。",
+    "真ん中のみこしに自分のチームだけが乗ると、相手の陣地へ進む。とちゅうの関門は、乗ったままこわそう。着いたら勝ち、時間切れなら遠くまで運んだ方の勝ち。"][v];
 }
 function drawRules() {
-choices("rules", "ルール", [["ぬりあい", "広く塗った方の勝ち", 0], ["おだんごあつめ", "たくさん運んだ方の勝ち", 2], ["コーンみこし", "みこしに乗って相手の陣地へ", 3]], rule, (v) => { rule = v; setMode(v); change(); });
+choices("rules", "ルール", [["ぬりあい", "広く塗った方の勝ち", 0], ["おだんごあつめ", "たくさん運んだ方の勝ち", 2], ["コーンみこし", "みこしを運んだ方の勝ち", 3]], rule, (v) => { rule = v; setMode(v); change(); });
 choices("stages", "ステージ", [["おまかせ", "毎回ちがうステージ", -1], ...Stage.list.slice(0, Stage.battle).map((x, i) => [x.name, x.note, i])], stageNo, (v) => { stageNo = v; change(); });
-choices("levels", "相手の強さ", [["よわい", "ねらいがあまく、ゆっくり", 0], ["ふつう", "いい勝負", 1], ["つよい", "動きを読んで撃ってくる。タワーでは、もらえるポイントが1.4倍", 2]], level,
+choices("levels", "相手の強さ", [["よわい", "ねらいがあまく、動きがゆっくり", 0], ["ふつう", "ちょうどいい強さ", 1], ["つよい", "動きを読んで撃ってくる。タワーでは、もらえるポイントが1.4倍", 2]], level,
   (v) => { level = v; change(); });
 }
 drawRules();
-choices("teams", "チーム", [["おまかせ", "人数の少ない方", 0], ["もちたぴ", "専用武器は大爆発のもちもち砲", 1], ["こーん", "専用武器は広い計算ふで", 2]], 0,
+choices("teams", "チーム", [["おまかせ", "人数の少ない方に入る", 0], ["もちたぴ", "専用武器は大爆発のもちもち砲", 1], ["こーん", "専用武器は広い計算ふで", 2]], 0,
   (v) => { teamNo = v; if (joined) post("team", { team: v }); });
 // 初期武器と、買った新武器から選ぶ
 function drawWeapons() {
@@ -1482,7 +1511,8 @@ drawWeapons();
 // 画面の切りかえ。試合中と結果の間は、どれも出さない
 function show(free) { for (const id of ["home", "shop", "move", "friends", "hub", "join"]) $(id).hidden = !free || screen !== id; $("menu").hidden = !free || (screen !== "battle" && screen !== "make"); }
 function go(to, keep) { screen = to; $("note").textContent = ""; if (!keep) $("joinnote").textContent = $("hubnote").textContent = ""; if (to === "join") drawRooms(); if (to === "make" || to === "battle") setMode(match ? match.mode : kind === 1 ? 1 : rule); show(true); drawShop(); }
-const hub = (v) => { kind = v; $("hubtitle").textContent = v ? "ぬりぬりタワー" : "戦いに行く"; $("tomake").textContent = v ? "タワーの部屋を立てる" : "対戦を立てる"; $("tojoin").textContent = v ? "タワーの部屋に参加" : "対戦に参加"; go("hub"); };
+{ const [m, c] = document.querySelectorAll("#beam svg"); document.querySelector(".logo").prepend(m.cloneNode(true)); document.querySelector(".logo").append(c.cloneNode(true)); }
+const hub = (v) => { kind = v; $("hubtitle").textContent = v ? "ぬりぬりタワー" : "戦いに行く"; $("tomake").replaceChildren(v ? "部屋を立てる" : "対戦を立てる", make("small", v ? "CPUの強さを決めて始める" : "ルールを決めて、友達やCPUと戦う")); $("tojoin").replaceChildren(v ? "部屋に参加" : "対戦に参加", make("small", v ? "みんなの部屋から選ぶ" : "みんなが立てた対戦から選ぶ")); go("hub"); };
 $("tobattle").onclick = () => hub(0); $("totower").onclick = () => hub(1); $("hubback").onclick = () => go("home"); $("tomake").onclick = () => go("make"); $("tojoin").onclick = () => go("join"); $("joinback").onclick = () => go("hub"); $("toshop").onclick = () => go("shop"); $("shopback").onclick = () => go("home");
 $("back").onclick = () => { if (joined) { joined = false; match = null; reward = null; post("quit"); } go("hub"); };
 try { $("name").value = localStorage.getItem("nuricha-name") || ""; } catch {}
@@ -1504,7 +1534,7 @@ function drawRooms() {
     } else row.append(make("button", full ? "満員" : "参加する", () => { if (x.lock) { asking = x.id; drawRooms(); } else post("enter", { id: x.id, ...mine() }); }, full));
     return row;
   }));
-  if (!list.length) $("rooms").append(make("div", place === "solo" && !code ? "オンラインはお休み中です。「友達と遊ぶ」でつながるか、対戦を立ててCPUと遊んでね" : "今は立っていません。「対戦を立てる」で作ってみよう"));
+  if (!list.length) $("rooms").append(Object.assign(make("div", place === "solo" && !code ? "オンラインはお休み中です。「友達と遊ぶ」でつながるか、対戦を立ててCPUと遊んでね" : "今は立っていません。「対戦を立てる」で作ってみよう"), { className: "box empty" }));
 }
 
 // ---------- ショップ ----------
@@ -1554,8 +1584,8 @@ function drawArms() {
   for (const [box, list, type] of [["arms", ARMS, "arm"], ["subs", SUBS, "sub"]])
     $(box).replaceChildren(...list.map((w, id) => [w, id]).filter(([w]) => w.price || type === "sub").map(([w, id]) => {
       const card = document.createElement("div"), mine = !w.price || !!bag?.[box]?.includes(id); card.className = mine ? "card mine" : "card";
-      card.append(make("b", w.name), make("div", w.from ? `${w.from}の仲間` : `エネルギー ${w.cost}`), make("div", w.about),
-        mine ? make("div", w.price ? "★ 持っている（戦いに行く で選べます）" : "★ みんなが最初から持っている") : make("button", `${w.price.toLocaleString()}P で買う`, () => { Sound.play("merge"); trade(type, { id }); }, !bag || bag.points < w.price));
+      card.append(make("b", w.name), Object.assign(make("div", w.from ? `${w.from}の仲間` : `エネルギー ${w.cost}`), { className: "kind" }), make("div", w.about), Object.assign(make("div", ""), { className: "gap" }),
+        mine ? Object.assign(make("div", w.price ? "★ 持っています。待つ部屋で選べます" : "★ 最初から使えます"), { className: "own" }) : make("button", `${w.price.toLocaleString()}P で買う`, () => { Sound.play("merge"); trade(type, { id }); }, !bag || bag.points < w.price));
       return card;
     }));
 }
@@ -1575,9 +1605,9 @@ function drawShop() {
   }));
   $("cards").replaceChildren(...Object.entries(UPS).map(([k, [name, about]]) => {
     const card = document.createElement("div"), have = bag?.items[k] || []; card.className = "card";
-    const buy = document.createElement("div"); buy.className = "row";
-    for (const n of [1, 10, 30]) buy.append(make("button", `${n}個 ${PRICE * n}P`, () => { Sound.play("buy"); trade("buy", { kind: k, n }); }, !bag || bag.points < PRICE * n));
-    card.append(make("b", name), make("div", `${about}　Lv1で ${effectOf(k, 1)}`), buy);
+    const buy = document.createElement("div"); buy.className = "row buy";
+    for (const n of [1, 10, 30]) buy.append(make("button", `${n}個\n${(PRICE * n).toLocaleString()}P`, () => { Sound.play("buy"); trade("buy", { kind: k, n }); }, !bag || bag.points < PRICE * n));
+    card.append(make("b", name), Object.assign(make("div", `${about}　Lv1で ${effectOf(k, 1)}`), { className: "kind" }));
     have.forEach((n, i) => {
       const lv = i + 1, worn = bag.equip.filter((e) => e && e[0] === k && e[1] === lv).length;
       if (!n) return;
@@ -1589,6 +1619,7 @@ function drawShop() {
         make("button", n >= NEED ? `Lv${lv + 1}に合体` : `合体 ${n}/${NEED}`, () => { Sound.play("merge"); trade("merge", { kind: k, lv }); }, n < NEED));
       card.append(row);
     });
+    card.append(buy);
     return card;
   }));
 }
@@ -1701,6 +1732,7 @@ function drawPaper(dt, on, color) {
 }
 let popAt = 0;
 const KOS = 3;                                                  // 何人たおすと覚醒するか（game.js の AWAKE.kos と同じ）
+const lens = (near) => { if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); } };
 function finalScene(dt, result) {
   if (finalT < 0) { finalT = 0; popAt = WIN_AT; slam($("win"), 4, 500); flashWhite(0.6); $("verdict").hidden = $("mvp").hidden = true; }
   const before = finalT; finalT += dt;
@@ -1720,11 +1752,11 @@ function finalScene(dt, result) {
   }
   if (reward && before < WIN_AT + 1.6 && finalT >= WIN_AT + 1.6 && reward.paint + reward.ko + reward.win + (reward.dango || 0) + (reward.ride || 0)) Sound.play("point");
   const show = finalT < FINAL_END, byDango = result[2] === "dango", byKoshi = result[2] === "koshi";
-  const tan = Math.tan(31 * Math.PI / 180), above = Math.min($("ftop").offsetHeight + 24, innerHeight * 0.26), below = $("fend").offsetHeight + 34;
+  const tan = Math.tan(31 * Math.PI / 180), above = Math.min($("ftop").offsetHeight + 24, innerHeight * 0.36), below = $("fend").offsetHeight + 34;
   const height = Math.max(H / 2 * innerHeight / Math.max(120, innerHeight - above - below), W / 2 / camera.aspect) / tan * 1.06;
   const shift = (below - above) / innerHeight * height * tan;
   const from = camera.quaternion.clone(), k = 1 - Math.exp(-dt * 2.6);
-  scene.fog.near = 20000; scene.fog.far = 30000;
+  scene.fog.near = 20000; scene.fog.far = 30000; lens(100);          // 遠くから見ると床とその下の面がちらつくので、近くを切りすてて細かく見分ける
   camera.position.lerp(new THREE.Vector3(0, height, shift), k);
   const top = new THREE.Object3D(); top.rotation.x = -Math.PI / 2;
   camera.quaternion.copy(from).slerp(top.quaternion, k);
@@ -1766,6 +1798,7 @@ function apply(dt, time) {
     a.ring.visible = i === me.slot || safe;
     a.aura.visible = streak >= KOS && !(dive && i !== me.slot);    // 溶けてかくれている間は光らない
     if (a.aura.visible) {
+      for (const m of a.aura.children) m.material.opacity = (m.userData.full ??= m.material.opacity) * (i === me.slot ? 0.35 : 1);   // 自分の光は、前が見えるようにうすく
       a.aura.scale.setScalar((rolling ? 1.5 : 1) * Math.min(1.6, 1 + (streak - KOS) * 0.08) * (1 + Math.sin(time * 7 + i) * 0.07));
       if (!dead && (a.spark -= dt) <= 0) {                       // 立ちのぼる光のつぶ
         a.spark = 0.09;
@@ -1842,18 +1875,18 @@ function apply(dt, time) {
   const away = fight && !document.hasFocus(), loose = fight && !before && !locked() && !noLock && !document.body.classList.contains("touching") && !matchMedia("(pointer: coarse)").matches;
   freeAt = loose ? freeAt + dt : 0;
   $("away").hidden = !away && freeAt < 1.5;
-  $("away").lastChild.textContent = away ? `キーがほかの窓に行っています（${lostBy || "直前のキー：なし"}）` : "マウスを画面の中に固定します";              // ほかの窓が選ばれるとキーが届かない。気づけるように知らせる
+  $("away").lastChild.textContent = away ? "ほかの窓が選ばれていて、キーがきかなくなっています" : "マウスを画面の中に固定します";              // ほかの窓が選ばれるとキーが届かない。気づけるように知らせる
   updateGuide(playing && !before && !c[3] && !c[4] && !c[13], c, a);
   drawTower(s, dt, playing, k, time);
   const watching = over && (s.tower ? resultT < 6 : !finalScene(dt, s.result));
 
   show(!playing && !watching);
   if (playing) reward = null;
-  if (s.state !== "result" && finalT >= 0) { finalT = -1; $("final").hidden = true; scene.fog.near = 1700; scene.fog.far = 4200; }
+  if (s.state !== "result" && finalT >= 0) { finalT = -1; $("final").hidden = true; scene.fog.near = 1700; scene.fog.far = 4200; lens(2); }
   $("hud").hidden = !playing || before > 0;
   if (!playing) {
     drawWaiting(s);
-    let text = !match ? "ルールを決めて、対戦を立てよう（足りない人数はCPU）" : `${RULE[match.mode]}${match.mode === 1 ? "" : "　ステージ：" + (match.stage < 0 ? "おまかせ" : Stage.list[match.stage].name)}　CPU：${LEVEL[match.level]}\n` + (me.slot < 0 ? "満員なので観戦中です" : match.host ? "全員が準備OKになったら、スタートできます" : "武器を選んで「準備OK」を押してね。👑の人がスタートします");
+    let text = !match ? (kind === 1 ? "CPUの強さを決めて、部屋を立てよう" : "ルールを決めて、対戦を立てよう。足りない人数はCPUが入ります") : `${RULE[match.mode]}${match.mode === 1 ? "" : "・ステージ " + (match.stage < 0 ? "おまかせ" : Stage.list[match.stage].name)}・CPU ${LEVEL[match.level]}\n` + (me.slot < 0 ? "満員なので観戦中です" : match.host ? "全員が準備OKになったら、スタートできます" : "武器を選んで「準備OK」を押してね。👑の人がスタートします");
     if (joined && reward) text = `＋${reward.paint + reward.ko + reward.win + (reward.dango || 0) + (reward.ride || 0)}ポイント！（塗り ${reward.paint}・${reward.dango ? `おだんご ${reward.dango}・` : ""}${reward.ride ? `みこし ${reward.ride}・` : ""}たおした ${reward.ko}・勝ち ${reward.win}）\n` + text;
     const byDango = s.result?.[2] === "dango";
     if (joined && byDango) text = `${TEAM[s.result[3]]}の勝ち！　もちたぴ ${s.result[0]}こ　こーん ${s.result[1]}こ${s.result[0] === s.result[1] ? "（同じ数なので、広く塗った方の勝ち）" : ""}\n` + text;
@@ -1895,9 +1928,9 @@ function apply(dt, time) {
   $("awake").hidden = !(c[16] || c[22]) || !!c[3];
   $("awake").className = awake ? "on" : "";
   $("awake").style.background = awake ? (mine < 4 ? "#0b6fc4" : "#b37a00") : "";
-  $("awake").textContent = awake ? `★ 覚醒 Lv${c[16] - KOS + 1} ★${c[21] ? `　あと${c[21]}秒` : ""}` : c[22] ? `復活パワー！ あと${c[22]}秒${c[5] ? "（無敵）" : ""}` : `あと${KOS - c[16]}人で覚醒！`;
+  $("awake").textContent = awake ? `★覚醒 Lv${c[16] - KOS + 1}${c[21] ? `　あと${c[21]}秒` : ""}` : c[22] ? `復活パワー！ あと${c[22]}秒${c[5] ? "（無敵）" : ""}` : `あと${KOS - c[16]}人で覚醒！`;
   $("aura").hidden = !awake || !!c[3];
-  $("aura").style.boxShadow = `inset 0 0 ${Math.min(130, 52 + c[16] * 8)}px 14px ${COLOR[mine < 4 ? 1 : 2]}`;
+  $("aura").style.boxShadow = `inset 0 0 ${Math.min(44, 22 + c[16] * 2)}px 5px ${COLOR[mine < 4 ? 1 : 2]}`;
   $("tea").style.width = c[6] + "%";
   // インク（エネルギー）が半分を切ったら照準のそばに残りを出し、1発分もなければ大きく知らせる
   const gun = Stage.arm(c[8], mine < 4 ? 1 : 2), need = gun.kind === 2 ? 6 : gun.cost, out = dried = c[20] < need || (dried && c[20] < need + 10), ink_ = !c[3] && !c[13] && ev?.[0] !== "rain";
@@ -1907,7 +1940,7 @@ function apply(dt, time) {
   $("dry").lastChild.textContent = c[4] ? "補給中…" : `自分の色の上で ${document.body.classList.contains("touching") ? "「溶ける」ボタン" : "E を押しっぱなし"}で補給`;
   $("sp").style.width = c[12] * 100 + "%";
   const team = mine < 4 ? 1 : 2;
-  $("spl").textContent = c[12] >= 1 ? `SP OK！ Qで「${team === 1 ? "もちんもちんころころ" : "計算された機械"}」` : "SP";
+  $("spl").textContent = c[12] >= 1 ? `Q で「${team === 1 ? "もちんもちんころころ" : "計算された機械"}」！` : `SP ${Math.floor(c[12] * 100)}%`; $("spl").className = c[12] >= 1 ? "ok" : "";
   $("enl").textContent = team === 1 ? "もちエネルギー" : "こんエネルギー";
   $("sname").textContent = `左クリック：${SUBS[c[19] || 0].name}`; $("sname").className = ev?.[0] === "rain" || c[20] >= SUBS[c[19] || 0].cost ? "" : "no";
   $("wname").textContent = `${TEAM[team]}・${special(c[8], team)}`;
