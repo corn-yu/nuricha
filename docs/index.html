@@ -129,6 +129,9 @@
   .choices button.on { background: var(--hi); }
   #name { border: 3px solid var(--ink); border-radius: 12px; padding: 6px 12px; }
   #go { background: var(--hi); font-size: 22px; padding: 10px 36px; border-radius: 99px; }
+  #lockbox input { font: inherit; padding: 4px 10px; border: 3px solid var(--ink); border-radius: 12px; width: 150px; } #go { position: sticky; bottom: 12px; z-index: 2; flex: none; } #go:disabled { background: #d9d6cc; }
+  #rooms { display: flex; flex-direction: column; gap: 10px; width: min(720px, 94vw); max-height: 56vh; overflow: auto; } .room { display: flex; align-items: center; gap: 12px; background: #fff; border: 3px solid var(--ink); border-radius: 16px; padding: 10px 14px; text-align: left; } .room div { flex: 1; } .room b { font-size: 17px; } .room small { display: block; font-size: 13px; } .room input { width: 110px; }
+  #people { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; } #people span { background: #fff; border: 3px solid var(--ink); border-radius: 99px; padding: 3px 12px; font-size: 14px; } #people .ok { background: #c9f2c0; } #menu > div:empty { display: none; }
   #menu > div { font-size: 14px; } #menu > #help { font-size: 11px; font-weight: 500; text-align: center; line-height: 1.8; }
   .touch { font-size: 11px; padding: 0; position: fixed; display: none; width: 68px; height: 68px; border-radius: 50%; right: 14px; }
   body.touching .touch { display: block; }
@@ -228,10 +231,25 @@
   <div id="cards"></div>
   </div>
 </div>
+<div id="hub" class="panel" hidden>
+  <h2 id="hubtitle"></h2>
+  <div>なまえ　<input id="name" maxlength="8" placeholder="なまえ"></div>
+  <button class="big main" id="tomake">対戦を立てる</button>
+  <button class="big" id="tojoin">対戦に参加</button>
+  <div id="hubnote"></div>
+  <button id="hubback">← もどる</button>
+</div>
+<div id="join" class="panel" hidden>
+  <h2>対戦に参加</h2>
+  <div id="rooms"></div>
+  <div id="joinnote"></div>
+  <button id="joinback">← もどる</button>
+</div>
 <div id="menu" hidden>
   <button id="back">← もどる</button>
-  <h1><span style="color:var(--mochi)">もちたぴ</span> vs <span style="color:var(--corn)">こーん</span> ぬりあい</h1>
+  <h1 id="mtitle"></h1>
   <div id="status">つないでいます…</div>
+  <div id="people"></div>
   <div id="modes-note"></div>
   <div id="rules-note"></div><div id="rules" class="choices"></div>
   <div id="teams-note"></div><div id="teams" class="choices"></div>
@@ -239,7 +257,7 @@
   <div id="kits-note"></div><div id="kits" class="choices"></div>
   <div id="stages-note"></div><div id="stages" class="choices"></div>
   <div id="levels-note"></div><div id="levels" class="choices"></div>
-  <input id="name" maxlength="8" placeholder="なまえ">
+  <div id="lockbox">鍵をかける　<input id="lock" maxlength="12" autocomplete="off" placeholder="なしでもOK">　知っている人だけ入れます</div>
   <button id="go" disabled>じゅんび中…</button>
   <div id="help">移動 WASD ／ 上下左右を向く マウス（または矢印キー）／ こうげき 右クリック ／ ジャンプ スペース<br>
     サブ武器 左クリック ／ 溶ける E・C・Shift（自分の色の上で速く進み、エネルギーを補給）／ SP Q<br>
@@ -609,7 +627,8 @@ let resultT = 0;
 
 // ---------- 通信 ----------
 let screen = "home", bag = null;                              // 今の画面と、持ちもの（ポイントと強化）
-let me = { slot: -1 }, snap = null, source = null, weapon = 0, kit = 0, joined = false, waiting = false;
+let match = null, rooms = [];                                   // match＝入っている対戦（server から来る）、rooms＝立っている対戦の一覧
+let me = { slot: -1 }, snap = null, source = null, weapon = 0, kit = 0, joined = false;
 const post = (type, data) => { if (source?.readyState === 1) source.send(JSON.stringify({ type, ...data })); };
 // 自分の持ちものを見分けるひみつの番号。このブラウザにだけ残る
 const myKey = (() => {
@@ -646,7 +665,7 @@ function soloLink() { const l = link((t) => p.say(t), () => p.close()), p = port
 function moveTo(to) {
   if (source) { source.onmessage = source.onclose = source.onopen = null; try { source.close(); } catch {} }
   if (to !== "solo" && room) { room.terminate(); room = null; ports.clear(); }
-  place = to; joined = waiting = false; snap = null; reward = null; me = { slot: -1 }; bag = null;
+  place = to; joined = false; match = null; rooms = []; snap = null; reward = null; me = { slot: -1 }; bag = null;
   drawPlace(); connect();
 }
 // お休み中の買い物。このPCの部屋で買えたものを順番に覚えておき、オンラインにもどったら本物の部屋へ送る（買えるかどうかは、本物の部屋がもう一度たしかめる）
@@ -700,7 +719,7 @@ async function makeRoom() {
   tellRoom("部屋を作っています…");
   try { await loadPeer(); } catch { return tellRoom("つなぐ道具を読みこめませんでした。インターネットをたしかめてね"); }
   const mine = Array.from(crypto.getRandomValues(new Uint8Array(6)), (n) => LETTERS[n % LETTERS.length]).join(""), p = peer = new Peer(PEER + mine);
-  p.on("open", () => { if (peer !== p) return; code = mine; tellRoom("コードを友達に教えてね。入ってきたら「戦いに行く」か「ぬりぬりタワー」へ"); drawPlace(); });
+  p.on("open", () => { if (peer !== p) return; code = mine; tellRoom("コードを友達に教えてね。入ってきたら「戦いに行く」から対戦を立てよう"); drawPlace(); });
   p.on("disconnected", () => { setTimeout(() => { if (peer === p && !p.destroyed) p.reconnect(); }, 3000); });   // 案内所と切れても、つながっている友達はそのまま
   p.on("error", () => { if (peer === p && !code) { closePeer(); drawPlace(); tellRoom("部屋を作れませんでした。もう一度押してみてね"); } });
   p.on("connection", (c) => {
@@ -749,8 +768,14 @@ function connect() {
     if (m.type === "hello") {
       me = m; soot(m.tower ? 3 - m.tower : 0); buildStage(m.stage);
       if (m.slot >= 0) yaw = m.slot < 4 ? 0 : Math.PI;
-      if (waiting) enter();
-    } else if (m.type === "grid") {
+    } else if (m.type === "room") {
+      const news = !joined, boss = m.host && !match?.host; match = m; joined = true;
+      if (boss) { rule = m.mode === 1 ? rule : m.mode; stageNo = m.stage; level = m.level; drawRules(); }
+      if (news) { lastInput = ""; go("battle"); }
+      setMode(m.mode);
+    } else if (m.type === "rooms") { rooms = m.rooms; drawRooms(); }
+    else if (m.type === "no") { $("joinnote").textContent = $("hubnote").textContent = NO[m.why] || ""; if (screen === "make") go("hub", true); }
+    else if (m.type === "grid") {
       for (let i = 0; i < m.grid.length; i++) if (m.grid[i] !== "0") {
         ictx.fillStyle = COLOR[+m.grid[i]];
         ictx.fillRect(i % (W / CELL) * CELL, (i / (W / CELL) | 0) * CELL, CELL, CELL);
@@ -772,7 +797,8 @@ function connect() {
     else { snap = m; snapAt = performance.now(); }
   };
   ws.onclose = (e) => {
-    joined = false; snap = null; if (place === "online") bag = null; me = { slot: -1 }; drawShop();
+    if (match) { match = null; go("hub"); $("hubnote").textContent = "通信が切れたので、対戦から出ました"; }
+    joined = false; rooms = []; drawRooms(); snap = null; if (place === "online") bag = null; me = { slot: -1 }; drawShop();
     show(true); $("hud").hidden = $("final").hidden = true;
     if (place === "friend") { closePeer(); moveTo("solo"); go("friends"); tellRoom("友達の部屋が終わりました"); return; }
     if (place === "solo" || e.code === 4429 || ++fails >= 2) { moveTo("solo"); return; }   // サーバーが休みなら、このPCの中で遊ぶ
@@ -1415,14 +1441,28 @@ function choices(id, title, items, first, pick) {
     $(id).appendChild(b);
   });
 }
-let stageNo = -1, teamNo = 0, level = 1, mode = 0, rule = 0;        // rule＝対戦のルール（0 ぬりあい / 2 おだんごあつめ / 3 コーンみこし）
-const wish = (more) => post("start", { stage: stageNo, level, mode, ...more });
-// ホームのどちらのボタンから来たかで、あそびかたが決まる（0 対戦 / 1 塔）
+let stageNo = -1, teamNo = 0, level = 1, rule = 0;        // rule＝対戦のルール（0 ぬりあい / 2 おだんごあつめ / 3 コーンみこし）
+let kind = 0;                                                   // ホームのどちらから来たか（0 対戦 / 1 塔）
+const RULE = { 0: "ぬりあい", 1: "ぬりぬりタワー", 2: "おだんごあつめ", 3: "コーンみこし" }, LEVEL = ["よわい", "ふつう", "つよい"];
+const NO = { gone: "その対戦は、もうなくなっています", lock: "鍵がちがいます", wait: "少し待ってから、もう一度ためしてね", full: "満員です", many: "今は対戦がいっぱいです。だれかの対戦に参加してね" };
+// 立てた人がルールを変えたら、みんなに知らせる
+const change = () => { if (match?.host) post("set", { mode: kind === 1 || match.mode === 1 ? 1 : rule, stage: stageNo, level }); };
 function setMode(v) {
-  mode = v; for (const id of ["stages", "stages-note", "rules", "rules-note"]) $(id).hidden = v === 1;
+  const boss = screen === "make" || !!match?.host, here = screen === "battle";
+  for (const id of ["stages", "stages-note", "rules", "rules-note"]) $(id).hidden = !boss || v === 1;
+  for (const id of ["levels", "levels-note"]) $(id).hidden = !boss;
+  for (const id of ["teams", "teams-note"]) $(id).hidden = !here || v === 1;
+  for (const id of ["weapons", "weapons-note", "kits", "kits-note"]) $(id).hidden = !here;
+  $("lockbox").hidden = here;
   $("modes-note").textContent = v === 3 ? "コーンみこし：真ん中のみこしに自分のチームだけが乗ると、相手の陣地へ進む。とちゅうの関門は、乗ったままこわす。何人か乗ると速い。着いたら勝ち、時間切れなら遠くまで運べた方の勝ち" : v === 2 ? "おだんごあつめ：拾って、自分の陣地へ運ぼう。先に90こ、または時間切れで多い方の勝ち。やられると全部落とす" : v ? "ぬりぬりタワー：1〜4人で協力。部屋を選んで、すすのおばけをたおして10階まで" : "対戦：4人対4人で、どっちが広く塗れるか";
 }
-choices("rules", "ルール", [["ぬりあい", "広く塗った方の勝ち", 0], ["おだんごあつめ", "たくさん運んだ方の勝ち", 2], ["コーンみこし", "みこしに乗って相手の陣地へ", 3]], 0, (v) => { rule = v; setMode(v); if (isReady()) wish(); });
+function drawRules() {
+choices("rules", "ルール", [["ぬりあい", "広く塗った方の勝ち", 0], ["おだんごあつめ", "たくさん運んだ方の勝ち", 2], ["コーンみこし", "みこしに乗って相手の陣地へ", 3]], rule, (v) => { rule = v; setMode(v); change(); });
+choices("stages", "ステージ", [["おまかせ", "毎回ちがうステージ", -1], ...Stage.list.slice(0, Stage.battle).map((x, i) => [x.name, x.note, i])], stageNo, (v) => { stageNo = v; change(); });
+choices("levels", "相手の強さ", [["よわい", "ねらいがあまく、ゆっくり", 0], ["ふつう", "いい勝負", 1], ["つよい", "動きを読んで撃ってくる。タワーでは、もらえるポイントが1.4倍", 2]], level,
+  (v) => { level = v; change(); });
+}
+drawRules();
 choices("teams", "チーム", [["おまかせ", "人数の少ない方", 0], ["もちたぴ", "専用武器は大爆発のもちもち砲", 1], ["こーん", "専用武器は広い計算ふで", 2]], 0,
   (v) => { teamNo = v; if (joined) post("team", { team: v }); });
 // 初期武器と、買った新武器から選ぶ
@@ -1439,14 +1479,33 @@ function drawWeapons() {
   choices("kits", "サブ武器（左クリック）", bags, kit, (v) => { kit = v; });
 }
 drawWeapons();
-choices("stages", "ステージ", [["おまかせ", "毎回ちがうステージ", -1], ...Stage.list.slice(0, Stage.battle).map((x, i) => [x.name, x.note, i])], -1, (v) => { stageNo = v; if (isReady()) wish(); });
-choices("levels", "相手の強さ", [["よわい", "ねらいがあまく、ゆっくり", 0], ["ふつう", "いい勝負", 1], ["つよい", "動きを読んで撃ってくる。タワーでは、もらえるポイントが1.4倍", 2]], 1,
-  (v) => { level = v; if (isReady()) wish(); });
 // 画面の切りかえ。試合中と結果の間は、どれも出さない
-function show(free) { for (const id of ["home", "shop", "move", "friends"]) $(id).hidden = !free || screen !== id; $("menu").hidden = !free || screen !== "battle"; }
-function go(to) { screen = to; $("note").textContent = ""; show(true); drawShop(); }
-$("tobattle").onclick = () => { setMode(rule); go("battle"); }; $("totower").onclick = () => { setMode(1); go("battle"); }; $("toshop").onclick = () => go("shop"); $("shopback").onclick = () => go("home");
-$("back").onclick = () => { if (joined) { joined = false; reward = null; post("quit"); } waiting = false; go("home"); };
+function show(free) { for (const id of ["home", "shop", "move", "friends", "hub", "join"]) $(id).hidden = !free || screen !== id; $("menu").hidden = !free || (screen !== "battle" && screen !== "make"); }
+function go(to, keep) { screen = to; $("note").textContent = ""; if (!keep) $("joinnote").textContent = $("hubnote").textContent = ""; if (to === "join") drawRooms(); if (to === "make" || to === "battle") setMode(match ? match.mode : kind === 1 ? 1 : rule); show(true); drawShop(); }
+const hub = (v) => { kind = v; $("hubtitle").textContent = v ? "ぬりぬりタワー" : "戦いに行く"; $("tomake").textContent = v ? "タワーの部屋を立てる" : "対戦を立てる"; $("tojoin").textContent = v ? "タワーの部屋に参加" : "対戦に参加"; go("hub"); };
+$("tobattle").onclick = () => hub(0); $("totower").onclick = () => hub(1); $("hubback").onclick = () => go("home"); $("tomake").onclick = () => go("make"); $("tojoin").onclick = () => go("join"); $("joinback").onclick = () => go("hub"); $("toshop").onclick = () => go("shop"); $("shopback").onclick = () => go("home");
+$("back").onclick = () => { if (joined) { joined = false; match = null; reward = null; post("quit"); } go("hub"); };
+try { $("name").value = localStorage.getItem("nuricha-name") || ""; } catch {}
+$("name").onchange = () => { try { localStorage.setItem("nuricha-name", $("name").value); } catch {} };
+const mine = () => ({ name: $("name").value, weapon, kit, team: teamNo });
+// 対戦の一覧。鍵つきは、押すと鍵を入れる所が出る
+let asking = "";
+function drawRooms() {
+  if (screen !== "join") return;
+  const list = rooms.filter((x) => (x.mode === 1) === (kind === 1)), typed = $("rooms").querySelector("input")?.value || "";
+  $("rooms").replaceChildren(...list.map((x) => {
+    const row = document.createElement("div"), text = document.createElement("div"), full = x.n >= x.max; row.className = "room";
+    text.append(make("b", (x.lock ? "🔒 " : "") + x.title), make("small", `${RULE[x.mode]}${x.mode === 1 ? "" : "・" + (x.stage < 0 ? "ステージおまかせ" : Stage.list[x.stage].name)}・CPU ${LEVEL[x.level]}`), make("small", `${x.n}/${x.max}人　${x.play ? "試合中（とちゅうから入れます）" : "待っています"}`));
+    row.append(text);
+    if (x.lock && asking === x.id) {
+      const key = document.createElement("input"); key.placeholder = "鍵"; key.maxLength = 12; key.autocomplete = "off"; key.value = typed;
+      const send = () => post("enter", { id: x.id, lock: key.value, ...mine() }); key.onkeydown = (e) => { if (e.key === "Enter") send(); };
+      row.append(key, make("button", "入る", send, full)); setTimeout(() => key.focus(), 0);
+    } else row.append(make("button", full ? "満員" : "参加する", () => { if (x.lock) { asking = x.id; drawRooms(); } else post("enter", { id: x.id, ...mine() }); }, full));
+    return row;
+  }));
+  if (!list.length) $("rooms").append(make("div", place === "solo" && !code ? "オンラインはお休み中です。「友達と遊ぶ」でつながるか、対戦を立ててCPUと遊んでね" : "今は立っていません。「対戦を立てる」で作ってみよう"));
+}
 
 // ---------- ショップ ----------
 const UPS = { attack: ["こうげき", "あたえるダメージ"], hp: ["たいりょく", "HPの多さ"], heal: ["かいふく", "HPのもどる速さ"], sp: ["SPチャージ", "SPのたまる速さ"],
@@ -1534,14 +1593,21 @@ function drawShop() {
   }));
 }
 
-const isReady = () => !!snap?.chars[me.slot]?.[17];
-function enter() {
-  waiting = source.readyState !== 1;                           // まだつながっていなければ、つながったときに入る
-  if (waiting) { $("go").textContent = "つながったら入ります…"; return; }
-  if (!joined) { joined = true; lastInput = ""; post("join", { name: $("name").value, weapon, kit, team: teamNo }); }
-  else wish({ ready: !isReady() });       // もう一度押すと取り消し
+$("go").onclick = () => {
+  if (screen === "make") { post("make", { mode: kind === 1 ? 1 : rule, stage: stageNo, level, lock: $("lock").value, ...mine() }); return; }
+  if (match) post(match.host ? "go" : "start", match.host ? {} : { ready: !match.ready });
+};
+// 部屋で待っている間の、題名・人の一覧・ボタン
+function drawWaiting(s) {
+  const open = source?.readyState === 1, ready = match ? match.people.filter((p) => p[2] || p[3] || p[1] < 0).length : 0;
+  $("go").disabled = !open || (!!match?.host && !match.ok);
+  $("go").textContent = !open ? "つないでいます…" : !match ? "この内容で立てる" : match.host ? (match.ok ? (s.result ? "もう一回スタート！" : "スタート！") : `みんなの準備を待っています（${ready}/${match.people.length}人）`) : match.ready ? "準備OK！（押すと取り消し）" : "準備OK";
+  $("mtitle").textContent = match ? match.title : kind === 1 ? "タワーの部屋を立てる" : "対戦を立てる";
+  const key = JSON.stringify(match?.people || 0) + match?.mode;
+  if (key === $("people").dataset.key) return;
+  $("people").dataset.key = key;
+  $("people").replaceChildren(...(match?.people || []).map(([name, slot, ok, host]) => { const e = make("span", `${host ? "👑 " : ok ? "✓ " : ""}${name}${slot < 0 ? "（観戦）" : match.mode === 1 ? "" : `（${TEAM[slot < 4 ? 1 : 2]}）`}`); if (ok || host) e.className = "ok"; return e; }));
 }
-$("go").onclick = enter; $("go").disabled = false; $("go").textContent = "参加する";
 
 connect();
 
@@ -1786,15 +1852,8 @@ function apply(dt, time) {
   if (s.state !== "result" && finalT >= 0) { finalT = -1; $("final").hidden = true; scene.fog.near = 1700; scene.fog.far = 4200; }
   $("hud").hidden = !playing || before > 0;
   if (!playing) {
-    const people = s.chars.filter((x) => x[7]), wait = people.filter((x) => !x[17]);
-    if (!waiting) $("go").textContent = !joined ? "参加する" : isReady() ? "準備OK！（押すと取り消し）" : s.result ? "もう一回" : "試合スタート";
-    const team = me.slot < 0 ? 0 : me.slot < 4 ? 1 : 2;
-    const members = s.chars.map((x, i) => x[7] ? `${x[7]}(${TEAM[i < 4 ? 1 : 2]})` : null).filter(Boolean).join("、");
-    let text = !joined ? "チームとぶきを選んで参加しよう（足りない分はCPU）" : team ? `あなたは ${TEAM[team]}チーム${teamNo && teamNo !== team ? `（${TEAM[teamNo]}は満員です）` : ""} ／ 参加中：${members}` : "満員なので観戦中です";
-    if (joined && me.slot >= 0 && people.length > 1) text += `\n全員が「${s.result ? "もう一回" : "試合スタート"}」を押すと始まります（${people.length - wait.length}/${people.length}人）　待っている人：${wait.map((x) => x[7]).join("、")}`;
-    if (joined && people.some((x) => x[17] === 2)) text += `\nぬりぬりタワーに行きたい人：${people.filter((x) => x[17] === 2).map((x) => x[7]).join("、")}（多い方のあそびかたになります）`;
-    if (joined && people.length > 1 && people.some((x) => x[17] === 3)) text += `\nおだんごあつめをやりたい人：${people.filter((x) => x[17] === 3).map((x) => x[7]).join("、")}（多い方のあそびかたになります）`;
-    if (joined && people.length > 1 && people.some((x) => x[17] === 4)) text += `\nコーンみこしをやりたい人：${people.filter((x) => x[17] === 4).map((x) => x[7]).join("、")}（多い方のあそびかたになります）`;
+    drawWaiting(s);
+    let text = !match ? "ルールを決めて、対戦を立てよう（足りない人数はCPU）" : `${RULE[match.mode]}${match.mode === 1 ? "" : "　ステージ：" + (match.stage < 0 ? "おまかせ" : Stage.list[match.stage].name)}　CPU：${LEVEL[match.level]}\n` + (me.slot < 0 ? "満員なので観戦中です" : match.host ? "全員が準備OKになったら、スタートできます" : "武器を選んで「準備OK」を押してね。👑の人がスタートします");
     if (joined && reward) text = `＋${reward.paint + reward.ko + reward.win + (reward.dango || 0) + (reward.ride || 0)}ポイント！（塗り ${reward.paint}・${reward.dango ? `おだんご ${reward.dango}・` : ""}${reward.ride ? `みこし ${reward.ride}・` : ""}たおした ${reward.ko}・勝ち ${reward.win}）\n` + text;
     const byDango = s.result?.[2] === "dango";
     if (joined && byDango) text = `${TEAM[s.result[3]]}の勝ち！　もちたぴ ${s.result[0]}こ　こーん ${s.result[1]}こ${s.result[0] === s.result[1] ? "（同じ数なので、広く塗った方の勝ち）" : ""}\n` + text;

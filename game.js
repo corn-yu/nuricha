@@ -1,5 +1,5 @@
 // もちたぴ vs こーん ぬりあい：試合の計算（通信のしかたには関係しない部分）
-// server.js（自分のパソコン）と worker.js（Cloudflare）の両方がこのファイルを使う。部屋は1つ
+// server.js（自分のパソコン）と worker.js（Cloudflare）の両方がこのファイルを使う。1つの対戦が、このファイル1つ分（いくつも立てるのは lobby.js）
 const Stage = require("./docs/stage.js");
 const Up = require("./upgrades.js");
 const makeTower = require("./tower.js"), makeDango = require("./dango.js"), makeKoshi = require("./koshi.js");
@@ -12,7 +12,7 @@ const armOf = (c) => arm(c.weapon, c.team);
 // その人が使える武器。持っていない新武器を選んでいたら、初期武器のバシャバシャ
 const chosenSub = (p) => Up.canSub(p.profile, p.input.kit) ? p.input.kit : 0;
 const chosen = (p) => Up.canUse(p.profile, p.input.weapon) ? p.input.weapon : 0;
-const ROLL = { time: 5, speed: 215, dmg: 60, gap: 0.6, guard: 1 / 3 };   // もちんもちんころころ：2回ひくと倒せる強さ。同じ相手は gap 秒あけてから次の1回。guard=転がっている間に受けるダメージの割合
+const ROLL = { time: 4, speed: 215, dmg: 60, gap: 0.6, guard: 1 / 3 };   // もちんもちんころころ：2回ひくと倒せる強さ。同じ相手は gap 秒あけてから次の1回。guard=転がっている間に受けるダメージの割合
 const SP_NEED = 800;              // この升目ぶん塗ると SP がたまる
 // 覚醒モード：やられずに KOS 人たおすと入り、AWAKE_TIME 秒で切れる（塔では、やられるまで続く）。数字は何倍になるか
 const AWAKE = { kos: 3, hp: 180, attack: 1.5, speed: 1.25, rate: 1.6, gauge: 2 };
@@ -204,6 +204,7 @@ function finish() {
   result = dango.on ? dango.result() : koshi.on ? koshi.result() : ratio(); dango.stop(); koshi.stop(); state = "result"; time = 0; event = null; resultWait = 16;
   // いちばんがんばった人
   const score = (c) => c.did.ko * PAY.ko + c.did.paint / PAY.paint + (c.did.dango || 0) * PAY.dango + (c.did.ride || 0) * PAY.ride, top = slots.reduce((a, c) => score(c) > score(a) ? c : a);
+  setTimeout(announce, 0);
   best = [slots.indexOf(top), top.did.ko, top.did.paint, top.did.dango || 0];
   if (result[2] === "koshi") best.push(Math.round(top.did.ride));
   reward();
@@ -816,17 +817,32 @@ function hello(client) {
   client.send(JSON.stringify({ type: "grid", grid: owner.join("") }));
 }
 
-// 参加している全員が「試合スタート」を押したら始める。ステージは、押した人たちの希望から1つ選ぶ
-function startWhenReady() {
-  const players = [...clients.values()].filter((p) => p.slot >= 0);
-  if (state === "play" || !players.length || !players.every((p) => p.ready)) return;
-  level = players[Math.random() * players.length | 0].level;
-  const votes = [0, 1, 2, 3].map((m) => players.filter((p) => p.mode === m).length), top = [0, 1, 2, 3].filter((m) => votes[m] === Math.max(...votes));
-  const mode = top[Math.random() * top.length | 0];            // あそびかたは、選んだ人が多いもの。同じ数ならくじびき
-  if (mode === 1) return climb();
-  const wishes = players.map((p) => p.wish).filter((n) => n >= 0);
-  start(wishes.length ? wishes[Math.random() * wishes.length | 0] : -1, false, ["", "", "dango", "koshi"][mode]);
-  intro = INTRO;
+// 対戦の設定と、立てた人（host）。立てた人がぬけたら、次に長くいる人が代わる
+// hosted でない部屋（テスト用）では、全員がOKしたら始まる。設定は最後に押した人のもの
+const room = { hosted: false, host: null, title: "", mode: 0, stage: -1, level: 1, changed: null };
+function setRoom(m) {
+  room.mode = [1, 2, 3].includes(m.mode) ? m.mode : 0;
+  room.stage = Number.isInteger(m.stage) && m.stage >= 0 && m.stage < Stage.battle ? m.stage : -1;
+  room.level = Math.round(num(m.level ?? 1, 0, LEVELS.length - 1));
+}
+const okay = () => [...clients.values()].every((p) => p.slot < 0 || p.ready || p.id === room.host);
+// 部屋にいる人へ、だれがいて、だれが準備OKかを知らせる
+function announce() {
+  if (!room.hosted) return;
+  const here = [...clients.values()].filter((p) => p.joined);
+  if (!here.some((p) => p.id === room.host)) room.host = here[0]?.id ?? null;
+  const people = here.map((p) => [p.name, p.slot, p.ready ? 1 : 0, p.id === room.host ? 1 : 0]);
+  for (const p of here) p.send(JSON.stringify({ type: "room", title: room.title, mode: room.mode, stage: room.stage, level: room.level, host: p.id === room.host, ready: p.ready, ok: okay(), people }));
+  room.changed?.();
+}
+const info = () => ({ title: room.title, mode: room.mode, stage: room.stage, level: room.level, play: state === "play", n: [...clients.values()].filter((p) => p.joined).length, max: room.mode === 1 ? 4 : 8 });
+function startWhenReady() { if (!room.hosted && state !== "play" && okay()) begin(); }
+function begin() {
+  if (![...clients.values()].some((p) => p.slot >= 0)) return;
+  level = room.level;
+  if (room.mode === 1) climb();
+  else { start(room.stage, false, ["", "", "dango", "koshi"][room.mode]); intro = INTRO; }
+  announce();
 }
 
 // 枠をあける。対戦では CPU が引き継ぎ、塔ではだれもいなくなったら終わる
@@ -841,7 +857,7 @@ let timer = null;
 function connect(send) {
   if (clients.size >= MAX_CLIENTS) return null;
   const id = String(nextId++);
-  const client = { id, send, mode: 0, name: "", slot: -1, joined: false, ready: false, wish: -1, level: 1, key: null, profile: null,
+  const client = { id, send, name: "", slot: -1, joined: false, ready: false, key: null, profile: null,
     input: { dx: 0, dy: 0, aim: 0, shoot: false, dive: false, sp: false, jump: false, pitch: 0, weapon: 0, kit: 0, sub: false, lob: 0 } };
   clients.set(id, client);
   hello(client);
@@ -862,7 +878,7 @@ function connect(send) {
           client.input.aim = c.aim;
           c.weapon = chosen(client); c.kit = chosenSub(client); c.charge = 0; c.did = { paint: 0, ko: 0 };
         }
-        hello(client);
+        hello(client); announce();
       } else if (m.type === "team") {                              // 試合と試合の間は、チームを変えられる
         if (state === "play" || !client.joined) return;
         const old = client.slot, want = m.team === 1 || m.team === 2 ? m.team : 0;
@@ -871,7 +887,7 @@ function connect(send) {
         if (old >= 0) slots[old].player = null;
         client.slot = takeSlot(id, want);
         { slots[client.slot].weapon = chosen(client); slots[client.slot].kit = chosenSub(client); }
-        hello(client);
+        hello(client); announce();
       } else if (m.type === "login") {
         login(client, id, m.key).catch((e) => { client.key = null; profiles.delete(m.key); console.error("login", e.message); });
       } else if (m.type === "buy" || m.type === "merge" || m.type === "equip") {   // ショップ
@@ -890,14 +906,18 @@ function connect(send) {
         const old = client.slot;
         client.slot = -1; client.joined = client.ready = false;
         vacate(old, id);
-        hello(client); startWhenReady();
-      } else if (m.type === "start") {
+        hello(client); announce(); startWhenReady();
+      } else if (m.type === "set") {                               // 立てた人が、始まる前にルールなどを変える。準備OKは、もう一度
+        if (state === "play" || !room.hosted || id !== room.host) return;
+        setRoom(m); for (const p of clients.values()) p.ready = false;
+        announce();
+      } else if (m.type === "go") {                                // 立てた人が始める。全員が準備OKのときだけ
+        if (state !== "play" && room.hosted && id === room.host && okay()) begin();
+      } else if (m.type === "start") {                             // 準備OK
         if (state === "play" || client.slot < 0) return;
         client.ready = m.ready !== false;                          // ready:false で取り消し
-        client.wish = Number.isInteger(m.stage) && m.stage >= 0 && m.stage < Stage.battle ? m.stage : -1;
-        client.mode = [1, 2, 3].includes(m.mode) ? m.mode : 0;
-        client.level = Math.round(num(m.level ?? 1, 0, LEVELS.length - 1));
-        startWhenReady();
+        if (!room.hosted) setRoom(m);
+        announce(); startWhenReady();
       } else if (m.type === "input") {
         client.input = { dx: num(m.dx, -1, 1), dy: num(m.dy, -1, 1), aim: num(m.aim, -7, 7), shoot: !!m.shoot, dive: !!m.dive,
           sp: !!m.sp, jump: !!m.jump, pitch: num(m.pitch, -1.4, 1.4), weapon: Math.floor(num(m.weapon, 0, ARMS.length - 1)),
@@ -910,11 +930,13 @@ function connect(send) {
       if (!clients.delete(id)) return;
       forget(client.key);
       vacate(client.slot, id);
-      startWhenReady();
+      announce(); startWhenReady();
       if (!clients.size) { tower.stop(); state = "lobby"; result = null; clearInterval(timer); timer = null; }   // だれもいなければ止まる
     },
   };
 }
 // 試合中でも、結果を見せている間でもないか
 const idle = () => state !== "play" && !(state === "result" && resultWait > 3);
-module.exports = { connect, idle, useStore: (s) => { store = s; } };
+// 対戦として使いはじめる。changed は、一覧に出ることが変わったときに呼ぶ
+function host(m, title, changed) { Object.assign(room, { hosted: true, title, changed }); setRoom(m); }
+module.exports = { connect, idle, info, host, useStore: (s) => { store = s; } };

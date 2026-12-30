@@ -22,7 +22,14 @@ node server.js
 
 画面は GitHub Pages（`docs/`）で開き、試合は Cloudflare の部屋で動きます。直したときは、push と deploy の両方が必要です。
 
-部屋は1つで、最大8人が対戦、ほかの人は観戦になります。
+## 対戦を立てる・参加する
+
+「戦いに行く」から、だれでも対戦を立てられます（同時に8つまで、1つに8人まで）。
+
+- **対戦を立てる** … ルール・ステージ・CPUの強さを決める。鍵（あいことば）をかけることもできる
+- **対戦に参加** … 一覧から選んで入り、武器を選んで「準備OK」を押す
+- 全員が準備OKになると、立てた人が「スタート！」を押せる。立てた人がぬけたら、次に入った人が代わる
+- オンラインが休みのときも、CPU戦と「友達と遊ぶ」の部屋の中で同じように使える
 
 対戦のルールは3つから選べます。
 
@@ -46,7 +53,7 @@ node server.js
 
 ## 覚醒モード
 
-参加している全員が「試合スタート」を押すと始まります。CPUの強さは「よわい・ふつう・つよい」から選べます（相手チームのCPUに効きます）。
+CPUの強さは「よわい・ふつう・つよい」から選べます（相手チームのCPUに効きます）。
 
 もちたぴのSP「もちんもちんころころ」は、相手を2回ひくと倒せます（転がっている間も無敵ではありません）。こーんのSP「計算された機械」は撃つとこわせます。
 
@@ -58,6 +65,8 @@ node server.js
 ## ファイル
 
 - `game.js` … 試合の計算、CPU、イベント
+- `lobby.js` … 対戦の一覧と出入り。対戦を立てるたびに `game.js` の部屋を1つ作る
+- `arena.js` … `bundle.js` が作る、`game.js` を何個も動かすためのファイル。直接なおさない
 - `server.js` … 自分のパソコンで動かすときの入口
 - `worker.js` / `wrangler.jsonc` … Cloudflare Workers で動かすときの入口と設定
 - `docs/index.html` … 3Dの画面と操作
@@ -69,4 +78,4 @@ node server.js
 - `docs/sound.js` … 効果音とBGM（Mキーで切りかえ）
 - `docs/stage.js` … 5つのステージの形・地形と、弾の飛び方
 - `app/` … Windows アプリ版（Electron）。`npm install` と `npm run build` で `dist/nuriai-setup.exe` ができる。中身は公開ページを読むので、アプリを作りなおすのは `app/` を変えたときだけ（`version` を上げ、`nuriai-setup.exe`・`.blockmap`・`latest.yml` を GitHub の Releases に置くと「更新する」ボタンが出る）
-- `room.js` / `bundle.js` … サーバーが休みのとき、ページの中で部屋を動かすためのもの。`game.js`・`tower.js`・`upgrades.js`・`docs/stage.js` を変えたら、公開前に `node bundle.js` で `docs/local.js` を作りなおす
+- `room.js` / `bundle.js` … サーバーが休みのとき、ページの中で部屋を動かすためのもの。`game.js`・`tower.js`・`dango.js`・`koshi.js`・`upgrades.js`・`lobby.js`・`docs/stage.js` を変えたら、公開前に `node bundle.js` で `arena.js` と `docs/local.js` を作りなおす

@@ -1,7 +1,7 @@
 // 自分のパソコンで動かすサーバー（追加インストール不要：node server.js）
 // 画面のファイルを配り、WebSocket で game.js とつなぐ
 const http = require("http"), fs = require("fs"), path = require("path"), os = require("os"), crypto = require("crypto");
-const game = require("./game.js");
+const game = require("./lobby.js")();
 const PORT = Number(process.env.PORT) || 8787;
 const HOST = process.env.HOST || "0.0.0.0";
 const FILES = { "/": ["index.html", "text/html"], "/app.webmanifest": ["app.webmanifest", "application/manifest+json"], "/icon-192.png": ["icon-192.png", "image/png"], "/icon-512.png": ["icon-512.png", "image/png"],

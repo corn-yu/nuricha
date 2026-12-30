@@ -1,5 +1,5 @@
 // ページの中の部屋。ページとは [つなぎ番号, 種類, 中身] でやりとりする（bundle.js が docs/local.js に入れる）
-const game = need("./game.js"), Up = need("./upgrades.js"), { ARMS, SUBS } = need("./docs/stage.js");
+const game = need("./lobby.js")(), Up = need("./upgrades.js"), { ARMS, SUBS } = need("./docs/stage.js");
 const bags = new Map(), players = new Map();
 game.useStore({ get: (key) => bags.get(key), put: () => {}, noPay: true });   // ここでの試合では、ポイントは増えない
 // ほかの人のPCから来る持ちものなので、形をたしかめてから使う

@@ -1,11 +1,13 @@
 // Cloudflare Workers の入口。画面のファイルは docs/ から自動で配られ、ここには /ws だけが来る
 import { DurableObject } from "cloudflare:workers";
-import game from "./game.js";
+import lobby from "./lobby.js";
 
 // 画面を GitHub Pages で開いたときも、ここにつなげるようにする
 const PAGES = "https://corn-yu.github.io";
 
-// 試合を動かす部屋。全員が同じ1つの部屋につながる
+const game = lobby();
+
+// 全員が同じ1つの場所につながり、その中に対戦がいくつも立つ（lobby.js）
 export class Room extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
