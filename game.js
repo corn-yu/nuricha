@@ -25,7 +25,7 @@ function awake(c, key) {
   const up = c.streak - AWAKE.kos, g = GROW[key];
   return g.max ? g.max - (g.max - AWAKE[key]) * Math.exp(-g.k * up) : AWAKE[key] + g * up;
 }
-const AWAKE_TIME = 15;            // 覚醒が続く秒数。とちゅうでたおしても、のびない
+const AWAKE_TIME = 15;            // 覚醒が続く秒数。1人たおすたびに、残りがこの秒数にもどる
 const DOWN = 7;                   // やられてから出てくるまでの秒数（塔では3秒）
 // 復活パワー：出てきたあと（台をおりるか、こうげきしてから）time 秒だけ強くなる。safe はその最初の無敵の秒数。guard は受けるダメージの倍率
 const BACK = { time: 10, safe: 2, speed: 1.25, attack: 1.2, guard: 0.7, heal: 2 };
@@ -279,7 +279,7 @@ function damage(c, amount, team, who) {
       const take = level > who.streak;                          // 自分より上の覚醒をたおしたら、その覚醒Lvを引きつぐ
       who.streak = take ? level : who.streak + 1; who.did.ko++;
       if (take) fx.push(["take", slots.indexOf(who), level - AWAKE.kos + 1]);
-      if (who.awake) { who.hp = fullHp(who); who.tea = 100; say(who, 0); }   // Lv が上がり、HPもエネルギーも全回復
+      if (who.awake) { who.calm = 0; who.hp = fullHp(who); who.tea = 100; say(who, 0); }   // Lv が上がり、HPもエネルギーも全回復。残り時間も最初にもどる
       else if (who.streak >= AWAKE.kos) { who.awake = true; who.calm = 0; who.hp = fullHp(who); who.tea = 100; say(who, 1); }
     }
   }
