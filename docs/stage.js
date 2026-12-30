@@ -149,7 +149,7 @@
     }
   }
   // 武器の表。番号 0〜4 は初期武器、5 からはショップで買う新武器（price がある）
-  // kind＝動きの種類：0 連射 / 1 ころがす / 2 ためて撃つ / 3 山なりの大つぶ / 4 専用
+  // kind＝動きの種類：0 連射 / 1 ころがす / 2 ためて撃つ / 3 山なりの大つぶ / 4 専用 / 5 近くをたたく・つく
   // ball＝弾の速さと重力、cost＝使うエネルギー、cool＝次を撃つまでの秒、fan＝一度に出る弾の向き、range＝CPUが近づく距離
   const splash = { v: 350, g: 620, high: true }, cannon = { v: 380, g: 600, high: true };
   const ARMS = [
@@ -168,6 +168,14 @@
     { kind: 4, price: 3000, name: "専用武器・改", about: "もちたぴ：分裂するもち砲／こーん：まわり全部をなぎはらうふで", from: "専用武器", by: [null,
       { name: "ぶんれつもち砲", ball: { ...cannon, blast: 58 }, split: 3, cost: 38, cool: 1.35, range: 230 },
       { name: "ぐるぐる計算ふで", ball: null, reach: 82, half: Math.PI, dmg: 38, cost: 14, cool: 0.6, range: 78 }] },
+    // back＝もどり始めるまでの秒 / spin＝撃ち続けると速くなる / home＝敵の方へ曲がる速さ / burst＝空ではじける数 / pound＝たたく広さ
+    { kind: 2, price: 1800, name: "はやうちストロー", about: "すぐにたまるストロー。遠くへは届かないけど、つぎつぎ撃てる", from: "ストロー鉄砲", ball: null, len: [150, 150], power: [26, 34], speed: 2.6, thrift: 0.65, range: 260 },
+    { kind: 0, price: 2500, name: "せんべいブーメラン", about: "まっすぐ飛んで、手元にもどってくる。行きと帰りの2回当たり、敵をつらぬく", ball: { v: 400, g: 0 }, back: 0.5, len: [200, 0], cost: 8, cool: 0.62, spread: 0.01, dmg: 40, paint: 18, trail: 21, size: 9, fan: [0], range: 170 },
+    { kind: 0, price: 2500, name: "ぽんぽんガトリング", about: "撃ち続けると、どんどん連射が速くなる。撃っている間は足がおそい", ball: { v: 490, g: 600 }, spin: 1.3, cost: 1.7, cool: 0.065, spread: 0.1, dmg: 15, paint: 20, trail: 9, size: 6, fan: [0], range: 200 },
+    { kind: 0, price: 3000, name: "おっかけだんご", about: "近くの敵の方へ曲がって飛ぶ。1発は弱い", ball: { v: 330, g: 200 }, home: 3, cost: 5, cool: 0.32, spread: 0.05, dmg: 31, paint: 27, trail: 12, size: 8, fan: [0], range: 200 },
+    { kind: 3, price: 3000, name: "はなびづつ", about: "ねらった所の空ではじけて、まわりに火花がふりそそぐ。広く塗れる", ball: { v: 400, g: 600, high: true }, burst: 9, cost: 20, cool: 1, spread: 0.02, dmg: 50, paint: 32, size: 11, fan: [0], range: 230 },
+    { kind: 5, price: 2000, name: "もちつききね", about: "目の前をドスンとたたく。とても強く、前の床に塗れるひびが走る。ふるのはおそい", ball: null, pound: 54, wave: 190, reach: 100, half: 0.5, dmg: 85, cost: 13, cool: 0.8, range: 80 },
+    { kind: 5, price: 2000, name: "だんごぐし", about: "細長くつく。ふでより遠くまで届くけど、はばはせまい", ball: null, reach: 165, half: 0.15, dmg: 36, cost: 5, cool: 0.34, wide: 9, range: 145 },
   ];
   // サブ武器の表。0 はみんなが最初から持っている。cost＝エネルギー、life＝床に出ている秒、max＝1人が同時に置ける数、near＝効く広さ
   const SUBS = [
@@ -257,7 +265,7 @@
     // 水平距離 d、高さの差 dz に当てるための上下の角度
     solve(d, dz, ball) {
       d = Math.max(d, 1);
-      if (!ball) return Math.atan2(dz, d);
+      if (!ball?.g) return Math.atan2(dz, d);    // まっすぐ飛ぶもの
       const { v, g, high } = ball, q = v ** 4 - g * (g * d * d + 2 * dz * v * v);
       if (q < 0) return Math.PI / 4;             // 届かないときは、いちばん遠くへ
       return Math.min(1.25, Math.atan((v * v + (high ? 1 : -1) * Math.sqrt(q)) / (g * d)));
