@@ -2259,7 +2259,7 @@ function apply(dt, time) {
   $("sp").style.width = c[12] * 100 + "%";
   const team = mine < HALF ? 1 : 2;
   $("spl").textContent = c[12] >= 1 ? `Q で「${team === 1 ? "もちんもちんころころ" : "計算された機械"}」！` : `SP ${Math.floor(c[12] * 100)}%`; $("spl").className = c[12] >= 1 ? "ok" : "";
-  $("enl").textContent = team === 1 ? "もちエネルギー" : "こんエネルギー"; $("enl").textContent += ` ${c[20]} / ${c[23]}`;
+  $("enl").textContent = team === 1 ? "もちエネルギー" : "こんエネルギー"; $("enl").textContent += ` ${c[20]} / ${c[23] || 100}`;
   $("sname").textContent = `左クリック：${SUBS[c[19] || 0].name}`; $("sname").className = ev?.[0] === "rain" || c[20] >= SUBS[c[19] || 0].cost ? "" : "no";
   $("wname").textContent = `${TEAM[team]}・${special(c[8], team)}`;
 
