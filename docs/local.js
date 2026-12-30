@@ -1698,12 +1698,12 @@ const build = (mega) => {
   // 武器の表。番号 0〜4 は初期武器、5 からはショップで買う新武器（price がある）
   // kind＝動きの種類：0 連射 / 1 ころがす / 2 ためて撃つ / 3 山なりの大つぶ / 4 専用 / 5 近くをたたく・つく
   // ball＝弾の速さと重力、cost＝使うエネルギー、cool＝次を撃つまでの秒、fan＝一度に出る弾の向き、range＝CPUが近づく距離
-  const splash = { v: 470, g: 700, hold: 0.12 }, cannon = { v: 380, g: 600, high: true };   // hold＝出てからまっすぐ飛ぶ秒数。そのあと落ちはじめる
+  const splash = { v: 350, g: 620, high: true }, cannon = { v: 380, g: 600, high: true };   // hold＝出てからまっすぐ飛ぶ秒数。そのあと落ちはじめる
   const ARMS = [
     { kind: 0, name: "バシャバシャ", about: "連射しやすい基本の武器", ball: { v: 560, g: 1200, hold: 0.36 }, cost: 2, cool: 0.11, spread: 0.07, dmg: 24, paint: 22, trail: 9, size: 6, fan: [0], range: 190 },
     { kind: 1, name: "めんぼう", about: "ころがして太く塗る。ふりおろしも", ball: { v: 430, g: 1000, hold: 0.14 }, cost: 8, cool: 0.55, spread: 0.04, dmg: 34, paint: 18, size: 5, fan: [-0.4, -0.2, 0, 0.2, 0.4], wide: [-18, 0, 18], touch: 28, press: 250, eat: 9, run: 205, range: 110 },
     { kind: 2, name: "ストロー鉄砲", about: "長押しでためて、遠くを撃つ", ball: null, len: [180, 340], power: [38, 72], speed: 1.15, range: 380 },
-    { kind: 3, name: "おたま", about: "大つぶを2つ飛ばす。落ちた所でもはねる", ball: splash, cost: 8, cool: 0.6, spread: 0.03, dmg: 52, paint: 34, trail: 8, size: 9, fan: [-0.1, 0.1], range: 170 },
+    { kind: 3, name: "おたま", about: "山なりに飛ぶ大つぶを2つ。落ちた所でもはねる", ball: splash, cost: 8, cool: 0.6, spread: 0.03, dmg: 52, paint: 34, trail: 8, size: 9, fan: [-0.1, 0.1], range: 170 },
     { kind: 4, name: "専用武器", about: "もちたぴ：大爆発のもちもち砲／こーん：広い計算ふで", by: [null,
       { name: "もちもち砲", ball: { ...cannon, blast: 80 }, cost: 35, cool: 1.35, range: 230 },
       { name: "計算ふで", ball: null, reach: 105, half: 0.9, dmg: 42, cost: 12, cool: 0.55, range: 105 }] },
