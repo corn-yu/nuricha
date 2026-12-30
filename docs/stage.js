@@ -4,9 +4,11 @@
 //   holes [x, y, 半径] 床にあいた穴。床のない所には入れないが、弾は飛びこえる
 //   walls [x, y, 幅, 奥行] / hills [x, y, 半径, 高さ] / ponds [x, y, 半径] / pads [x, y, 着地x, 着地y]
 (function (root) {
-  const W = 3120, H = 2080, WALL_H = 45, PAD = 34;
+// mega＝メガバトル用の、広さ3倍のステージ
+const build = (mega) => {
+  const W = mega ? 5408 : 3120, H = mega ? 3640 : 2080, WALL_H = 45, PAD = 34;
   // 下の表は、もとの広さ（2080×1352）で書いてある。対戦のステージは BIG 倍に広げ、塔の広間は大きさを変えずに真ん中へ置く
-  const BIG = 1.5, OLD = [1040, 676];
+  const BIG = mega ? 2.6 : 1.5, OLD = [1040, 676];
   // 出てくる場所：敵が登れない高い台。[左, 上, 幅, 奥行]。trip＝台のトランポリンで飛んでいく先（もとの広さで [上, 中, 下]）
   const HOME = [60, H / 2 - 110, 240, 220], HIGH = 150, HIGH_LOW = 240, DOCK = 400;
   const list = [
@@ -187,7 +189,7 @@
     { name: "とびうつり玉", price: 2500, about: "投げて落ちた場所に、一瞬で移動する", cost: 60, life: 0, max: 1, near: 0 },
   ];
   const Stage = {
-    SUBS, LOB: { v: 400, g: 720 },               // LOB＝サブを投げる速さと重力
+    mega, SUBS, LOB: { v: 400, g: 720 },               // LOB＝サブを投げる速さと重力
     W, H, PAD, list, battle: list.filter((s) => !s.tower).length,   // battle＝対戦で使うステージの数（はじめの方にならんでいる）
     index: 0, current: list[0],
     set(i) { Stage.index = i; Stage.current = list[i]; sortWalls(); },
@@ -272,5 +274,8 @@
     },
   };
   sortWalls();
+  return Stage;
+};
+  const Stage = build(false); Stage.build = build;
   if (typeof module !== "undefined") module.exports = Stage; else root.Stage = Stage;
 })(globalThis);

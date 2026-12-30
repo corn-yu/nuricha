@@ -3,12 +3,13 @@ const defs = {
 "./game.js": function (module, require) {
 // もちたぴ vs こーん ぬりあい：試合の計算（通信のしかたには関係しない部分）
 // server.js（自分のパソコン）と worker.js（Cloudflare）の両方がこのファイルを使う。1つの対戦が、このファイル1つ分（いくつも立てるのは lobby.js）
-const Stage = require("./docs/stage.js");
+const base = require("./docs/stage.js"), Stage = base.want ? base.build(true) : base;   // want＝メガバトルとして作る（arena.js が決める）
+const MEGA = !!Stage.mega, SIDE = MEGA ? 10 : 4;                // SIDE＝1チームの人数
 const Up = require("./upgrades.js");
 const makeTower = require("./tower.js"), makeDango = require("./dango.js"), makeKoshi = require("./koshi.js");
 const { W, H, BALL, ARMS, SUBS, LOB, arm, solve, ground, inWall, inPond, blocked, support } = Stage;
 const CELL = 8, COLS = W / CELL, ROWS = H / CELL;
-const MATCH = 240, DT = 1 / 30;
+const MATCH = MEGA ? 420 : 240, DT = 1 / 30;
 const BASE = Stage.DOCK;           // 陣地の入口（台の下）。出てくるのは台の上
 // 武器の表は docs/stage.js の ARMS。c.weapon はその番号で、armOf(c) が中身
 const armOf = (c) => arm(c.weapon, c.team);
@@ -50,16 +51,17 @@ const ownerAt = (x, y) => owner[clamp(y / CELL | 0, 0, ROWS - 1) * COLS + clamp(
 const under = (c) => c.air || c.z - ground(c.x, c.y) > 6 ? 0 : ownerAt(c.x, c.y);
 const eventIs = (k) => event && event.kind === k;
 
-// 8枠：0〜3 がもちたぴ(1)、4〜7 がこーん(2)。player が null なら CPU が動かす
+// 前半分がもちたぴ(1)、後ろ半分がこーん(2)。4人ずつ、メガバトルは10人ずつ。player が null なら CPU が動かす
 // 塔の敵（tower.js）。対戦のときは空っぽ
 const foes = [], all = () => foes.length ? slots.concat(foes) : slots;
-const slots = Array.from({ length: 8 }, (_, n) => ({ team: n < 4 ? 1 : 2, i: n % 4, player: null, gauge: 0, b: Up.boosts(null), did: { paint: 0, ko: 0 } }));
+const slots = Array.from({ length: SIDE * 2 }, (_, n) => ({ team: n < SIDE ? 1 : 2, i: n % SIDE, player: null, gauge: 0, b: Up.boosts(null), did: { paint: 0, ko: 0 } }));
 const fullHp = (c) => awake(c, "hp") * c.b.hp;
 function respawn(c) {
   const p = c.player && clients.get(c.player);
   c.b = Up.boosts(p && p.profile); tower.bless(c);
   const home = tower.on ? { x: W / 2 + (c.team === 1 ? -1 : 1) * Stage.current.tower, y: H / 2 } : { x: c.team === 1 ? 105 : W - 105, y: H / 2 };
-  Object.assign(c, { x: home.x, y: home.y + (c.i - 1.5) * 46, hp: 100 * c.b.hp, tea: 100,
+  const back = c.i > 4 ? (c.team === 1 ? 48 : -48) : 0;        // 10人のときは、5人ずつ2列
+  Object.assign(c, { x: home.x + back, y: home.y + (MEGA ? (c.i % 5 - 2) * 42 : (c.i - 1.5) * 46), hp: 100 * c.b.hp, tea: 100,
     weapon: p ? chosen(p) : c.i, kit: p ? chosenSub(p) : 0, throwAt: 0, sticky: 0,
     cool: 0, dead: 0, dive: false, safe: 1.5, aim: c.team === 1 ? 0 : Math.PI,
     held: false, charge: 0, roll: 0, ran: 0, lit: 0, soft: 0, think: 0, pitch: 0, z: support(home.x, H / 2, 999), fresh: !tower.on, vz: 0, vx: 0, vy: 0, air: null, jump: false, onFloor: true, goal: null, route: null, resting: false, streak: 0, awake: false, calm: 0, back: 0, fill: 0 });
@@ -104,7 +106,7 @@ function start(n, demo = false, goal = "") {
   if (!demo) result = null;                                    // デモの間は、前の試合の結果を残す
   time = MATCH; state = demo ? "demo" : "play";
   if (!demo) for (const p of clients.values()) p.ready = false;
-  eventTimes = [rand(195, 207), rand(147, 159), rand(97, 109), rand(42, 54)];
+  eventTimes = MEGA ? [370, 318, 266, 214, 162, 110, 48].map((t) => rand(t, t + 12)) : [rand(195, 207), rand(147, 159), rand(97, 109), rand(42, 54)];
   slots.forEach((c) => { respawn(c); c.gauge = 0; c.did = { paint: 0, ko: 0 }; });
   for (let t = 1; t <= 2; t++) paint(BASE[t].x, BASE[t].y, 80, t);
   if (goal === "dango") dango.begin();
@@ -121,7 +123,7 @@ function prepare(n, more) {
   }
   makeRoutes();
   owner.fill(0); shots = []; ops = []; fx = []; turrets = []; falls = []; gear = []; event = null;
-  broadcast({ type: "reset", stage: n, ...more });
+  broadcast({ type: "reset", stage: n, mega: MEGA, ...more });
 }
 
 function ratio() {
@@ -227,10 +229,10 @@ function startEvent() {
   event = { kind, t: kind === "meteor" || kind === "wipe" ? 6 : 12, next: 0 };
   if (kind === "meteor") {                                    // 巨大もちは、負けているチームの色で落ちる
     const r = ratio(), team = r[0] <= r[1] ? 1 : 2;
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < (MEGA ? 44 : 16); i++) {
       let x, y;
       do { x = rand(140, W - 140); y = rand(90, H - 90); } while (Stage.outside(x, y, 30));
-      falls.push({ x, y, t: 1.6 + i * 0.27, team });
+      falls.push({ x, y, t: 1.6 + i * (MEGA ? 0.1 : 0.27), team });
     }
   }
   if (kind === "wipe") event.y = rand(H * 0.3, H * 0.7);
@@ -659,7 +661,7 @@ function cpu(c) {
   if (c.think <= 0 || !c.goal || Math.hypot(c.goal.x - c.x, c.goal.y - c.y) < 30) {
     c.think = rand(4, 8);
     for (let n = 0; n < 20; n++) {
-      c.goal = { x: rand(30, W - 30), y: rand(30, H - 30) };
+      c.goal = MEGA ? { x: clamp(c.x + rand(-1300, 1300), 30, W - 30), y: clamp(c.y + rand(-1300, 1300), 30, H - 30) } : { x: rand(30, W - 30), y: rand(30, H - 30) };   // 広いステージでは、近い方から
       if (!inWall(c.goal.x, c.goal.y, 16) && !inPond(c.goal.x, c.goal.y) && ownerAt(c.goal.x, c.goal.y) !== c.team) break;
     }
     c.route = route(c.goal.x, c.goal.y);
@@ -887,7 +889,7 @@ function takeSlot(id, want) {
 }
 
 function hello(client) {
-  client.send(JSON.stringify({ type: "hello", slot: client.slot, stage: Stage.index, tower: tower.on ? tower.side : 0 }));
+  client.send(JSON.stringify({ type: "hello", slot: client.slot, stage: Stage.index, mega: MEGA, tower: tower.on ? tower.side : 0 }));
   client.send(JSON.stringify({ type: "grid", grid: owner.join("") }));
 }
 
@@ -895,7 +897,7 @@ function hello(client) {
 // hosted でない部屋（テスト用）では、全員がOKしたら始まる。設定は最後に押した人のもの
 const room = { hosted: false, host: null, title: "", mode: 0, stage: -1, level: 1, changed: null };
 function setRoom(m) {
-  room.mode = [1, 2, 3].includes(m.mode) ? m.mode : 0;
+  room.mode = MEGA ? 4 : [1, 2, 3].includes(m.mode) ? m.mode : 0;   // 4＝メガバトル。立てたあとは、ほかのルールと行き来できない
   room.stage = Number.isInteger(m.stage) && m.stage >= 0 && m.stage < Stage.battle ? m.stage : -1;
   room.level = Math.round(num(m.level ?? 1, 0, LEVELS.length - 1));
 }
@@ -909,13 +911,13 @@ function announce() {
   for (const p of here) p.send(JSON.stringify({ type: "room", title: room.title, mode: room.mode, stage: room.stage, level: room.level, host: p.id === room.host, ready: p.ready, ok: okay(), people }));
   room.changed?.();
 }
-const info = () => ({ title: room.title, mode: room.mode, stage: room.stage, level: room.level, play: state === "play", n: [...clients.values()].filter((p) => p.joined).length, max: room.mode === 1 ? 4 : 8 });
+const info = () => ({ title: room.title, mode: room.mode, stage: room.stage, level: room.level, play: state === "play", n: [...clients.values()].filter((p) => p.joined).length, max: room.mode === 1 ? 4 : SIDE * 2 });
 function startWhenReady() { if (!room.hosted && state !== "play" && okay()) begin(); }
 function begin() {
   if (![...clients.values()].some((p) => p.slot >= 0)) return;
   level = room.level;
   if (room.mode === 1) climb();
-  else { start(room.stage, false, ["", "", "dango", "koshi"][room.mode]); intro = INTRO; }
+  else { start(room.stage, false, ["", "", "dango", "koshi", ""][room.mode]); intro = INTRO; }
   announce();
 }
 
@@ -1463,9 +1465,11 @@ module.exports = { canUse, buyArm, canSub, buySub, blank, boosts, buy, merge, eq
 //   holes [x, y, 半径] 床にあいた穴。床のない所には入れないが、弾は飛びこえる
 //   walls [x, y, 幅, 奥行] / hills [x, y, 半径, 高さ] / ponds [x, y, 半径] / pads [x, y, 着地x, 着地y]
 (function (root) {
-  const W = 3120, H = 2080, WALL_H = 45, PAD = 34;
+// mega＝メガバトル用の、広さ3倍のステージ
+const build = (mega) => {
+  const W = mega ? 5408 : 3120, H = mega ? 3640 : 2080, WALL_H = 45, PAD = 34;
   // 下の表は、もとの広さ（2080×1352）で書いてある。対戦のステージは BIG 倍に広げ、塔の広間は大きさを変えずに真ん中へ置く
-  const BIG = 1.5, OLD = [1040, 676];
+  const BIG = mega ? 2.6 : 1.5, OLD = [1040, 676];
   // 出てくる場所：敵が登れない高い台。[左, 上, 幅, 奥行]。trip＝台のトランポリンで飛んでいく先（もとの広さで [上, 中, 下]）
   const HOME = [60, H / 2 - 110, 240, 220], HIGH = 150, HIGH_LOW = 240, DOCK = 400;
   const list = [
@@ -1646,7 +1650,7 @@ module.exports = { canUse, buyArm, canSub, buySub, blank, boosts, buy, merge, eq
     { name: "とびうつり玉", price: 2500, about: "投げて落ちた場所に、一瞬で移動する", cost: 60, life: 0, max: 1, near: 0 },
   ];
   const Stage = {
-    SUBS, LOB: { v: 400, g: 720 },               // LOB＝サブを投げる速さと重力
+    mega, SUBS, LOB: { v: 400, g: 720 },               // LOB＝サブを投げる速さと重力
     W, H, PAD, list, battle: list.filter((s) => !s.tower).length,   // battle＝対戦で使うステージの数（はじめの方にならんでいる）
     index: 0, current: list[0],
     set(i) { Stage.index = i; Stage.current = list[i]; sortWalls(); },
@@ -1731,10 +1735,13 @@ module.exports = { canUse, buyArm, canSub, buySub, blank, boosts, buy, merge, eq
     },
   };
   sortWalls();
+  return Stage;
+};
+  const Stage = build(false); Stage.build = build;
   if (typeof module !== "undefined") module.exports = Stage; else root.Stage = Stage;
 })(globalThis);
 
 }
 };
 const fresh = () => { const made = {}, need = (k) => { if (!made[k]) { made[k] = { exports: {} }; defs[k](made[k], need); } return made[k].exports; }; return need; };
-module.exports = () => fresh()("./game.js");
+module.exports = (mega) => { const need = fresh(); need("./docs/stage.js").want = !!mega; return need("./game.js"); };

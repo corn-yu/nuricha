@@ -12,10 +12,10 @@ ${Object.entries(FILES).map(part).join(",\n")}
 };
 const fresh = () => { const made = {}, need = (k) => { if (!made[k]) { made[k] = { exports: {} }; defs[k](made[k], need); } return made[k].exports; }; return need; };
 `;
-fs.writeFileSync(path.join(__dirname, "arena.js"), defs + 'module.exports = () => fresh()("./game.js");\n');
+fs.writeFileSync(path.join(__dirname, "arena.js"), defs + 'module.exports = (mega) => { const need = fresh(); need("./docs/stage.js").want = !!mega; return need("./game.js"); };\n');
 fs.writeFileSync(path.join(__dirname, "docs/local.js"), `${defs}Object.assign(defs, {
 ${part(["./lobby.js", "lobby.js"])},
-"./arena.js": function (module) { module.exports = () => fresh()("./game.js"); }
+"./arena.js": function (module) { module.exports = (mega) => { const need = fresh(); need("./docs/stage.js").want = !!mega; return need("./game.js"); }; }
 });
 const need = fresh();
 ${read("room.js")}`);

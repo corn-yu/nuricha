@@ -1,7 +1,7 @@
 // 対戦の一覧と、出入り。つないだ人は、まず広場（だれも試合をしない、デモとショップの部屋）に入る
 // 対戦を立てると game.js の部屋が1つでき、だれもいなくなると消える。server.js・worker.js・room.js が使う
 const Up = require("./upgrades.js"), makeGame = require("./arena.js");
-const MATCHES = 8, PEOPLE = 40;    // 同時に立てられる対戦の数と、つなげる人数
+const MATCHES = 8, MEGAS = 2, PEOPLE = 40;    // 同時に立てられる対戦の数（そのうちメガバトルの数）と、つなげる人数
 const clean = (v, n) => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, n) : "");
 
 module.exports = () => {
@@ -36,8 +36,10 @@ module.exports = () => {
         if (m.type === "login" && !p.login && typeof m.key === "string") { p.login = text; p.key = m.key; }
         if (m.type === "make") {
           if (p.match) return;
+          const mega = m.mode === 4;                           // 10対10。計算が重いので、数をしぼる
           if (matches.size >= MATCHES) return no("many");
-          const match = { id: String(nextId++), lock: clean(m.lock, 12), game: makeGame() };
+          if (mega && [...matches.values()].filter((x) => x.mega).length >= MEGAS) return no("mega");
+          const match = { id: String(nextId++), lock: clean(m.lock, 12), mega, game: makeGame(mega) };
           match.game.useStore(shared); match.game.host(m, (clean(m.name, 8) || "ゲスト") + "の対戦", tell);
           matches.set(match.id, match); enter(p, match, m);
         } else if (m.type === "enter") {
