@@ -286,8 +286,11 @@ function damage(c, amount, team, who) {
   return true;
 }
 function hurtTurret(t, amount, team, who) { t.hp -= amount; spark(t, team, who); }
-function hurtTurrets(x, y, r, amount, team, who) {
-  for (const t of turrets) if (t.team !== team && Math.hypot(t.x - x, t.y - y) < r + 14) hurtTurret(t, amount, team, who);
+// ころがす攻撃（めんぼう・コロコロ）が届く高さか。段の上と下や、ジャンプ中の下の床には届かない
+const REACH_Z = 35;
+const sameHeight = (c, z, big = 0) => Math.abs(z - c.z) < REACH_Z + big;
+function hurtTurrets(x, y, r, amount, team, who, flat) {
+  for (const t of turrets) if (t.team !== team && (!flat || sameHeight(who, t.z)) && Math.hypot(t.x - x, t.y - y) < r + 14) hurtTurret(t, amount, team, who);
 }
 
 // 玉を1つ出す。向き(aim)と上下の角度(pitch)の方へ飛び、重力で落ちる
@@ -371,10 +374,10 @@ function weapon(c, held, moving) {
       const fx_ = c.x + Math.cos(c.aim) * 20, fy = c.y + Math.sin(c.aim) * 20;
       for (const k of a.wide) {
         const px = fx_ - Math.sin(c.aim) * k, py = fy + Math.cos(c.aim) * k;
-        if (!inWall(px, py)) paint(px, py, 15, c.team, c);
+        if (!inWall(px, py) && sameHeight(c, ground(px, py))) paint(px, py, 15, c.team, c);
       }
-      for (const o of all()) if (Math.hypot(o.x - fx_, o.y - fy) < a.touch + (o.big || 0)) o.team === c.team ? mend(o, 50 * DT, c) : damage(o, a.press * DT, c.team, c);
-      hurtTurrets(fx_, fy, a.touch - 14, a.press * DT, c.team, c);
+      for (const o of all()) if (sameHeight(c, o.z, o.big) && Math.hypot(o.x - fx_, o.y - fy) < a.touch + (o.big || 0)) o.team === c.team ? mend(o, 50 * DT, c) : damage(o, a.press * DT, c.team, c);
+      hurtTurrets(fx_, fy, a.touch - 14, a.press * DT, c.team, c, true);
     }
   } else if (a.kind === 2) {
     if (held && can(6)) c.charge = Math.min(1, c.charge + DT * a.speed * awake(c, "rate") * c.b.rate);
@@ -564,10 +567,12 @@ function move(c, dx, dy) {
 
 function rolling(c) {
   c.roll -= DT; c.held = false;
-  paint(c.x, c.y, 52, c.team);
+  const near = [0, 1, 2, 3, 4, 5].map((k) => [c.x + Math.cos(k * 1.047) * 34, c.y + Math.sin(k * 1.047) * 34]), flat = ([x, y]) => sameHeight(c, ground(x, y));
+  if (near.every(flat) && flat([c.x, c.y])) paint(c.x, c.y, 52, c.team);
+  else for (const p of [[c.x, c.y], ...near]) if (flat(p)) paint(...p, 20, c.team);   // 段のきわでは、同じ高さの所だけ塗る
   const back = c.back > 0 ? BACK.attack : 1;                   // ひくダメージに、覚醒の分は乗せない
-  for (const o of all()) if (o.team !== c.team && o.ran <= 0 && Math.hypot(o.x - c.x, o.y - c.y) < 46 + (o.big || 0) && damage(o, ROLL.dmg * back / Math.max(awake(c, "attack"), back), c.team, c)) { o.ran = ROLL.gap; fx.push(["splash", o.x | 0, o.y | 0, 40, c.team]); }
-  hurtTurrets(c.x, c.y, 30, 200 * DT, c.team, c);
+  for (const o of all()) if (o.team !== c.team && o.ran <= 0 && sameHeight(c, o.z, o.big) && Math.hypot(o.x - c.x, o.y - c.y) < 46 + (o.big || 0) && damage(o, ROLL.dmg * back / Math.max(awake(c, "attack"), back), c.team, c)) { o.ran = ROLL.gap; fx.push(["splash", o.x | 0, o.y | 0, 40, c.team]); }
+  hurtTurrets(c.x, c.y, 30, 200 * DT, c.team, c, true);
 }
 
 // ---- CPU の道さがし（26ピクセルの升目で、目的地までの歩数を数える）
