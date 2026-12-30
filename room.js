@@ -17,7 +17,7 @@ function clean(v) {
 }
 onmessage = ({ data: [id, kind, text] }) => {
   if (kind === "open") {
-    const player = game.connect((t) => postMessage([id, t]));
+    const player = game.connect((t) => postMessage([id, t]), () => { players.delete(id); postMessage([id, null]); });
     if (player) players.set(id, player); else postMessage([id, null]);
     return;
   }

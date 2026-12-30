@@ -41,7 +41,7 @@ server.on("upgrade", (req, socket, head) => {
   const player = game.connect((text) => {
     if (socket.writableLength > 2e6) return socket.destroy();   // 受け取れていない人は切る
     if (socket.writable) socket.write(frame(1, Buffer.from(text)));
-  });
+  }, () => socket.destroy());
   socket.on("error", () => socket.destroy());
   if (!player) return socket.end(frame(8, Buffer.from([0x03, 0xf5])));   // 1013：満員
   socket.on("close", () => player.leave());

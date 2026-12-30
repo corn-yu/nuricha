@@ -1779,6 +1779,7 @@ function sendInput() {
   spKey = jumpKey = subKey = false;
 }
 setInterval(sendInput, 66);
+setInterval(() => { if (place === "online") post("ping"); }, 20000);          // いることを知らせる。来なくなった人は、サーバーが部屋から外す
 
 // ---------- メニュー ----------
 function choices(id, title, items, first, pick, type) {

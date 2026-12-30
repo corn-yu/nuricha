@@ -30,7 +30,7 @@ export class Room extends DurableObject {
     if (req.headers.get("x-version") !== this.version) this.renew();
     const [browser, ws] = Object.values(new WebSocketPair());
     ws.accept();
-    const player = game.connect((text) => { try { ws.send(text); } catch { player?.leave(); } });
+    const player = game.connect((text) => { try { ws.send(text); } catch { player?.leave(); } }, () => { try { ws.close(4000, "quiet"); } catch {} });
     if (!player) ws.close(1013, "full");
     else {
       ws.addEventListener("message", (e) => player.message(e.data));
