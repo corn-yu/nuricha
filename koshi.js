@@ -3,6 +3,8 @@
 // 相手の陣地まで運べば勝ち。時間切れなら、いちばん遠くまで運べた方の勝ち（同じなら、広く塗った方）
 const R = 52, UP = 22;             // 台の半径と高さ
 const SPEED = 38, MORE = 9;        // 1人で押す速さと、1人ふえるごとに足す速さ
+const PUSHERS = 4;                 // 押す速さに数える人数。メガバトルで、これより多く乗っても速くならない
+const LONG = 2600 * 5408 / 3120;   // メガバトルの道は長い。みこしの速さは、ふつうの対戦と同じにする
 const HOLD = 7, HELP = 0.2;       // 1人で関門を壊すのにかかる秒数と、1人ふえるごとに速くなる割合
 const WAIT = 5, BACK = 16;         // だれも乗らないと、WAIT 秒後から真ん中へもどる
 
@@ -25,14 +27,14 @@ module.exports = ({ Stage, slots, fx, ratio, ground, shift }) => {
   k.tick = (dt) => {
     const riders = slots.filter(k.rides), a = riders.filter((c) => c.team === 1).length, b = riders.length - a, now = a && b ? 3 : a ? 1 : b ? 2 : 0;
     if (now !== who && (now === 1 || now === 2)) fx(["kgo", now]);
-    who = now; n = Math.max(a, b);
+    who = now; n = Math.min(PUSHERS, Math.max(a, b));
     for (const c of riders) c.did.ride += dt;
     let v = 0; stuck = false;
     if (who === 1 || who === 2) {
       idle = 0;
       const go = who === 1 ? 1 : -1, mine = gates[who - 1], i = mine.findIndex((v) => v < 1), wall = i < 0 ? 1 : Stage.GATES[i];
       stuck = i >= 0 && far() * go >= wall - 1e-6;
-      if (!stuck) { v = (SPEED + MORE * (n - 1)) * road.long / 2600 * go; if (i >= 0) v = go * Math.min(Math.abs(v), (wall - far() * go) * half() / dt); }   // 関門を通りこさない
+      if (!stuck) { v = (SPEED + MORE * (n - 1)) * road.long / (Stage.mega ? LONG : 2600) * go; if (i >= 0) v = go * Math.min(Math.abs(v), (wall - far() * go) * half() / dt); }   // 関門を通りこさない
       else if ((mine[i] += dt / HOLD * (1 + HELP * (n - 1))) >= 1) { mine[i] = 1; fx(["kgate", who, i]); }
     }
     else if (who === 3) idle = 0;

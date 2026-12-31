@@ -296,6 +296,7 @@
     <div class="box field"><div class="note" id="levels-note"></div><div id="levels" class="choices"></div></div>
     <label class="box" id="lockbox"><div class="note"><b>鍵</b>かけると、鍵を知っている人だけが入れます</div><input id="lock" maxlength="12" autocomplete="off" placeholder="鍵なし"></label>
     <div class="box field wide rule"><div class="note" id="rules-note"></div><div id="rules" class="choices"></div></div>
+    <div class="box field wide rule"><div class="note" id="sizes-note"></div><div id="sizes" class="choices"></div></div>
     <div class="box field wide rule"><div class="note" id="stages-note"></div><div id="stages" class="choices"></div></div>
     <div class="box wide keys"><div class="note"><b>そうさ</b></div><div id="help">
       <div><span>移動</span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></div><div><span>見回す</span><kbd>マウス</kbd></div>
@@ -966,12 +967,13 @@ function connect() {
       if (m.slot >= 0) yaw = m.slot < HALF ? 0 : Math.PI;
     } else if (m.type === "room") {
       const news = !joined, boss = m.host && !match?.host; match = m; joined = true;
-      if (boss) { rule = m.mode === 1 ? rule : m.mode; stageNo = m.stage; level = m.level; drawRules(); }
+      if (boss) { if (m.mode !== 1) { rule = baseOf(m.mode); big = +(m.mode > 3); } stageNo = m.stage; level = m.level; drawRules(); }
       if (news) { lastInput = ""; go("battle"); }
       setMode(m.mode);
     } else if (m.type === "rooms") { rooms = m.rooms; drawRooms(); }
     else if (m.type === "no") { $("joinnote").textContent = $("hubnote").textContent = NO[m.why] || ""; if (screen === "make") go("hub", true); }
     else if (m.type === "grid") {
+      floorOwner = Uint8Array.from(m.grid, Number);
       for (let i = 0; i < m.grid.length; i++) if (m.grid[i] !== "0") {
         ictx.fillStyle = COLOR[+m.grid[i]];
         ictx.fillRect(i % (W / CELL) * CELL, (i / (W / CELL) | 0) * CELL, CELL, CELL);
@@ -979,10 +981,10 @@ function connect() {
       inkAll();
     } else if (m.type === "reset") {
       offer = null;
-      run = 0; resize(!!m.mega); soot(m.tower ? 3 - m.tower : 0); buildStage(m.stage); look = -0.35; killer = ""; $("feed").textContent = "";
+      run = 0; resize(!!m.mega); soot(m.tower ? 3 - m.tower : 0); buildStage(m.stage); floorOwner = new Uint8Array(W * H / CELL / CELL); look = -0.35; killer = ""; $("feed").textContent = "";
       if (me.slot >= 0) yaw = me.slot < HALF ? 0 : Math.PI;
     } else if (m.type === "paint") {
-      for (const [x, y, r, t] of m.ops) { ictx.fillStyle = COLOR[t]; ictx.beginPath(); ictx.arc(x, y, r, 0, 7); ictx.fill(); touch(x, y, r); }
+      for (const [x, y, r, t] of m.ops) { ictx.fillStyle = COLOR[t]; ictx.beginPath(); ictx.arc(x, y, r, 0, 7); ictx.fill(); touch(x, y, r); ownFloor(x, y, r, t); }
     } else if (m.type === "me") {
       gotBag(m);
       drawShop();
@@ -1142,11 +1144,15 @@ function emit(pool, o, color, light = 0) {
   const i = pool.at; pool.at = (i + 1) % pool.n; o.life = o.max; o.off = false; pool.list[i] = o;
   hue.set(color); light > 0 ? hue.lerp(white, light) : light < 0 && hue.lerp(navy, -light); if (pool !== splat) hue.multiplyScalar(1.35); pool.m.setColorAt(i, hue); pool.m.instanceColor.needsUpdate = true; pool.busy = true;
 }
+// 床の色の表（サーバーと同じ升目）
+let floorOwner = new Uint8Array(W * H / CELL / CELL);
+const floorAt = (x, y) => (y / CELL | 0) * (W / CELL) + (x / CELL | 0);
+function ownFloor(x, y, r, t) { for (let cy = Math.max(0, (y - r) / CELL | 0); cy <= Math.min(H / CELL - 1, (y + r) / CELL | 0); cy++) for (let cx = Math.max(0, (x - r) / CELL | 0); cx <= Math.min(W / CELL - 1, (x + r) / CELL | 0); cx++) if (Math.hypot(cx * CELL + 4 - x, cy * CELL + 4 - y) <= r) floorOwner[cy * (W / CELL) + cx] = t; }
 const sprayAt = new THREE.Vector3(), nearby = (x, y, z) => { const d = camera.position.distanceTo(sprayAt.set(x, y, z)); return d < 500 ? 1 : d < 1000 ? 0.5 : d < 1500 ? 0.25 : 0; };
 const shadeOf = () => { const r = Math.random(); return r < 0.15 ? 0.34 : r < 0.4 ? 0.15 : r > 0.85 ? -0.14 : 0; };
 // n つぶを上と外へはね上げる。大きなかたまり少しと、細かいつぶたくさん。ときどき、同じ方へ大小がつらなって、糸を引く
 function spray(x, y, z, color, n, speed, ax = 0, az = 0) {
-  n = Math.round(n * nearby(x, y, z) + Math.random() * 0.5);
+  n = Math.floor(n * 0.4 * nearby(x, y, z) + Math.random());                 // 多すぎると見づらいので、ひかえめに
   while (n > 0) {
     const a = Math.random() * Math.PI * 2, out = speed * (0.3 + Math.random() * 0.8), up = speed * (0.6 + Math.random() * 1.2), string = n > 3 && Math.random() < 0.4 ? 4 : 1, light = shadeOf(), big = Math.random() < 0.16 ? 1.7 : 1, life = 0.32 + Math.random() * 0.28;
     for (let i = 0; i < string; i++, n--) {
@@ -1162,13 +1168,18 @@ function dripAt(x, y, z, color) {
   const big = Math.random(), r = big < 0.12 ? 2.6 : big < 0.4 ? 1.8 : 1.1; emit(drop, { x, y, z, vx: 0, vy: -10, vz: 0, r, fall: color, max: Math.sqrt(2 * h / Stage.DRIP) + 0.02 }, color, shadeOf());
 }
 // 床に着いた水。水あとが広がり、大きければ王冠のように立ち上がる
-function ripple(x, y, z, color, r) {
+function ripple(x, y, z, color, r, real) {
   if (!nearby(x, y, z)) return;
+  if (real) { late.push({ x, y, z, color, r, team: real, t: 0.25 }); return; }
   emit(splat, { x, y, z, r, turn: Math.random() * 7, max: 0.28 + Math.min(0.3, r * 0.008) }, color, 0.05);
   if (r > 12) emit(crown, { x, y, z, r: r * 0.55, turn: Math.random() * 7, tall: 5 + r * 0.42, max: 0.26 + Math.min(0.14, r * 0.003) }, color, 0.12);
 }
+// 塗られた知らせは少しおくれて届くので、0.25秒まで待つ。塗られなかった所には何も出さない（塗れたように見えて消えるのをふせぐ）
+let late = [];
+function lateRipples(dt) { late = late.filter((o) => { if (floorOwner[floorAt(o.x + W / 2, o.z + H / 2)] === o.team) { ripple(o.x, o.y, o.z, o.color, o.r); return false; } return (o.t -= dt) > 0; }); }
 const dropM = new THREE.Matrix4(), dropQ = new THREE.Quaternion(), dropV = new THREE.Vector3(), dropS = new THREE.Vector3(), dropP = new THREE.Vector3(), upward = new THREE.Vector3(0, 1, 0);
 function moveSpray(dt) {
+  lateRipples(dt);
   const each = (pool, draw) => {
     if (!pool.busy) return; let alive = false;
     pool.list.forEach((o, i) => { if (o.off) return; o.life -= dt; if (o.life <= 0) { o.off = true; dropM.makeScale(0, 0, 0); if (o.fall) landing.push(o); } else { alive = true; draw(o, 1 - o.life / o.max); } pool.m.setMatrixAt(i, dropM); });
@@ -1181,7 +1192,7 @@ function moveSpray(dt) {
   });
   each(crown, (o, f) => { const w = o.r * (0.45 + 0.75 * Math.sqrt(f)); dropM.compose(dropP.set(o.x, o.y + 0.5, o.z), dropQ.setFromAxisAngle(upward, o.turn), dropS.set(w, o.tall * Math.sin(Math.PI * Math.min(1, f * 0.9 + 0.1)) + 0.01, w)); });
   each(splat, (o, f) => { const w = o.r * Math.min(1, 0.35 + f * 3.2); dropM.compose(dropP.set(o.x, o.y + 1, o.z), dropQ.setFromAxisAngle(upward, o.turn), dropS.set(w, w * 0.8 * (1 - f) + 0.01, w)); });
-  for (const o of landing) { const y = ground(o.x + W / 2, o.z + H / 2); ripple(o.x, y, o.z, o.fall, 5 + o.r * 2.6); if (o.r > 1.5) spray(o.x, y + 1, o.z, o.fall, o.r, 45); }
+  for (const o of landing) { const y = ground(o.x + W / 2, o.z + H / 2); ripple(o.x, y, o.z, o.fall, 4 + o.r * 1.5, o.fall === COLOR[1] ? 1 : 2); if (o.r > 1.5) spray(o.x, y + 1, o.z, o.fall, o.r, 45); }
 }
 // 消えた弾が、どこに当たったか。最後に見えた所から、進んでいた方へさがす
 function landed(f, s) {
@@ -1195,7 +1206,7 @@ function landed(f, s) {
   }
   const x = p.x + W / 2, y = p.z + H / 2, big = f.size > 12, on = Stage.onFloor(x, y) && p.y < ground(x, y) + 8;
   spray(p.x, p.y + 2, p.z, COLOR[f.team], 4 + f.size * 0.9, big ? 190 : 95 + f.size * 6, f.v.x * 0.12, f.v.z * 0.12);
-  if (on) ripple(p.x, ground(x, y), p.z, COLOR[f.team], big ? 60 : 9 + f.size * 1.6);
+  if (on) ripple(p.x, ground(x, y), p.z, COLOR[f.team], big ? 60 : 9 + f.size * 1.6, f.team);
 }
 // たおした場所に、光の柱・広がる輪・色とりどりの粒を出す。big は自分がたおしたとき
 const pillarGeo = new THREE.CylinderGeometry(1, 1, 1, 20, 1, true).translate(0, 0.5, 0), waveGeo = new THREE.RingGeometry(0.8, 1, 48).rotateX(-Math.PI / 2);
@@ -1348,7 +1359,7 @@ function effect([kind, a, b, c, d, t, u, v]) {
   else if (kind === "beam") {
     const from = new THREE.Vector3(X(a), c, Z(b)), to = new THREE.Vector3(X(d), u, Z(t));
     const len = from.distanceTo(to) || 1, at = new THREE.Vector3();
-    for (let i = 0; i < len; i += 6) { at.lerpVectors(from, to, (i + Math.random() * 6) / len); dripAt(at.x + (Math.random() - 0.5) * 16, at.y, at.z + (Math.random() - 0.5) * 16, COLOR[v]); }   // ストローの線からも、しぶきが落ちる
+    for (let i = 0; i < len; i += 16) { at.lerpVectors(from, to, (i + Math.random() * 16) / len); dripAt(at.x + (Math.random() - 0.5) * 16, at.y, at.z + (Math.random() - 0.5) * 16, COLOR[v]); }   // ストローの線からも、しぶきが落ちる
     spray(from.x, from.y, from.z, COLOR[v], 8, 90); spray(to.x, to.y, to.z, COLOR[v], 14, 130);
     const m = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, len, 8), glow(COLOR[v]));
     m.position.lerpVectors(from, to, 0.5);
@@ -1399,14 +1410,14 @@ function fall(start, v, g, step = 0.02, hold = 0) {           // hold＝まっ�
 function updateShots(s, now) {
   if (s !== seen) {
     const gap = seen ? seen.time - s.time : 0, ids = new Set();
-    for (const [id, x, y, z, size, team, disc] of s.shots) {
+    for (const [id, x, y, z, size, team, disc, dry] of s.shots) {
       ids.add(id);
       let f = flying.get(id);
       const fresh = !f;
       if (fresh) { f = spare.pop() || makeShot(); f.v.set(0, 0, 0); f.last = new THREE.Vector3(X(x), z, Z(y)); f.born = s.time; spray(X(x), z, Z(y), COLOR[team], 2.5, 60); f.root.visible = true; flying.set(id, f); heard(size > 12 ? "cannon" : size > 8 ? "lob" : size < 6 ? "flick" : "shot", x, y, 0.8, 0.04); }
       const next = new THREE.Vector3(X(x), z, Z(y));
       if (!fresh && gap > 0.01) f.v.copy(next).sub(f.at).divideScalar(gap);
-      f.at.copy(next); f.size = size; f.team = team; f.disc = disc;
+      f.at.copy(next); f.size = size; f.team = team; f.disc = disc; f.dry = dry;
       f.core.material = shotMats[team]; f.tail.material = tailMats[team]; if (disc) f.core.scale.set(size * 1.9, size * 0.4, size * 1.9); else f.core.scale.setScalar(size * 1.1);
       const sp = f.v.length();
       f.tail.visible = sp > 1;
@@ -1420,9 +1431,9 @@ function updateShots(s, now) {
   }
   const ahead = Math.min(0.12, now - seenAt);
   for (const f of flying.values()) { f.root.position.copy(f.at).addScaledVector(f.v, ahead); 
-    const p = f.root.position, sp = f.v.length(); if (sp < 30) { f.last = null; continue; }   // 飛んだ道すじに、すきまなくしずくをこぼす
+    const p = f.root.position, sp = f.v.length(); if (sp < 30 || f.dry) { f.last = null; continue; }   // 飛んだ道すじに、ところどころしずくをこぼす
     if (!f.last || f.last.distanceTo(p) > 200) f.last = p.clone();
-    for (let far = f.last.distanceTo(p); far > 13; far = f.last.distanceTo(p)) { f.last.lerp(p, 13 / far); dripAt(f.last.x + (Math.random() - 0.5) * f.size, f.last.y, f.last.z + (Math.random() - 0.5) * f.size, COLOR[f.team]); }
+    for (let far = f.last.distanceTo(p); far > 42; far = f.last.distanceTo(p)) { f.last.lerp(p, 42 / far); dripAt(f.last.x + (Math.random() - 0.5) * 6, f.last.y, f.last.z + (Math.random() - 0.5) * 6, COLOR[f.team]); }
   }
   // 近くに落ちてくる敵の大きな弾だけ、落ちる場所を赤い輪で知らせる
   markPool([...flying.values()].filter((f) => f.mark), (o, f) => {
@@ -1795,24 +1806,27 @@ function choices(id, title, items, first, pick, type) {
     $(id).appendChild(b);
   });
 }
-let stageNo = -1, teamNo = 0, level = 1, rule = 0;        // rule＝対戦のルール（0 ぬりあい / 2 おだんごあつめ / 3 コーンみこし / 4 メガバトル）
+let stageNo = -1, teamNo = 0, level = 1, rule = 0, big = 0;   // rule＝対戦のルール（0 ぬりあい / 2 おだんごあつめ / 3 コーンみこし）、big＝1ならメガバトル
+const MEGA = { 0: 4, 2: 5, 3: 6 }, baseOf = (v) => ({ 4: 0, 5: 2, 6: 3 })[v] ?? v, modeNow = () => (kind === 1 ? 1 : big ? MEGA[rule] : rule);   // 部屋に送る番号。4〜6＝メガバトルの ぬりあい・おだんごあつめ・コーンみこし
 let kind = 0;                                                   // ホームのどちらから来たか（0 対戦 / 1 塔）
-const RULE = { 0: "ぬりあい", 1: "ぬりぬりタワー", 2: "おだんごあつめ", 3: "コーンみこし", 4: "メガバトル" }, LEVEL = ["よわい", "ふつう", "つよい"];
+const RULE = { 0: "ぬりあい", 1: "ぬりぬりタワー", 2: "おだんごあつめ", 3: "コーンみこし", 4: "メガバトル・ぬりあい", 5: "メガバトル・おだんごあつめ", 6: "メガバトル・コーンみこし" }, LEVEL = ["よわい", "ふつう", "つよい"];
 const NO = { gone: "その対戦は、もうなくなっています", lock: "鍵がちがいます", wait: "少し待ってから、もう一度ためしてね", full: "満員です", mega: "今はメガバトルがいっぱいです。だれかのメガバトルに参加してね", many: "今は対戦がいっぱいです。だれかの対戦に参加してね" };
 // 立てた人がルールを変えたら、みんなに知らせる
-const change = () => { if (match?.host) post("set", { mode: kind === 1 || match.mode === 1 ? 1 : rule, stage: stageNo, level }); };
+const change = () => { if (match?.host) post("set", { mode: match.mode === 1 ? 1 : modeNow(), stage: stageNo, level }); };
 function setMode(v) {
   const boss = screen === "make" || !!match?.host, here = screen === "battle";
   for (const id of ["stages", "stages-note", "rules", "rules-note"]) $(id).hidden = !boss || v === 1;
+  for (const id of ["sizes", "sizes-note"]) $(id).hidden = screen !== "make" || v === 1;   // 人数は、立てたあとは変えられない
   for (const id of ["levels", "levels-note"]) $(id).hidden = !boss;
   for (const id of ["teams", "teams-note"]) $(id).hidden = !here || v === 1;
   for (const id of ["weapons", "weapons-note", "kits", "kits-note"]) $(id).hidden = !here;
   $("lockbox").hidden = here;
-  $("modes-note").textContent = ["4人対4人。4分で広く塗った方の勝ち。", "1〜4人で協力。部屋を選び、すすのおばけをたおして10階を目指そう。", "おだんごを拾って、自分の陣地へ運ぼう。先に90こ運ぶか、時間切れのときに多い方の勝ち。やられると全部落とす。",
-    "真ん中のみこしに自分のチームだけが乗ると、相手の陣地へ進む。とちゅうの関門は、乗ったままこわそう。着いたら勝ち、時間切れなら遠くまで運んだ方の勝ち。", "10人対10人の大乱戦。ステージの広さは3倍、時間は7分。広く塗った方の勝ち。"][v];
+  $("modes-note").textContent = (v > 3 ? "10人対10人の大乱戦。ステージの広さは3倍、時間は7分。" : "") + [v > 3 ? "広く塗った方の勝ち。" : "4人対4人。4分で広く塗った方の勝ち。", "1〜4人で協力。部屋を選び、すすのおばけをたおして10階を目指そう。", "おだんごを拾って、自分の陣地へ運ぼう。先に90こ運ぶか、時間切れのときに多い方の勝ち。やられると全部落とす。",
+    "真ん中のみこしに自分のチームだけが乗ると、相手の陣地へ進む。とちゅうの関門は、乗ったままこわそう。着いたら勝ち、時間切れなら遠くまで運んだ方の勝ち。"][baseOf(v)];
 }
 function drawRules() {
-choices("rules", "ルール", [["ぬりあい", "広く塗った方の勝ち", 0], ["おだんごあつめ", "たくさん運んだ方の勝ち", 2], ["コーンみこし", "みこしを運んだ方の勝ち", 3], ["メガバトル", "10対10・広さ3倍・7分", 4]].filter((x) => !match || match.mode === 1 || (x[2] === 4) === (match.mode === 4)), rule, (v) => { rule = v; setMode(v); change(); });
+choices("rules", "ルール", [["ぬりあい", "広く塗った方の勝ち", 0], ["おだんごあつめ", "たくさん運んだ方の勝ち", 2], ["コーンみこし", "みこしを運んだ方の勝ち", 3]], rule, (v) => { rule = v; setMode(modeNow()); change(); });
+choices("sizes", "人数", [["4対4", "ふつうの対戦。4分", 0], ["メガバトル 10対10", "広さ3倍・7分。どのルールでも遊べる", 1]], big, (v) => { big = v; setMode(modeNow()); });
 choices("stages", "ステージ", [["おまかせ", "毎回ちがうステージ", -1], ...Stage.list.slice(0, Stage.battle).map((x, i) => [x.name, x.note, i])], stageNo, (v) => { stageNo = v; change(); });
 choices("levels", "相手の強さ", [["よわい", "ねらいがあまく、動きがゆっくり", 0], ["ふつう", "ちょうどいい強さ", 1], ["つよい", "動きを読んで撃ってくる。タワーでは、もらえるポイントが1.4倍", 2]], level,
   (v) => { level = v; change(); });
@@ -1839,7 +1853,7 @@ function drawWeapons() {
 drawWeapons();
 // 画面の切りかえ。試合中と結果の間は、どれも出さない
 function show(free) { for (const id of ["home", "shop", "move", "friends", "hub", "join"]) $(id).hidden = !free || screen !== id; $("menu").hidden = !free || (screen !== "battle" && screen !== "make"); }
-function go(to, keep) { screen = to; $("note").textContent = ""; if (!keep) $("joinnote").textContent = $("hubnote").textContent = ""; if (to === "join") drawRooms(); if (to === "make") drawRules(); if (to === "make" || to === "battle") setMode(match ? match.mode : kind === 1 ? 1 : rule); show(true); drawShop(); }
+function go(to, keep) { screen = to; $("note").textContent = ""; if (!keep) $("joinnote").textContent = $("hubnote").textContent = ""; if (to === "join") drawRooms(); if (to === "make") drawRules(); if (to === "make" || to === "battle") setMode(match ? match.mode : modeNow()); show(true); drawShop(); }
 { const [m, c] = document.querySelectorAll("#beam svg"); document.querySelector(".logo").prepend(m.cloneNode(true)); document.querySelector(".logo").append(c.cloneNode(true)); }
 const hub = (v) => { kind = v; $("hubtitle").textContent = v ? "ぬりぬりタワー" : "戦いに行く"; $("tomake").replaceChildren(v ? "部屋を立てる" : "対戦を立てる", make("small", v ? "CPUの強さを決めて始める" : "ルールを決めて、友達やCPUと戦う")); $("tojoin").replaceChildren(v ? "部屋に参加" : "対戦に参加", make("small", v ? "みんなの部屋から選ぶ" : "みんなが立てた対戦から選ぶ")); go("hub"); };
 $("tobattle").onclick = () => hub(0); $("totower").onclick = () => hub(1); $("hubback").onclick = () => go("home"); $("tomake").onclick = () => go("make"); $("tojoin").onclick = () => go("join"); $("joinback").onclick = () => go("hub"); $("toshop").onclick = () => go("shop"); $("shopback").onclick = () => go("home");
@@ -1954,7 +1968,7 @@ function drawShop() {
 }
 
 $("go").onclick = () => {
-  if (screen === "make") { post("make", { mode: kind === 1 ? 1 : rule, stage: stageNo, level, lock: $("lock").value, ...mine() }); return; }
+  if (screen === "make") { post("make", { mode: modeNow(), stage: stageNo, level, lock: $("lock").value, ...mine() }); return; }
   if (match) post(match.host ? "go" : "start", match.host ? {} : { ready: !match.ready });
 };
 // 部屋で待っている間の、題名・人の一覧・ボタン
@@ -2053,7 +2067,7 @@ function introScene(s, before, mine) {
   const parts = [$("ititle"), ...document.querySelectorAll(".iside"), $("ivs")];
   if (step === 4) {
     $("intro").hidden = false; num.textContent = "";
-    $("ititle").firstChild.textContent = Stage.current.name;
+    $("ititle").firstChild.textContent = (HALF > 4 && (s.koshi || s.dango) ? "メガバトル・" : "") + Stage.current.name;
     $("ititle").lastChild.textContent = s.koshi ? "コーンみこし：みこしに乗って、相手の陣地まで運べ！" : s.dango ? "おだんごあつめ：拾って、自分の陣地へ運べ！" : HALF > 4 ? "メガバトル：10対10、7分間！ 広く塗った方の勝ち！" : "ぬりあい：広く塗った方の勝ち！";
     $("intro").classList.toggle("mega", HALF > 4);
     document.querySelectorAll(".iside").forEach((side, t) => {
