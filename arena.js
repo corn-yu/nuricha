@@ -185,7 +185,7 @@ function forget(key) { if (key && ![...clients.values()].some((c) => c.key === k
 
 // ---- 塔（協力モード）。敵やお題は tower.js ----
 const tower = makeTower({
-  slots, foes, DT, W, H, SP_NEED, rand, Stage, HALL: Stage.battle, prepare, respawn, ground, inWall, blocked, solve, under, ratio,
+  slots, foes, DT, W, H, SP_NEED, rand, Stage, colorAt: (x, y) => ownerAt(x, y), HALL: Stage.battle, prepare, respawn, ground, inWall, blocked, solve, under, ratio,
   get time() { return time; }, set time(v) { time = v; }, get fx() { return fx; }, get falls() { return falls; },
   route: (x, y) => route(x, y), follow: (c, m) => follow(c, m), move: (...a) => move(...a), shoot: (...a) => shoot(...a), paint: (...a) => paint(...a),
   kind: (c) => armOf(c).kind, damage: (...a) => damage(...a), explode: (...a) => explode(...a), fullHp: (c) => fullHp(c),
@@ -210,7 +210,7 @@ function climb() {
   for (const p of clients.values()) p.ready = false;
   dango.stop(); koshi.stop(); intro = 0; event = null; eventTimes = []; result = null; state = "play";
   slots.forEach((c) => { c.did = deeds(); });
-  tower.begin(side, level);
+  cast(); tower.begin(side, level);
 }
 // ---- おだんごあつめ（対戦のもう1つのルール）。中身は dango.js ----
 const dango = makeDango({ W, H, Stage, BASE, slots, rand, ratio, ground, fx: (e) => fx.push(e), reach: (x, y) => homeRoute[1]?.[navAt(x, y)] >= 0 && !inPond(x, y) });
@@ -313,6 +313,7 @@ function damage(c, amount, team, who) {
   if (c.roll > 0) amount *= ROLL.guard;
   c.hp -= amount * (c.b.guard || 1) * (c.back > 0 ? BACK.guard : 1) * (who ? who.b.attack * Math.max(awake(who, "attack"), who.back > 0 ? BACK.attack : 1) : 1);
   spark(c, team, who); c.hurtBy = who; c.hurtAt = tick;
+  if (tower.on) tower.struck(c, who);
   if (c.hp <= 0 && c.foe) tower.felled(c, who);
   else if (c.hp <= 0) {
     c.dead = tower.on ? 3 : DOWN; if (tower.on) tower.down(c); add(c, "down", 1);
@@ -343,6 +344,7 @@ function hurtTurrets(x, y, r, amount, team, who, flat) {
 
 // 玉を1つ出す。向き(aim)と上下の角度(pitch)の方へ飛び、重力で落ちる
 function shoot(c, o, by) {
+  if (tower.on && by && !by.foe) o = tower.fit(o, by);
   const a = c.aim + rand(-o.spread, o.spread), sp = o.v * rand(0.97, 1.03), flat = Math.cos(c.pitch) * sp;
   shots.push({ id: shotId++, x: c.x, y: c.y, z: c.z + 18, vx: Math.cos(a) * flat, vy: Math.sin(a) * flat, vz: Math.sin(c.pitch) * sp, g: o.g,
     dmg: o.dmg, paint: o.paint, trail: o.trail || 0, t: 0, blast: o.blast || 0, splash: !!o.splash, bounce: !!o.bounce, split: o.split || 0, hold: o.hold || 0, back: o.back, home: o.home || 0, burst: o.burst || 0, size: o.size,
@@ -427,8 +429,8 @@ function weapon(c, held, moving) {
   if (c.dive) { c.charge = 0; return; }
   const free = eventIs("rain");                                // エネルギーの雨のあいだは使いほうだい
   const can = (cost) => c.cool <= 0 && (free || c.tea >= cost / tank(c));
-  const use = (cost, cool) => { if (!free) c.tea -= cost / tank(c); c.cool = cool; };
   const a = armOf(c);
+  const use = (cost, cool) => { if (!free) c.tea -= cost / tank(c); c.cool = cool; if (tower.on) tower.fired(c, a); };
   const spray = () => { for (const k of a.fan) shoot({ ...c, aim: c.aim + k }, { ...a, ...a.ball, splash: a.kind === 3 }, c); };
   if (a.kind === 0 || a.kind === 3) {
     if (a.spin) c.wind = clamp((c.wind || 0) + (held && c.tea > 2 ? DT / a.spin : -DT * 2), 0, 1);
@@ -778,9 +780,9 @@ function pickGoal(c, f, s) {
 function look(c, m, f, s, range) {
   const sight = Math.max(range + 70, 300) * mix(0.8, 1.35, s);
   let foe = null, top = Infinity; m.foes = m.pals = 0;
-  for (const o of slots) {
-    if (o === c || o.dead > 0) continue;
-    const d = Math.hypot(o.x - c.x, o.y - c.y);
+  for (const o of all()) {
+    if (o === c || o.dead > 0 || o.hp <= 0) continue;
+    const d = Math.hypot(o.x - c.x, o.y - c.y) - (o.big || 0);
     if (o.team === c.team) { if (d < 300) m.pals++; continue; }
     if (d > sight || (o.dive && under(o) === o.team && d > 45)) continue;
     const front = Math.abs(turnTo(c.aim, Math.atan2(o.y - c.y, o.x - c.x))) < 1.15;
@@ -822,6 +824,7 @@ function cpu(c) {
   // ---- どこへ行くか
   c.think -= DT;
   let bring = null, job = false;
+  if (tower.on) { if (c.think <= 0 || !c.goal) { const p = tower.errand(c) || [c.x, c.y]; c.goal = { x: p[0], y: p[1] }; c.route = route(p[0], p[1]); c.think = 1.2; } }
   if (dango.on && !(MEGA && c.i > 6 && !c.hold)) {              // おだんごあつめ：拾いに行くか、陣地へ運ぶか。メガバトルでは3人が、拾わずに戦って塗る
     const want = dango.want(c, time);
     if (want === "home") { bring = homeRoute[c.team]; c.goal = BASE[c.team]; c.route = bring; c.wanted = 0; }
@@ -833,7 +836,7 @@ function cpu(c) {
     let rank = 0; for (const o of slots) if (o !== c && o.team === c.team && (o.player ? o.i < c.i : Stage.FOLKS[o.folk].push > f.push)) rank++;
     if (rank < PUSH || (koshi.danger(c.team) > 0.3 && rank < PUSH + 4) || (rank === PUSH && !slots.some((o) => o !== c && o.team === c.team && koshi.rides(o)))) { c.goal = { x: koshi.x, y: koshi.y }; bring = c.route = toKoshi(); c.think = 1; job = true; }
   }
-  if (!bring && !foe && f.pal > m.shy && !m.flee) {             // なかま思い：近くのなかまについて行く
+  if (!tower.on && !bring && !foe && f.pal > m.shy && !m.flee) {             // なかま思い：近くのなかまについて行く
     if (c.think <= 0 || !c.goal) {
       let pal = null, best = MEGA ? 900 : 1100;
       for (const o of slots) if (o !== c && o.team === c.team && o.dead <= 0 && !o.air && !Stage.atHome(o.team, o.x, o.y)) { const d = Math.hypot(o.x - c.x, o.y - c.y) * (o.player ? 0.6 : 1); if (d < best) { best = d; pal = o; } }
@@ -842,7 +845,7 @@ function cpu(c) {
   }
   if (!bring && !foe && m.last && m.lost > 0 && !m.flee && f.bold > 0.5 && Math.hypot(m.last.x - c.x, m.last.y - c.y) > 40) { if (!m.hunt) { m.hunt = true; c.goal = m.last; c.route = route(m.last.x, m.last.y); c.think = 2; } }   // 見失った所を、見に行く
   else if (m.hunt && !foe) { m.hunt = false; if (!bring) c.think = 0; }
-  if (!bring && (c.think <= 0 || !c.goal || Math.hypot(c.goal.x - c.x, c.goal.y - c.y) < 34)) {
+  if (!tower.on && !bring && (c.think <= 0 || !c.goal || Math.hypot(c.goal.x - c.x, c.goal.y - c.y) < 34)) {
     c.think = rand(5, 9); c.goal = pickGoal(c, f, s); c.route = route(c.goal.x, c.goal.y);
     if (!foe && Math.random() < (1 - s) * 0.45 * f.lazy) m.pause = rand(0.3, 1.1);   // 次はどこへ行こうかな、と立ちどまる
   }
@@ -867,7 +870,7 @@ function cpu(c) {
     if (d > 8) { dx = mx / d * 0.5; dy = my / d * 0.5; }
   } else if (back) {                                           // にげる・ためる：自分の色にもぐって休む
     swim = on;
-    if (foe && foeD < range + 160 || !on) { way(homeRoute[c.team]); if (foe && foeD < 90 && !dx && !dy) toward(2 * c.x - foe.x, 2 * c.y - foe.y); }
+    if (foe && foeD < range + 160 || !on) { if (tower.on) { if (foe) toward(2 * c.x - foe.x, 2 * c.y - foe.y); else way(c.route); } else way(homeRoute[c.team]); if (foe && foeD < 90 && !dx && !dy) toward(2 * c.x - foe.x, 2 * c.y - foe.y); }
     else still = true;
   } else if (foe && !(bring && (c.hold || foeD > range * 0.7))) {
     if (m.hide > 0 && on && foeD > range * 0.6) { swim = still = true; }   // 待ちぶせ：もぐったまま、近くに来るまで待つ
@@ -1096,7 +1099,7 @@ function snapshot() {
         +(c.gauge / SP_NEED).toFixed(2), c.roll > 0 ? 1 : 0, Math.round(c.z), +c.pitch.toFixed(2),
         c.streak, p && p.ready ? 1 + p.mode : 0, Math.round(fullHp(c)), c.kit, Math.round(c.tea * tank(c)), Math.ceil(calmLeft(c)), Math.ceil(c.back), Math.round(100 * tank(c)), c.folk];
     }),
-    shots: shots.map((s) => [s.id, Math.round(s.x), Math.round(s.y), Math.round(s.z), s.size, s.team, ...(s.back !== undefined ? [1] : s.trail ? [] : s.sub !== undefined ? [0, 1, s.sub] : [0, 1])]),
+    shots: shots.map((s) => [s.id, Math.round(s.x), Math.round(s.y), Math.round(s.z), s.size, s.team, ...(s.back !== undefined ? [1] : s.trail ? [] : s.sub !== undefined ? [0, 1, s.sub] : [0, 1])]).concat(tower.on ? tower.orbs() : []),
     turrets: turrets.map((t) => [Math.round(t.x), Math.round(t.y), +t.aim.toFixed(2), Math.round(t.z), +Math.max(0, t.hp / MACHINE).toFixed(2)]),
     gear: gear.map((o) => [o.kit, Math.round(o.x), Math.round(o.y), Math.round(o.z), o.team, +o.t.toFixed(1), ...(o.kit === 7 || o.kit === 10 ? [+o.aim.toFixed(2)] : []), ...(o.kit === 7 ? [+(o.hp / SUBS[7].hp).toFixed(2)] : [])]),
     tower: tower.view(), dango: dango.view(), koshi: koshi.view(),
@@ -1279,21 +1282,24 @@ const KIND = [
   { hp: 220, speed: 0.42, bite: 26, big: 14 },                 // 2 でかすす：近づくと地面をたたく
   { hp: 24, speed: 0.95, bite: 0, big: 0 },                    // 3 ばくだんすす：そばで爆発する
   { hp: 480, speed: 0, bite: 0, big: 16 },                     // 4 すすの巣：すすっこを生む
-  { hp: 1900, speed: 0.32, bite: 30, big: 36 },                // 5 大すす（5階のボス）
+  { hp: 3000, speed: 0.36, bite: 30, big: 36 },                // 5 大すす（5階のボス）
   { hp: 3300, speed: 0.36, bite: 34, big: 42 },                // 6 すすの王さま（10階のボス）
 ];
 const HARD = [{ hp: 0.7, dmg: 0.6, pay: 0.7 }, { hp: 1, dmg: 1, pay: 1 }, { hp: 1.4, dmg: 1.4, pay: 1.4 }];   // よわい / ふつう / つよい
 // 部屋をクリアするともらえる強化。塔の中だけで効き、何枚でも重なる。数字は1枚の効き目
 const BOOST = { attack: 0.2, hp: 0.25, heal: 0.4, speed: 0.1, rate: 0.15, tea: 0.3, paint: 0.15, sp: 0.4 };
-const CHIPS = [...Object.keys(BOOST), "guard", "drain", "boom", "awake", "life"];
+const PLAIN = [...Object.keys(BOOST), "guard", "life"];
+// 遊び方が変わる、ハデな強化。どの階でも、3つの部屋のうち2つにはこれが出る。中身は powers() など
+const HADE = ["split", "homing", "giant", "bounce", "orb", "stomp", "leap", "meteor", "thorn", "drain", "boom", "awake"];
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 module.exports = (g) => {
   const { slots, foes, DT, rand } = g;
   let T = null, nextFoe = 1, maps = new Map();
   const climbers = () => slots.filter((c) => c.team === T.side && c.player);
-  const alive = () => climbers().filter((c) => c.dead <= 0);
-  const chips = (c, k) => (T && T.chips.get(c.player)?.[k]) || 0;
+  const alive = () => [...climbers(), ...pals()].filter((c) => c.dead <= 0);
+  const pals = () => slots.filter((c) => c.pal && !c.player);     // 1人でのぼるときに付いてくるCPU。強化は、のぼっている人と同じ
+  const chips = (c, k) => (T && !c.foe && T.chips.get(c.player || (c.pal ? climbers()[0]?.player : 0))?.[k]) || 0;
 
   function begin(side, level) {
     T = { side, dark: 3 - side, level, hard: HARD[level], floor: 0, phase: "fight", lives: 0, chips: new Map(), waiting: new Set(), votes: new Map(), earned: 0, chip: null, rooms: plan() };
@@ -1305,16 +1311,18 @@ module.exports = (g) => {
   function plan() {
     return Array.from({ length: FLOORS }, (_, i) => {
       if (i === FLOORS - 1) return [["boss", "top"]];
-      const goals = shuffle(["hunt", "paint", "nest", "hold"]), gifts = shuffle([...CHIPS]);
+      const goals = shuffle(["hunt", "paint", "nest", "hold"]), gifts = shuffle([...shuffle([...HADE]).slice(0, 2), PLAIN[Math.random() * PLAIN.length | 0]]);
       return [0, 1, 2].map((n) => [(i + 1) % 5 ? goals[n] : "boss", gifts[n]]);
     });
   }
   function hall(stage) {
     foes.length = 0; maps.clear();
     g.prepare(stage, { tower: T.side, floor: T.floor || 1 });
+    for (const c of slots) c.pal = false;
+    if (climbers().length === 1) slots.find((c) => c.team === T.side && !c.player).pal = true;
     for (const c of slots) {
-      g.respawn(c);
-      if (c.team !== T.side || !c.player) c.dead = 1e9;
+      g.respawn(c); c.wet = c.leapt = 0;
+      if (c.team !== T.side || (!c.player && !c.pal)) c.dead = 1e9;
     }
   }
   // 次の階の部屋を、みんなで選ぶ（多数決）
@@ -1350,11 +1358,11 @@ module.exports = (g) => {
   }
   function add(kind, far, at) {
     const k = KIND[kind], n = climbers().length, up = T.floor - 1, [x, y] = at || place(far);
-    const hp = k.hp * T.hard.hp * (1 + 0.1 * up) * (kind > 4 && n === 1 ? 0.75 : kind > 3 ? 0.55 + 0.45 * n : 1);
+    const hp = k.hp * T.hard.hp * (1 + 0.16 * up + 0.035 * up * up) * (kind > 4 && n === 1 ? 0.75 : kind > 3 ? 0.55 + 0.45 * n : 1);
     foes.push({ foe: true, id: nextFoe++, kind, team: T.dark, i: 0, x, y, z: g.ground(x, y), hp, max: hp, big: k.big, weapon: 0, cool: rand(1, 2), step: 0, wind: 0, bite: 0, soot: 0, turn: 0,
       dead: 0, safe: kind > 3 ? 0 : 0.6, dive: false, roll: 0, ran: 0, lit: 0, soft: 0, charge: 0, held: false, aim: 0, pitch: 0, vx: 0, vy: 0, vz: 0, air: null, jump: false, onFloor: true,
       gauge: 0, streak: 0, awake: false, did: { paint: 0, ko: 0 },
-      b: { attack: T.hard.dmg * (1 + 0.05 * up), hp: 1, heal: 1, sp: 0, speed: k.speed, rate: 1, tea: 1, paint: 1 } });
+      b: { attack: T.hard.dmg * (1 + 0.1 * up), hp: 1, heal: 1, sp: 0, speed: k.speed, rate: 1, tea: 1, paint: 1 } });
   }
   function pickKind() {
     const r = Math.random(), f = T.floor;
@@ -1424,6 +1432,54 @@ module.exports = (g) => {
   }
   const cap = () => Math.min(16, 4 + climbers().length * 2 + (T.floor >> 1));
 
+  // ---- ハデな強化 ----
+  const nearest = (x, y, far, but) => { let best = null; for (const f of foes) if (f !== but && f.hp > 0) { const d = Math.hypot(f.x - x, f.y - y) - f.big; if (d < far) { far = d; best = f; } } return best; };
+  const orbit = (c, i, n) => { const a = -g.time * 3.2 + i / n * Math.PI * 2; return [c.x + Math.cos(a) * 58, c.y + Math.sin(a) * 58, c.z + 18]; };
+  const balls = (c) => { const n = chips(c, "orb"); return n ? Math.min(6, n + 1) : 0; };
+  function powers() {
+    for (const c of alive()) {
+      c.stompT -= DT; c.thornT -= DT; c.bounceT -= DT;
+      const stomp = chips(c, "stomp"), leap = chips(c, "leap"), rain = chips(c, "meteor"), n = balls(c);
+      if (!c.onFloor && !c.air) c.up = (c.up || 0) + DT;
+      else { if (stomp && c.up > 0.3 && !(c.stompT > 0)) { c.stompT = 0.7; g.explode({ blast: 52 + 13 * stomp, power: 0.32 + 0.16 * stomp, team: c.team, who: c, by: c }, c.x, c.y); } c.up = 0; }
+      if (c.dive && g.under(c) === c.team) c.wet = (c.wet || 0) + DT;
+      else { if (leap && c.wet > 0.5) for (let i = 0, m = 8 + 2 * Math.min(leap, 4); i < m; i++) shot2(c, c.x, c.y, i / m * Math.PI * 2, 0.15, { v: 340, g: 620, dmg: 13 + 5 * leap, paint: 24, trail: 9, size: 8 }); c.wet = 0; }
+      if (n) for (let i = 0; i < n; i++) { const [x, y, z] = orbit(c, i, n); for (const f of [...foes]) if (f.hp > 0 && !(f.orbT > g.time - 0.4 && f.orbT <= g.time + 0.4) && Math.hypot(f.x - x, f.y - y) < 20 + f.big && Math.abs(f.z + f.big + 15 - z) < 34 + f.big) { f.orbT = g.time; g.damage(f, 13 + 4 * chips(c, "orb"), c.team, c); } }
+      if (rain && (c.rainT = (c.rainT || 0) + DT) > 6.5 / (0.6 + 0.4 * rain)) { const f = nearest(c.x, c.y, 460); if (f) { c.rainT = 0; g.falls.push({ x: f.x, y: f.y, t: 0.9, team: c.team, power: 0.55 + 0.1 * rain, who: c }); } }
+    }
+  }
+  // だれかの場所からでなく、(x, y) から撃つ
+  const shot2 = (c, x, y, aim, pitch, o) => g.shoot({ ...c, x, y, aim, pitch }, { spread: 0.03, ...o }, c);
+  // こうげきしたとき：左右へも弾が出る。つぎを撃つまでが長い武器ほど、強い弾になる
+  function fired(c, a) {
+    const n = Math.min(3, chips(c, "split")); if (!n || c.foe) return;
+    const o = { v: 700, g: 900, hold: 0.3, dmg: a.kind === 2 ? 20 : Math.max(4, Math.min(26, (a.cool || 0.3) * 40)), paint: 18, trail: 8, size: 6 };
+    for (let i = 1; i <= n; i++) for (const k of [-1, 1]) shot2(c, c.x, c.y, c.aim + 0.2 * i * k, Math.max(-0.1, Math.min(0.12, c.pitch)), o);
+  }
+  // 撃つ弾そのものを変える
+  function fit(o, c) {
+    const big = chips(c, "giant"), home = chips(c, "homing"); if (!big && !home) return o;
+    return { ...o, size: o.size * (1 + 0.35 * big), dmg: o.dmg * (1 + 0.18 * big), paint: o.paint * (1 + 0.2 * big), ...(o.blast ? { blast: o.blast * (1 + 0.15 * big) } : {}), home: (o.home || 0) + (o.blast ? 0 : 2.4 * home) };
+  }
+  // ダメージが入ったとき：敵からは弾がはね、自分からはトゲが飛ぶ
+  function struck(c, who) {
+    if (c.foe) {
+      const n = who && !who.foe ? chips(who, "bounce") : 0; if (!n || who.bounceT > 0) return;
+      const t = nearest(c.x, c.y, 230, c); if (!t) return;
+      who.bounceT = 0.22; const a = Math.atan2(t.y - c.y, t.x - c.x), out = 30 + c.big;
+      shot2(who, c.x + Math.cos(a) * out, c.y + Math.sin(a) * out, a, 0.03, { v: 560, g: 200, dmg: 11 + 6 * n, paint: 14, trail: 8, size: 7, home: 5 });
+    } else { const n = chips(c, "thorn"); if (n && !(c.thornT > 0)) { c.thornT = 0.9; g.explode({ blast: 58 + 8 * n, power: 0.28 + 0.16 * n, team: c.team, who: c, by: c }, c.x, c.y); } }
+  }
+  // CPUのなかまの行き先
+  function errand(c) {
+    if (T.phase !== "fight") return null;
+    if (T.zone) return [T.zone[0] + Math.cos(c.i * 2) * 40, T.zone[1] + Math.sin(c.i * 2) * 40];
+    if (T.goal === "paint") { let p; for (let i = 0; i < 25; i++) { p = place(0); if (g.colorAt(...p) !== T.side) break; } return p; }
+    const n = T.goal === "nest" ? foes.filter((f) => f.kind === 4) : foes; let best = null, far = Infinity;
+    for (const f of n) { const d = Math.hypot(f.x - c.x, f.y - c.y); if (d < far) { far = d; best = f; } }
+    return best ? [best.x, best.y] : null;
+  }
+
   // ---- 進みぐあい ----
   // 1コマ進める。false なら、この階の試合は止まっている
   function tick() {
@@ -1432,7 +1488,8 @@ module.exports = (g) => {
       return true;
     }
     if (g.time <= 0) return over(false), false;
-    if (!alive().length && climbers().every((c) => c.dead > 99)) return over(false), false;
+    if (climbers().every((c) => c.dead > 99)) return over(false), false;
+    powers();
     for (const f of [...foes]) if (f.hp > 0) act(f);
     for (let i = foes.length - 1; i >= 0; i--) if (foes[i].hp <= 0) foes.splice(i, 1);
     if (T.goal !== "boss" && (T.spawn -= DT) <= 0) {
@@ -1472,12 +1529,13 @@ module.exports = (g) => {
   function over(won) { T.phase = won ? "won" : "lost"; foes.length = 0; g.end(); }
 
   return {
-    begin, tick, pick,
+    begin, tick, pick, fired, fit, struck, errand,
+    orbs: () => T && T.phase === "fight" ? alive().flatMap((c) => { const n = balls(c); return Array.from({ length: n }, (_, i) => { const [x, y, z] = orbit(c, i, n); return [9e6 + slots.indexOf(c) * 10 + i, Math.round(x), Math.round(y), Math.round(z), 6, c.team, 0, 1]; }); }) : [],
     get on() { return !!T; }, get side() { return T.side; }, get floor() { return T.floor; },
-    stop() { T = null; foes.length = 0; },
+    stop() { T = null; foes.length = 0; for (const c of slots) c.pal = false; },
     // 塔で選んだ強化を、キャラの力にかける
     bless(c) {
-      if (!T || !c.player) return;
+      if (!T || (!c.player && !c.pal)) return;
       for (const k in BOOST) c.b[k] *= 1 + BOOST[k] * chips(c, k);
       c.b.rate = Math.min(c.b.rate, 3); c.b.speed = Math.min(c.b.speed, 1.8);
       c.b.guard = 0.88 ** chips(c, "guard");
@@ -1498,7 +1556,7 @@ module.exports = (g) => {
       if (Math.random() < 0.35 * chips(who, "boom")) T.bang.push([f.x, f.y, who]);
     },
     bangs() { const b = T.bang ||= []; T.bang = []; for (const [x, y, who] of b) g.explode({ blast: 55, power: 0.45, team: T.side, who, by: who }, x, y); },
-    down(c) { if (T.lives > 0) T.lives--; else c.dead = 1e9; },
+    down(c) { if (!c.player) return; if (T.lives > 0) T.lives--; else c.dead = 1e9; },
     enter(c) { if (T.lives > 0 || T.phase === "pick") g.respawn(c); else c.dead = 1e9; },
     left(c, id) { T.waiting.delete(id); T.votes.delete(id); c.dead = 1e9; return climbers().length; },
     view() {
