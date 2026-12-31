@@ -72,5 +72,5 @@ module.exports = ({ quiet = QUIET, sweep = SWEEP } = {}) => {
     };
     p.leave = player.leave; return player;
   }
-  return { connect, idle: () => [...matches.values()].every((m) => m.game.idle()), useStore: (s) => { store = s; } };
+  return { connect, idle: () => [...matches.values()].every((m) => m.game.idle()), empty: () => !matches.size, useStore: (s) => { store = s; } };
 };

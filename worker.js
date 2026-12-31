@@ -15,12 +15,14 @@ export class Room extends DurableObject {
     // ポイントと強化は、この部屋の保存場所に残す
     game.useStore({ get: (key) => ctx.storage.get("p:" + key), put: (key, v) => ctx.waitUntil(ctx.storage.put("p:" + key, v)) });
   }
-  // 公開しなおしても、人がつないでいる間は古い部屋が動き続ける。新しい版の人が来たら、試合の合間に入れかわる
+  // 公開しなおしても、人がつないでいる間は古い部屋が動き続ける。新しい版の人が来たら、対戦の部屋が1つもない時に入れかわる
+  // （次の試合を待っている人を追い出さないため。20分たっても空かないときだけ、試合の合間に入れかわる）
   // （つないでいた人は、画面が3秒後に自動でつなぎ直す）
   renew() {
     if (this.waiting) return;
+    const from = Date.now();
     this.waiting = setInterval(async () => {
-      if (!game.idle()) return;
+      if (!game.empty() && !(Date.now() - from > 1200000 && game.idle())) return;
       clearInterval(this.waiting);
       await this.ctx.storage.sync();                           // ポイントの保存が終わってから
       this.ctx.abort("new version");
