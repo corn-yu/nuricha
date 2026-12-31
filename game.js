@@ -16,7 +16,7 @@ const cpuPick = (goods, usual) => Math.random() < SHOP ? goods[Math.random() * g
 // その人が使える武器。持っていない新武器を選んでいたら、初期武器のバシャバシャ
 const chosenSub = (p) => Up.canSub(p.profile, p.input.kit) ? p.input.kit : 0;
 const chosen = (p) => Up.canUse(p.profile, p.input.weapon) ? p.input.weapon : 0;
-const ROLL = { time: 5, speed: 200, dmg: 40, gap: 0.6, guard: 1 / 3 };   // もちんもちんころころ：speed はふつうに歩く速さ（185）より少し速いくらい。3回ひくと倒せる強さ。同じ相手は gap 秒あけてから次の1回。guard=転がっている間に受けるダメージの割合
+const ROLL = { time: 5, speed: 255, dmg: 40, gap: 0.6, guard: 1 / 3 };   // もちんもちんころころ：speed はふつうに歩く速さ（185）の1.38倍。3回ひくと倒せる強さ。同じ相手は gap 秒あけてから次の1回。guard=転がっている間に受けるダメージの割合
 const SP_NEED = 800;              // SP がたまる量。塔では、1升目塗ると 1 たまる
 const SP_PACE = [1, 1.2, 1];   // 対戦で、1升目塗るとたまる量（もちたぴ / こーん）。こーんは塗るのが速いので少なめ
 const SP_WAIT = 38;               // 対戦では、どんなに塗っても、満タンまでこの秒数はかかる（1試合に多くて5〜6回）
