@@ -50,7 +50,7 @@ module.exports = ({ W, H, Stage, BASE, slots, rand, fx, ratio, reach, ground }) 
       if (c.dead > 0) continue;
       d.list = d.list.filter((o) => {
         if (c.hold >= CAP || Math.abs(c.z - o.z) > 50 || Math.hypot(c.x - o.x, c.y - o.y) > NEAR) return true;
-        c.hold += o.n; fx(["dpick", slots.indexOf(c), o.n]); return false;
+        c.hold += o.n; c.did.pick = (c.did.pick || 0) + o.n; fx(["dpick", slots.indexOf(c), o.n]); return false;
       });
       if (c.hold && Math.hypot(c.x - BASE[c.team].x, c.y - BASE[c.team].y) < HOME) {
         d.score[c.team - 1] += c.hold; c.did.dango = (c.did.dango || 0) + c.hold;

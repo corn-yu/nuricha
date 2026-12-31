@@ -89,8 +89,10 @@
   .prize .faces { height: clamp(110px, 30vh, 230px); display: flex; justify-content: center; margin-top: 6px; border-radius: 18px; background: radial-gradient(circle at 50% 60%, #fff, color-mix(in srgb, var(--t) 45%, #fff)); overflow: hidden; } .prize .faces img { height: 100%; flex: 0 1 auto; min-width: 0; object-fit: contain; } .prize .faces img:not(:only-child) { flex: none; width: 40%; height: auto; align-self: center; margin: 0 -4%; } .prize b span { display: inline-block; }
   .prize b { display: block; margin-top: 8px; font-size: clamp(19px, 2.9vw, 34px); line-height: 1.2; overflow-wrap: anywhere; } .prize .num { font-size: clamp(30px, 5vw, 58px); line-height: 1.1; color: #ff5f6d; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; } .prize .num i { font-style: normal; font-size: .5em; margin-left: 4px; }
   #final.award #ftop, #final.award #fend { visibility: hidden; } #final.award #scale { visibility: hidden !important; }
-  @media (max-width: 620px) and (orientation: portrait) { #prizes { flex-direction: column; gap: 30px; } .prize { width: min(340px, 84vw); padding-bottom: 10px; } .prize .faces { height: 19vh; } }
-  @media (max-height: 560px) { .prize .faces { height: 27vh; } .prize { padding-bottom: 8px; } .prize b { margin-top: 3px; font-size: 18px; } .prize .num { font-size: 28px; } #award { gap: 8px; } #award h2 { font-size: 26px; margin-bottom: 12px; } }
+  #prizes.more { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(22px, 4vh, 36px) clamp(10px, 2vw, 26px); width: min(1060px, 94vw); }
+  .more .prize { display: grid; grid-template-columns: 38% 1fr; column-gap: 10px; align-items: center; width: auto; border-width: 4px; border-radius: 20px; padding: 0 12px 10px 8px; } .more .prize h3 { grid-column: 1 / -1; justify-self: center; margin-top: -18px; padding: 3px 16px; font-size: clamp(13px, 1.7vw, 20px); } .more .prize .faces { grid-row: 2 / 4; height: clamp(62px, 15vh, 112px); margin-top: 6px; border-radius: 14px; } .more .prize b { align-self: end; margin-top: 4px; font-size: clamp(11.5px, 1.6vw, 20px); } .more .prize .num { align-self: start; font-size: clamp(20px, 2.8vw, 34px); -webkit-text-stroke-width: 5px; } .more .prize .num i { font-size: .45em; color: var(--ink); -webkit-text-stroke: 0; margin: 0 3px 0 0; } .more .prize .num i:last-child { margin: 0 0 0 3px; }
+  @media (max-width: 620px) and (orientation: portrait) { #prizes.more { grid-template-columns: repeat(2, minmax(0, 1fr)); } #prizes:not(.more) { flex-direction: column; gap: 30px; } .prize { width: min(340px, 84vw); padding-bottom: 10px; } #prizes:not(.more) .faces { height: 19vh; } .more .prize .faces { height: 9vh; } }
+  @media (max-height: 560px) { #prizes:not(.more) .faces { height: 27vh; } .prize { padding-bottom: 8px; } .prize b { margin-top: 3px; font-size: 18px; } .prize .num { font-size: 28px; } #award { gap: 8px; } #award h2 { font-size: 26px; margin-bottom: 12px; } }
   #final.done #rays { opacity: .72; } @keyframes turn { to { transform: rotate(360deg); } }
   #paper { position: fixed !important; inset: 0; width: 100%; height: 100%; }
   #final.done #win { font-size: clamp(40px, 11vw, 118px); -webkit-text-stroke: 12px var(--ink); paint-order: stroke fill; text-shadow: 0 8px 0 #1d234055; line-height: 1.15; }
@@ -1274,7 +1276,9 @@ function cheer(text, team) {
 }
 let run = 0;                                                   // やられずにたおした数
 let shake = 0, killer = "", hurt = 0, foe = -1;                 // foe = たったいま自分をたおした人（決め台詞は、たおした知らせのすぐ次に届く）
-const nameOf = (i) => i < -1 ? FOE[-2 - i] : i < 0 ? "巨大もち" : i === me.slot ? "あなた" : snap?.chars[i][7] || `${TEAM[i < HALF ? 1 : 2]}CPU${i % HALF + 1}`;
+// CPU にも1人ずつ名前がある（Stage.FOLKS）
+const folkOf = (i) => Stage.FOLKS[snap?.chars[i]?.[24]], cpuName = (i) => folkOf(i)?.name[i < HALF ? 0 : 1] || `${TEAM[i < HALF ? 1 : 2]}CPU${i % HALF + 1}`;
+const nameOf = (i) => i < -1 ? FOE[-2 - i] : i < 0 ? "巨大もち" : i === me.slot ? "あなた" : snap?.chars[i][7] || cpuName(i);
 function notice(row) {
   const feed = $("feed"), big = /[★]|関門/.test(row.textContent);
   if (!row.className && big) row.className = "big";
@@ -2053,7 +2057,8 @@ function frame(now) {
 // 試合のあと：真上から全体を眺め、シーソーで勝敗を見せる。終わったら true
 let finalT = -1, chargeView = 0;
 const COUNT_AT = 2, WIN_AT = 5.5, AWARD_AT = 10.2, SECOND = 1.7;   // SECOND＝1人目の表彰から2人目までの秒
-const finalEnd = () => snap?.stars ? 17.5 : 12.5;
+const MORE_AT = AWARD_AT + 7.3, MORE_GAP = 0.55;             // そのほかの表彰が出はじめる時こくと、つぎが出るまでの秒
+const finalEnd = () => !snap?.stars ? 12.5 : snap.stars.more ? MORE_AT + 0.5 + snap.stars.more.length * MORE_GAP + 4 : 17.5;
 const calmEyes = matchMedia("(prefers-reduced-motion: reduce)").matches;   // 動きを減らす設定の人には、光と紙ふぶきを出さない
 const flashWhite = (v, color = "#fff") => { if (calmEyes) return; $("white").style.background = color; $("white").animate([{ opacity: v }, { opacity: 0 }], { duration: 500, easing: "ease-out" }); };
 const slam = (e, from = 3, ms = 420) => e.animate([{ opacity: 0, transform: `scale(${from})` }, { opacity: 1, transform: "scale(.88)", offset: 0.6 }, { transform: "scale(1.06)", offset: 0.8 }, { opacity: 1, transform: "scale(1)" }], { duration: ms, easing: "ease-in" });
@@ -2072,7 +2077,7 @@ function introScene(s, before, mine) {
     $("intro").classList.toggle("mega", HALF > 4);
     document.querySelectorAll(".iside").forEach((side, t) => {
       const h = document.createElement("h3"); h.textContent = TEAM[t + 1];
-      side.replaceChildren(h, ...s.chars.slice(t * HALF, (t + 1) * HALF).map((c, i) => { const e = document.createElement("div"), n = t * HALF + i; e.textContent = (n === mine && me.slot >= 0 ? "▶ " : "") + (c[7] || nameOf(n)) + (HALF > 4 ? "" : "　" + special(c[8], t + 1)); if (n === me.slot) e.className = "me"; return e; }), document.querySelectorAll("#beam svg")[t].cloneNode(true));
+      side.replaceChildren(h, ...s.chars.slice(t * HALF, (t + 1) * HALF).map((c, i) => { const e = document.createElement("div"), n = t * HALF + i; e.textContent = (n === mine && me.slot >= 0 ? "▶ " : "") + (c[7] || nameOf(n)) + (HALF > 4 ? "" : "　" + (c[7] || n === me.slot || !folkOf(n) ? special(c[8], t + 1) : folkOf(n).kind)); if (n === me.slot) e.className = "me"; return e; }), document.querySelectorAll("#beam svg")[t].cloneNode(true));
       const from = t ? "110%" : "-110%";
       side.animate([{ transform: `translateX(${from}) skewX(-10deg)` }, { transform: `translateX(${t ? "-3%" : "3%"}) skewX(-10deg)`, offset: 0.75 }, { transform: "translateX(0) skewX(-10deg)" }], { duration: 520, easing: "ease-out", fill: "backwards", delay: 150 + t * 160 });
     });
@@ -2105,6 +2110,13 @@ function drawPaper(dt, on, color) {
   }
 }
 let popAt = 0;
+// そのほかの表彰。[名前, 数の単位, 数の前につける言葉]
+const PRIZE = {
+  pick: ["おだんご集め王", "こ", "集めた"], dango: ["おだんご運び王", "こ", "届けた"], steal: ["うばい返し名人", "こ", "落とさせた"],
+  haul: ["みこし大将", "m", "進めた"], guard: ["みこしの守り神", "回", "守った"], gate: ["関門やぶり", "こ", "こわした"], ride: ["みこし大好き", "秒", "乗った"],
+  chain: ["連続たおし王", "人", "連続"], stop: ["覚醒ストッパー", "回", "止めた"], heal: ["なかま思い賞", "HP", "回復"], alive: ["生きのこり賞", "回", "やられたの"],
+  walk: ["走り回り賞", "m", "走った"], dive: ["もぐり名人", "秒", "もぐった"], hop: ["ぴょんぴょん賞", "回", "とんだ"], sub: ["サブ武器名人", "回", "投げた"], down: ["あきらめない賞", "回", "立ち上がった"],
+};
 // 表彰：一番ぬった人・一番たおした人を、1人ずつドンと出す
 function portrait(slot, w) {
   const team = slot < HALF ? 1 : 2;
@@ -2117,22 +2129,25 @@ function award(before, champ) {
     flashWhite(0.5); Sound.play("drum"); $("prizes").replaceChildren();
     $("award").firstChild.animate([{ transform: "scale(0) rotate(-12deg)" }, { transform: "scale(1.2) rotate(3deg)", offset: 0.7 }, { transform: "none" }], { duration: 420, easing: "ease-out" });
   }
-  [["paint", "一番ぬった人", "マス"], ["ko", "一番たおした人", "人"]].forEach(([key, title, unit], i) => {
-    const at = AWARD_AT + 0.7 + i * SECOND, got = st[key]; if (before >= at || finalT < at) return;
+  if (st.more && before < MORE_AT && finalT >= MORE_AT) { $("prizes").replaceChildren(); $("prizes").className = "more"; Sound.play("drum"); } else if (finalT < MORE_AT) $("prizes").className = "";
+  const all = [["paint", "一番ぬった人", "マス", st.paint, AWARD_AT + 0.7], ["ko", "一番たおした人", "人", st.ko, AWARD_AT + 0.7 + SECOND]];
+  (st.more || []).forEach(([key, ...got], i) => { const [title, unit, about] = PRIZE[key] || [key, "", ""]; all.push([key, title, unit, got, MORE_AT + 0.3 + i * MORE_GAP, about]); });
+  all.forEach(([key, title, unit, got, at, about]) => {
+     if (before >= at || finalT < at) return;
     const card = make("div", ""), faces = make("div", ""), [n, all, ...who] = got || [0, 0], mine = who.some(([slot]) => slot === me.slot);
     card.className = mine ? "prize mine" : "prize"; card.style.setProperty("--t", COLOR[who[0] ? (who[0][0] < HALF ? 1 : 2) : champ]); faces.className = "faces";
     for (const [slot, w] of who) { const e = document.createElement("img"); e.alt = ""; e.src = portrait(slot, w); faces.append(e); }
-    const names = who.map(([slot, , name]) => slot === me.slot ? "あなた！" : name || `${TEAM[slot < HALF ? 1 : 2]}CPU${slot % HALF + 1}`);
+    const names = who.map(([slot, , name]) => slot === me.slot ? "あなた！" : name || cpuName(slot));
     if (all > who.length) names.push(`ほか${all - who.length}人`);
     const label = make("b", got ? "" : "だれもいなかった"); names.forEach((t, j) => label.append(make("span", t + (j < names.length - 1 ? "・" : ""))));
-    const num = Object.assign(make("div", got ? n.toLocaleString() : "0"), { className: "num" }); num.append(make("i", unit));
+    const num = Object.assign(make("div", got ? n.toLocaleString() : "0"), { className: "num" }); num.append(make("i", unit)); if (about) num.prepend(make("i", about));
     card.append(make("h3", title), faces, label, num); $("prizes").append(card);
     card.animate([{ opacity: 0, transform: "scale(3.2) rotate(9deg)" }, { opacity: 1, transform: "scale(.92) rotate(-2deg)", offset: 0.65 }, { opacity: 1, transform: "none" }], { duration: 430, easing: "ease-in" });
     Sound.play("cutin"); setTimeout(() => { if ($("award").hidden) return; Sound.play("boom", 0.8); flashWhite(0.35); if (mine) Sound.play("take"); }, 270);
   });
 }
-// 2人とも出たら、クリックか Enter でとばせる
-const skipAward = () => { if (snap?.stars && finalT > AWARD_AT + 1.2 + SECOND && finalT < finalEnd()) finalT = finalEnd(); };
+// 2人とも出たら、クリックか Enter で次へとばせる
+const skipAward = () => { if (snap?.stars && finalT > AWARD_AT + 1.2 + SECOND && finalT < finalEnd()) finalT = snap.stars.more && finalT < MORE_AT ? MORE_AT - 0.01 : finalEnd(); };
 addEventListener("pointerdown", skipAward); addEventListener("keydown", (e) => { if (e.code === "Enter") skipAward(); });
 const KOS = 3;                                                  // 何人たおすと覚醒するか（game.js の AWAKE.kos と同じ）
 const lens = (near) => { if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); } };

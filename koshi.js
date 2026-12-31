@@ -35,13 +35,13 @@ module.exports = ({ Stage, slots, fx, ratio, ground, shift }) => {
       const go = who === 1 ? 1 : -1, mine = gates[who - 1], i = mine.findIndex((v) => v < 1), wall = i < 0 ? 1 : Stage.GATES[i];
       stuck = i >= 0 && far() * go >= wall - 1e-6;
       if (!stuck) { v = (SPEED + MORE * (n - 1)) * road.long / (Stage.mega ? LONG : 2600) * go; if (i >= 0) v = go * Math.min(Math.abs(v), (wall - far() * go) * half() / dt); }   // 関門を通りこさない
-      else if ((mine[i] += dt / HOLD * (1 + HELP * (n - 1))) >= 1) { mine[i] = 1; fx(["kgate", who, i]); }
+      else if ((mine[i] += dt / HOLD * (1 + HELP * (n - 1))) >= 1) { mine[i] = 1; fx(["kgate", who, i]); for (const c of riders) c.did.gate = (c.did.gate || 0) + 1; }
     }
     else if (who === 3) idle = 0;
     else if ((idle += dt) > WAIT) { const d = half() - at; v = Math.abs(d) < BACK * dt ? 0 : Math.sign(d) * BACK; }
     if (v) {
       const x = k.x, y = k.y, z = k.z; at = Math.max(0, Math.min(road.long, at + v * dt)); place();
-      for (const c of riders) shift(c, k.x - x, k.y - y, k.z - z);
+      for (const c of riders) { shift(c, k.x - x, k.y - y, k.z - z); if (c.team === who) c.did.haul = (c.did.haul || 0) + Math.hypot(k.x - x, k.y - y); }
     }
     if (who === 1) best[0] = Math.max(best[0], far()); if (who === 2) best[1] = Math.max(best[1], -far());
     return best.some((f) => f >= 1);
