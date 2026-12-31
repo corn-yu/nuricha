@@ -57,6 +57,7 @@
     myko: () => { tone(150, 40, 0.4, 0.8); noise(6000, 400, 0.5, 0.4); tune([659, 880, 1175, 1568], 0.06, 0.3, { type: "square", len: 0.16 }); for (let i = 0; i < 7; i++) tone(wob(2400), wob(3600), 0.12, 0.08, { wait: 0.2 + i * 0.06 }); },
     awake: () => { noise(200, 6000, 0.7, 0.4, { attack: 0.5 }); tone(110, 880, 0.6, 0.35, { type: "sawtooth", attack: 0.3 }); tune([523, 659, 784, 1047, 1319], 0.08, 0.35, { type: "square", wait: 0.5, len: 0.5 }); tone(65, 60, 1, 0.7, { wait: 0.5 }); },
     cutin: () => { noise(500, 5000, 0.2, 0.45, { type: "bandpass" }); tone(196, 98, 0.25, 0.5, { type: "sawtooth", wait: 0.15 }); },
+    parry: (v = 1, p = 0) => { tone(wob(1900), 2500, 0.28, 0.3 * v, { type: "triangle", pan: p }); tone(wob(3100), 3300, 0.2, 0.16 * v, { pan: p }); noise(6000, 2500, 0.08, 0.3 * v, { type: "highpass", pan: p }); },        // 計算ふでで、キンッとはね返す
     take: () => { tune([392, 523, 659, 784, 1047, 1319, 1568], 0.055, 0.3, { len: 0.4 }); noise(1000, 8000, 0.6, 0.25, { attack: 0.3 }); },
     sp: (v, p) => { tone(220, 1100, 0.35, 0.4 * v, { type: "sawtooth", pan: p }); tune([523, 784, 1047], 0.07, 0.3 * v, { wait: 0.25, pan: p, len: 0.4 }); },
     spready: () => tune([784, 988, 1175, 1568], 0.07, 0.25),

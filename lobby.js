@@ -43,10 +43,11 @@ module.exports = ({ quiet = QUIET, sweep = SWEEP } = {}) => {
         if (m.type === "login" && !p.login && typeof m.key === "string") { p.login = text; p.key = m.key; }
         if (m.type === "make") {
           if (p.match) return;
-          const mega = [4, 5, 6].includes(m.mode);                           // 10対10。計算が重いので、数をしぼる
+          const mega = [4, 5, 6, 8].includes(m.mode);                           // 10対10。計算が重いので、数をしぼる
           if (matches.size >= MATCHES) return no("many");
           if (mega && [...matches.values()].filter((x) => x.mega).length >= MEGAS) return no("mega");
-          const match = { id: String(nextId++), lock: clean(m.lock, 12), mega, game: makeGame(mega) };
+          const solo = m.mode === 8 ? ([10, 20, 30, 40].includes(m.people) ? m.people : 10) : 0;   // サバイバルの人数。人数に合った広さの島になる
+          const match = { id: String(nextId++), lock: clean(m.lock, 12), mega, game: makeGame(solo || mega) };
           match.game.useStore(shared); match.game.host(m, (clean(m.name, 8) || "ゲスト") + "の対戦", tell);
           matches.set(match.id, match); enter(p, match, m);
         } else if (m.type === "enter") {

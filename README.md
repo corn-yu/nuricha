@@ -48,7 +48,8 @@ node server.js
 | 上下左右を向く | マウス / 矢印キー |
 | こうげき | 右クリック |
 | ジャンプ | スペース |
-| 溶ける（速く進む・エネルギー補給） | E / C / Shift |
+| 溶ける（速く進む・エネルギー補給） | Shift / C |
+| 大きいマップ | E |
 | サブ武器 | 左クリック |
 | SP | Q |
 
@@ -79,8 +80,9 @@ CPUの強さは「よわい・ふつう・つよい」から選べます（相�
 - 武器の表は `docs/stage.js` の `ARMS`。0〜4 が初期武器、`price` があるものはショップで買う新武器。サブ武器の表は `SUBS`
 - `dango.js` … 対戦のルール「おだんごあつめ」
 - `koshi.js` … 対戦のルール「コーンみこし」
+- `survive.js` … 対戦のルール「サバイバル」（10〜40人。宝箱・落ちた武器・もやもやの円・順位）。島は `docs/stage.js` の `PLOTS`（区画の形）と `island()` で、人数に合った広さに組み立てる
 - `tower.js` … 協力モード「ぬりぬりタワー」（敵・お題・ボス・階ごとの強化）
 - `docs/sound.js` … 効果音とBGM（Mキーで切りかえ）
-- `docs/stage.js` … 5つのステージの形・地形と、弾の飛び方
+- `docs/stage.js` … 8つのステージとサバイバルの島の形、塗れる壁（`faces()`）と、弾の飛び方
 - `app/` … Windows アプリ版（Electron）。`npm install` と `npm run build` で `dist/nuriai-setup.exe` ができる。中身は公開ページを読むので、アプリを作りなおすのは `app/` を変えたときだけ（`version` を上げ、`nuriai-setup.exe`・`.blockmap`・`latest.yml` を GitHub の Releases に置くと「更新する」ボタンが出る）
-- `room.js` / `bundle.js` … サーバーが休みのとき、ページの中で部屋を動かすためのもの。`game.js`・`tower.js`・`dango.js`・`koshi.js`・`upgrades.js`・`lobby.js`・`docs/stage.js` を変えたら、公開前に `node bundle.js` で `arena.js` と `docs/local.js` を作りなおす
+- `room.js` / `bundle.js` … サーバーが休みのとき、ページの中で部屋を動かすためのもの。`game.js`・`tower.js`・`dango.js`・`koshi.js`・`survive.js`・`upgrades.js`・`lobby.js`・`docs/stage.js` を変えたら、公開前に `node bundle.js` で `arena.js` と `docs/local.js` を作りなおす
