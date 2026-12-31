@@ -122,7 +122,8 @@
   button { cursor: pointer; background: #fff; border: 3px solid var(--ink); border-radius: 14px; padding: 8px 12px; }
   /* ---- メニューの共通の形：上に「もどる」と題名、真ん中に中身、下に決定ボタン */
   h1, h2, h3 { margin: 0; }
-  .page { position: fixed; inset: 0; z-index: 6; display: flex; flex-direction: column; background: #fdf9ef radial-gradient(#ecdfc4 2.5px, transparent 3px) 0 0 / 26px 26px; }
+  .page { position: fixed; inset: 0; z-index: 6; display: flex; flex-direction: column; background: #fdf9ef59; }   /* うしろで流れている戦いが見える */
+  .page .warn:not(:empty) { justify-self: center; background: #fff; border-radius: 12px; padding: 5px 16px; }
   .head { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 68px; padding: 10px 14px; background: #fff; border-bottom: 3px solid var(--ink); }
   .head h1, .head h2 { grid-column: 2; font-size: 24px; line-height: 1.2; text-align: center; } .head .back { grid-column: 1; grid-row: 1; justify-self: start; }
   .body { flex: 1; min-height: 0; overflow: auto; padding: 22px 16px 28px; scrollbar-width: thin; scrollbar-color: #1d234066 transparent; }
@@ -1399,7 +1400,8 @@ let seen = null, seenAt = 0;
 function makeShot() {
   const root = new THREE.Group(), core = new THREE.Mesh(sphere, shotMats[1]), edge = new THREE.Mesh(sphere, rim), tail = new THREE.Mesh(tailGeo, tailMats[1]);
   edge.scale.setScalar(1.14); core.add(edge); root.add(core, tail); scene.add(root);
-  return { root, core, tail, v: new THREE.Vector3(), at: new THREE.Vector3() };
+  const kit = new THREE.Group(), body = new THREE.Mesh(sphere, gunMat), line = new THREE.Mesh(sphere, gunRim); kit.add(body, line); kit.visible = false; root.add(kit);
+  return { root, core, tail, kit, v: new THREE.Vector3(), at: new THREE.Vector3() };
 }
 // 弾の落ちる場所。start と v は画面の座標、step ごとの点も返す
 function fall(start, v, g, step = 0.02, hold = 0) {           // hold＝まっすぐ飛ぶ秒数
@@ -1414,7 +1416,7 @@ function fall(start, v, g, step = 0.02, hold = 0) {           // hold＝まっ�
 function updateShots(s, now) {
   if (s !== seen) {
     const gap = seen ? seen.time - s.time : 0, ids = new Set();
-    for (const [id, x, y, z, size, team, disc, dry] of s.shots) {
+    for (const [id, x, y, z, size, team, disc, dry, sub] of s.shots) {
       ids.add(id);
       let f = flying.get(id);
       const fresh = !f;
@@ -1422,9 +1424,12 @@ function updateShots(s, now) {
       const next = new THREE.Vector3(X(x), z, Z(y));
       if (!fresh && gap > 0.01) f.v.copy(next).sub(f.at).divideScalar(gap);
       f.at.copy(next); f.size = size; f.team = team; f.disc = disc; f.dry = dry;
+      f.kit.visible = sub !== undefined; f.core.visible = !f.kit.visible;
+      if (f.kit.visible && (fresh || f.sub !== sub)) { const { parts, mid, k } = flyParts(sub, team); f.kit.children.forEach((m, i) => { m.geometry = parts[i]; m.position.copy(mid).negate(); }); f.kit.scale.setScalar(k); }
+      f.sub = sub;
       f.core.material = shotMats[team]; f.tail.material = tailMats[team]; if (disc) f.core.scale.set(size * 1.9, size * 0.4, size * 1.9); else f.core.scale.setScalar(size * 1.1);
       const sp = f.v.length();
-      f.tail.visible = sp > 1;
+      f.tail.visible = sp > 1 && sub === undefined;
       if (f.tail.visible) { f.tail.quaternion.setFromUnitVectors(UP, f.v.clone().divideScalar(-sp)); f.tail.scale.set(size * 0.8, sp * 0.1, size * 0.8); }
       f.mark = size > 12 && sp > 1 && me.slot >= 0 && team !== (me.slot < HALF ? 1 : 2) ? fall(f.at, f.v, cannon.g, 0.02, (cannon.hold || 0) - (f.born - s.time)).at(-1) : null;
       const own = snap?.chars[me.slot];
@@ -1434,7 +1439,8 @@ function updateShots(s, now) {
     seen = s; seenAt = now;
   }
   const ahead = Math.min(0.12, now - seenAt);
-  for (const f of flying.values()) { f.root.position.copy(f.at).addScaledVector(f.v, ahead); 
+  for (const f of flying.values()) { f.root.position.copy(f.at).addScaledVector(f.v, ahead);
+    if (f.kit.visible) f.kit.rotation.set(0, -Math.atan2(f.v.z, f.v.x), f.sub === 5 ? now * 3 : -now * 11);   // くるくる回りながら飛ぶ
     const p = f.root.position, sp = f.v.length(); if (sp < 30 || f.dry) { f.last = null; continue; }   // 飛んだ道すじに、ところどころしずくをこぼす
     if (!f.last || f.last.distanceTo(p) > 200) f.last = p.clone();
     for (let far = f.last.distanceTo(p); far > 42; far = f.last.distanceTo(p)) { f.last.lerp(p, 42 / far); dripAt(f.last.x + (Math.random() - 0.5) * 6, f.last.y, f.last.z + (Math.random() - 0.5) * 6, COLOR[f.team]); }
@@ -1540,6 +1546,19 @@ const GEARS = [
 ];
 const gearMade = new Map(), hazy = gunMat.clone(); hazy.transparent = true; hazy.opacity = 0.35;
 const gearParts = (k, team) => { const key = k + "/" + COLOR[team]; if (!gearMade.has(key)) { const t = kit3d(); GEARS[k](t, COLOR[team]); gearMade.set(key, t.done()); } return gearMade.get(key); };
+// 投げて飛んでいる間の形。床に広がるものは、広がる前の姿にする
+const FLY = {
+  9: (t, c) => { const F = [0, 0, 0.12]; t.spin([[0, 0], [0, 7], [1.6, 7.8], [13, 7.6], [18, 6], [22, 3], [28, 2.8], [28.6, 3.6], [30, 3.6], [30, 0]], c, [-15, 0, 0], F); t.spin([[0, 7.9], [6, 7.8]], CREAM, [-15, 0, 0], F); for (let i = 0; i < 5; i++) t.ball(1.6 + i % 3, "#7fe3ff", [16 + i * 2, 4 + i % 2 * 4, (i - 2) * 3]); },
+};
+const flyMade = new Map(), flyParts = (k, team) => {
+  const key = k + "/" + COLOR[team];
+  if (!flyMade.has(key)) {
+    let parts; if (FLY[k]) { const t = kit3d(); FLY[k](t, COLOR[team]); parts = t.done(); } else parts = gearParts(k, team);
+    parts[0].computeBoundingBox(); const b = parts[0].boundingBox, mid = b.getCenter(new THREE.Vector3()), r = Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z) / 2;
+    flyMade.set(key, { parts, mid, k: (k === 7 ? 19 : 15) / r });
+  }
+  return flyMade.get(key);
+};
 const gearModel = (k, team) => { const o = new THREE.Group(), [g, e] = gearParts(k, team); o.add(new THREE.Mesh(g, gunMat), new THREE.Mesh(e, gunRim)); if (k === 7) o.rotation.y = -1; if (k === 10 || k === 0 || k === 8) o.rotation.y = -0.6; return [o]; };
 const gearShape = () => {
   const g = new THREE.Group(), ringMat = glow("#ffffff"), body = new THREE.Group(), solid = new THREE.Mesh(sphere, gunMat), edge = new THREE.Mesh(sphere, gunRim); body.add(solid, edge); g.add(body);
@@ -2054,6 +2073,22 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+// メニューのうしろ：敵味方がいちばん近い所を選んで、まわりをゆっくり回りながら映す。ときどき別の所へ切りかえる
+const show_ = { who: -1, t: 0, a: 0, at: new THREE.Vector3(), to: new THREE.Vector3() };
+function watchFight(s, dt, time) {
+  const v = show_, alive = (i) => s.chars[i] && !s.chars[i][3] && actors[i] && !Stage.atHome(i < HALF ? 1 : 2, s.chars[i][0], s.chars[i][1]);
+  if ((v.t -= dt) <= 0 || (!alive(v.who) && v.t < 6.5)) {
+    let best = -1, near = Infinity;
+    for (let i = 0; i < s.chars.length; i++) if (alive(i)) for (let j = i < HALF ? HALF : 0; j < (i < HALF ? HALF * 2 : HALF); j++) if (alive(j)) { const d = Math.hypot(s.chars[i][0] - s.chars[j][0], s.chars[i][1] - s.chars[j][1]) + (i === v.who ? 60 : 0); if (d < near) { near = d; best = i; } }
+    if (best < 0) best = s.chars.findIndex((_, i) => alive(i));
+    v.t = 8; if (best !== v.who) { v.who = best; v.cut = true; v.a = Math.random() * 7; }
+  }
+  const o = actors[v.who]; o ? v.to.set(X(o.x), o.z, Z(o.y)) : v.to.set(0, 0, 0);
+  if (v.cut) { v.at.copy(v.to); v.cut = false; } else v.at.lerp(v.to, Math.min(1, dt * 2.5));
+  const a = v.a + time * 0.12, far = o ? 250 : 700, side = innerWidth <= 760 ? 0 : far * (["make", "battle", "shop"].includes(screen) ? 0.6 : 0.42), x = v.at.x + Math.sin(a) * far, z = v.at.z + Math.cos(a) * far;
+  camera.position.set(x, Math.max(v.at.y + far * 0.55, ground(x + W / 2, z + H / 2) + 60), z);
+  camera.lookAt(v.at.x + Math.cos(a) * side, v.at.y + 10, v.at.z - Math.sin(a) * side);   // 真ん中はボタンでかくれるので、左によせて映す
+}
 // 試合のあと：真上から全体を眺め、シーソーで勝敗を見せる。終わったら true
 let finalT = -1, chargeView = 0;
 const COUNT_AT = 2, WIN_AT = 5.5, AWARD_AT = 10.2, SECOND = 1.7;   // SECOND＝1人目の表彰から2人目までの秒
@@ -2240,11 +2275,11 @@ function apply(dt, time) {
     a.stains.forEach((m, n) => { m.visible = (1 - health) * 7 >= n + 1; });
     a.sayT -= dt; a.speech.visible = a.sayT > 0;
     a.tag.visible = i === me.slot ? !playing : !dive;
-    a.tag.userData.set(i === me.slot ? "▼あなた" : nameOf(i), COLOR[a.team]);
+    a.tag.userData.set(s.state === "demo" ? cpuName(i) : i === me.slot ? "▼あなた" : nameOf(i), COLOR[a.team]);
   });
 
   updateShots(s, time); hearSelf(s, dt, playing);
-  drawGear(s.gear || [], time); drawDango(s.state === "play" ? s.dango : null, s, time); drawKoshi(s.state === "play" ? s.koshi : null, dt, time);
+  drawGear(s.gear || [], time); drawDango(s.state === "result" ? null : s.dango, s, time); drawKoshi(s.state === "result" ? null : s.koshi, dt, time);
   turretPool(s.turrets, (o, [x, y, aim, z, hp]) => { o.position.set(X(x), z, Z(y)); o.userData.head.rotation.y = -aim; o.userData.bar(s.state !== "result", hp); });
   fallPool(s.falls, (o, [x, y, t]) => { o.position.set(X(x), ground(x, y), Z(y)); o.userData.ball.position.y = 30 + t * 260; });
   const ev = s.event;
@@ -2264,10 +2299,8 @@ function apply(dt, time) {
   const flat = Math.cos(look), up = Math.sin(look), over = joined && s.state === "result";
   const cx = X(a.x) - dx * 150 * flat, cz = Z(a.y) - dz * 150 * flat;
   const cy = Math.max(ground(cx + W / 2, cz + H / 2) + 12, a.z + 58 - up * 150);
-  if (!playing && !over) {                                     // メニュー：デモ試合のまわりをゆっくり回る
-    camera.position.set(Math.sin(time * 0.1) * 820, 430, Math.cos(time * 0.1) * 680);
-    camera.lookAt(0, 20, 0);
-  } else if (!over) {
+  if (!playing && !over) watchFight(s, dt, time);             // メニュー：デモ試合の、戦っている所を映す
+  else if (!over) {
     camera.position.set(cx + jitter(), cy + jitter(), cz + jitter());
     camera.lookAt(camera.position.x + dx * flat, camera.position.y + up, camera.position.z + dz * flat);
   }

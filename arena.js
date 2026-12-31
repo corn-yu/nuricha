@@ -113,10 +113,11 @@ function dripping() { drips = drips.filter((d) => { if ((d.t -= DT) > 0) return 
 function broadcast(msg) { const text = JSON.stringify(msg); for (const c of [...clients.values()]) c.send(text); }
 
 // n はステージ番号。-1 なら、前と違うものをおまかせで選ぶ
-// demo は、メニューの後ろで流れる CPU だけの試合
+// demo は、メニューの後ろで流れる CPU だけの試合。ルールは毎回くじびき
 // goal＝"dango" なら、おだんごあつめ。"koshi" なら、コーンみこし
 function start(n, demo = false, goal = "") {
   tower.stop(); dango.stop(); koshi.stop(); intro = 0;
+  if (demo && !goal) goal = ["", "dango", "koshi"][Math.random() * 3 | 0];
   if (n < 0) n = (Stage.index + 1 + (Math.random() * (Stage.battle - 1) | 0)) % Stage.battle;
   prepare(n);
   if (!demo) result = null;                                    // デモの間は、前の試合の結果を残す
@@ -1095,7 +1096,7 @@ function snapshot() {
         +(c.gauge / SP_NEED).toFixed(2), c.roll > 0 ? 1 : 0, Math.round(c.z), +c.pitch.toFixed(2),
         c.streak, p && p.ready ? 1 + p.mode : 0, Math.round(fullHp(c)), c.kit, Math.round(c.tea * tank(c)), Math.ceil(calmLeft(c)), Math.ceil(c.back), Math.round(100 * tank(c)), c.folk];
     }),
-    shots: shots.map((s) => [s.id, Math.round(s.x), Math.round(s.y), Math.round(s.z), s.size, s.team, ...(s.back !== undefined ? [1] : s.trail ? [] : [0, 1])]),
+    shots: shots.map((s) => [s.id, Math.round(s.x), Math.round(s.y), Math.round(s.z), s.size, s.team, ...(s.back !== undefined ? [1] : s.trail ? [] : s.sub !== undefined ? [0, 1, s.sub] : [0, 1])]),
     turrets: turrets.map((t) => [Math.round(t.x), Math.round(t.y), +t.aim.toFixed(2), Math.round(t.z), +Math.max(0, t.hp / MACHINE).toFixed(2)]),
     gear: gear.map((o) => [o.kit, Math.round(o.x), Math.round(o.y), Math.round(o.z), o.team, +o.t.toFixed(1), ...(o.kit === 7 || o.kit === 10 ? [+o.aim.toFixed(2)] : []), ...(o.kit === 7 ? [+(o.hp / SUBS[7].hp).toFixed(2)] : [])]),
     tower: tower.view(), dango: dango.view(), koshi: koshi.view(),
