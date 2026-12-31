@@ -147,7 +147,7 @@
   /* 左右2列に並べて半端が出るときは、「そうさ」がすき間に入る */
   #menu:has(#levels[hidden]):not(:has(#teams[hidden])) .keys, #menu:has(#teams[hidden]):has(#levels:not([hidden])):has(#lockbox[hidden]) .keys { grid-column: auto; }
   #status { white-space: pre-line; text-wrap: balance; text-align: center; font-size: 15px; line-height: 1.6; } #modes-note { font-size: 14px; line-height: 1.7; text-align: center; color: #4a4e69; text-wrap: balance; }
-  .field:has(> #turn) { display: flex; flex-direction: column; } #turn { display: block; width: 238px; height: 170px; max-width: 100%; margin: auto; } #turn[hidden], .choices[hidden] + #turn { display: none; }
+  .field:has(> #turn):not(:has(> .choices[hidden])) { display: flex; flex-direction: column; } #turn { display: block; width: 238px; height: 170px; max-width: 100%; margin: auto; } #turn[hidden], .choices[hidden] + #turn { display: none; }
   .note { font-size: 13px; color: #4a4e69; line-height: 1.5; } .note b { font-size: 17px; color: var(--ink); margin-right: 10px; }
   .choices { display: flex; flex-wrap: wrap; gap: 8px; } .choices button { font-size: 14px; padding: 5px 14px; } .choices button.on, #tabs button.on { background: var(--hi); }
   #people { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; } #people span { border: 2px solid var(--ink); border-radius: 99px; padding: 3px 14px; font-size: 14px; } #people .ok { background: #c9f2c0; }
