@@ -59,7 +59,7 @@ const eventIs = (k) => event && event.kind === k;
 
 // 前半分がもちたぴ(1)、後ろ半分がこーん(2)。4人ずつ、メガバトルは10人ずつ。player が null なら CPU が動かす
 // 塔の敵（tower.js）。対戦のときは空っぽ
-const foes = [], all = () => foes.length ? slots.concat(foes, tower.body || []) : slots;
+const foes = [], all = () => SOLO && solo.on ? solo.crowd() : foes.length ? slots.concat(foes, tower.body || []) : slots;
 const deeds = () => ({ paint: 0, ko: 0 });
 const slots = Array.from({ length: SIDE * 2 }, (_, n) => ({ team: SOLO ? n + 1 : n < SIDE ? 1 : 2, i: SOLO ? n % 5 : n % SIDE, player: null, folk: (SOLO ? n >> 1 : n) % (SOLO ? Stage.FOLKS.length : SIDE), knack: 0, gauge: 0, b: Up.boosts(null), did: deeds() }));
 const add = (c, key, n) => { if (c && c.did) c.did[key] = (c.did[key] || 0) + n; };   // 表彰のために数える
@@ -282,7 +282,7 @@ function loot(c) {
   return [one(left.length ? left : arms), one(pool(SHOP_SUBS, START_SUBS, Up.canSub))];
 }
 let gameOver = false;                                         // サバイバル：ダウンにしないで、ほんとうにたおすとき
-const solo = makeSurvive({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond, support, loot, free: (c) => free(c), paint: (...a) => paint(...a), fx: (e) => fx.push(e), human: (c) => !!c.player, kill: (c, by) => { c.roll = 0; c.safe = 0; c.hp = 0; gameOver = true; damage(c, 1, by ? by.team : 0, by || null); gameOver = false; } });
+const solo = makeSurvive({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond, support, loot, free: (c) => free(c), paint: (...a) => paint(...a), damage: (...a) => damage(...a), fx: (e) => fx.push(e), human: (c) => !!c.player, kill: (c, by) => { c.roll = 0; c.safe = 0; c.hp = 0; gameOver = true; damage(c, 1, by ? by.team : 0, by || null); gameOver = false; } });
 const PUSH = MEGA ? 4 : 2;                                     // CPU 用：いつもみこしに乗りに行く人数
 let koshiWay = null;                                           // CPU 用：みこしまでの道のり。みこしが動いたら数えなおす
 function toKoshi() {
@@ -369,7 +369,7 @@ function spark(o, team, who) {
 // 味方に当てると、あたえるはずだったダメージの一部だけ回復する。自分には効かない
 const MEND = 0.5;
 function mend(c, amount, who) {
-  if (c.core || !who || who.foe || c.foe || c === who || c.team !== who.team || c.dead > 0 || c.hp >= fullHp(c) - 0.5) return;
+  if (c.thing || c.core || !who || who.foe || c.foe || c === who || c.team !== who.team || c.dead > 0 || c.hp >= fullHp(c) - 0.5) return;
   const was = c.hp; c.hp = Math.min(fullHp(c), c.hp + amount); add(who, "heal", c.hp - was);
   if (c.soft > 0) return;
   c.soft = 0.15; fx.push(["heal", c.x | 0, c.y | 0, c.z + 18 | 0, c.team, slots.indexOf(who)]);
@@ -377,6 +377,8 @@ function mend(c, amount, who) {
 // who は攻撃した人（いなければ巨大もち）
 function damage(c, amount, team, who) {
   if (c.core) return c.team !== team && tower.hurt(amount, who);
+  if (c.ride && team !== c.team && !gameOver) c = c.ride;       // 車に乗っている人のかわりに、車が受ける
+  if (c.thing) { if (c.team === team || c.hp <= 0) return false; spark(c, team, who); return solo.strike(c, amount, team, who); }
   if (c.team === team && !gameOver) { if (!c.knock) mend(c, amount * MEND, who); return false; }
   if (c.dead > 0 || c.safe > 0) return false;
   if (c.roll > 0) amount *= ROLL.guard;
@@ -923,6 +925,7 @@ function look(c, m, f, s, range) {
     if (o === c || o.dead > 0 || o.hp <= 0) continue;
     const d = Math.hypot(o.x - c.x, o.y - c.y) - (o.big || 0);
     if (o.team === c.team) { if (d < 300) m.pals++; continue; }
+    if (o.thing && (o.thing === "car" ? !o.team : d > 420 || c.hp < 60)) continue;   // 空の車はねらわない。ぬしとは、元気なときだけ戦う
     if (rescue && d > 200) continue;                            // ダウンしたなかまを助けるときは、近い敵だけ相手にする
     const dim = SOLO && o.player && under(o) === o.team ? 0.75 : 1;   // サバイバル：自分の色の上にいる人は、CPUにも見つかりにくい（人の地図にも映らない）
     if (d > sight * dim || (o.dive && under(o) === o.team && d > 45)) continue;
@@ -1129,6 +1132,13 @@ function cpuSub(c, foe, foeD, lv) {
   else if (foe && foeD > 90 && foeD < 230 && now(k ? 1 : 0.12)) toss(c, solve(foeD, foe.z - c.z - 18, LOB));
 }
 
+// 大福カーに乗っているCPU：見つけた敵をねらって撃つ
+function gunner(c) {
+  const m = c.mind; if (!m || c.bare) return; const s = clamp(levelOf(c).skill + c.knack, 0, 1), a = armOf(c); if (++m.n % 4 === 0) look(c, m, Stage.FOLKS[c.folk], s, a.range);
+  const foe = m.foe && m.foe.dead <= 0 && m.foe.hp > 0 && m.foe !== c.ride ? m.foe : null; if (!foe) { weapon(c, false, false); return; }
+  const d = Math.hypot(foe.x - c.x, foe.y - c.y), off = turnTo(c.aim, Math.atan2(foe.y - c.y, foe.x - c.x)), turn = mix(4, 12, s) * DT; c.aim = turnTo(0, c.aim + clamp(off * 0.4, -turn, turn)); if (a.ball) c.pitch = solve(d, foe.z - c.z - 4, a.ball);
+  weapon(c, Math.abs(off) < 0.2 && d < a.range + 60 && (a.kind !== 2 || c.charge < 0.7), false);
+}
 function human(c, input) {
   c.aim = input.aim; c.pitch = input.pitch; c.jump = input.jump;
   c.dive = input.dive && c.roll <= 0;
@@ -1166,6 +1176,10 @@ function update() {
     if (c.knock) {                                               // ダウン中：ゆっくりはうだけ
       c.dive = c.jump = false; const m = solo.mates(c).filter(solo.up).sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0], q = p ? p.input : null, d = m && Math.hypot(m.x - c.x, m.y - c.y); if (q) { c.aim = q.aim; c.pitch = q.pitch; q.sub = q.take = q.sp = false; q.hand = 0; }
       const l = q ? Math.max(1, Math.hypot(q.dx, q.dy)) : 1; q ? move(c, q.dx / l * 0.3, q.dy / l * 0.3) : d > 40 ? move(c, (m.x - c.x) / d * 0.3, (m.y - c.y) / d * 0.3) : move(c, 0, 0); continue;
+    }
+    if (c.ride) {                                                // 大福カーに乗っている：運転しない人は、撃てる
+      const q = p ? p.input : null, gun = solo.sit(c, q); if (q) { q.sub = q.take = q.sp = false; if (q.hand) { solo.pick(c, q.hand - 1); q.hand = 0; } if (gun) weapon(c, q.shoot, false); } else if (gun) gunner(c);
+      continue;
     }
     const ox = c.x, oy = c.y; p ? human(c, p.input) : cpu(c);
     const gone = Math.hypot(c.x - ox, c.y - oy); if (!c.air && gone < 40) add(c, "walk", gone); if (c.dive && under(c) === c.team) add(c, "dive", DT); add(c, "on", DT);
@@ -1286,7 +1300,7 @@ function snapshot() {
         c.dive && under(c) === c.team ? (c.climb ? 2 + c.climb.way : 1) : 0, c.safe > 0 ? 1 : 0, Math.round(c.tea), p ? p.name : "",
         c.bare ? -1 : c.weapon, +c.charge.toFixed(2), armOf(c).kind === 1 && c.held ? 1 : 0, Math.round(c.hp),
         +(c.gauge / SP_NEED).toFixed(2), c.roll > 0 ? 1 : 0, Math.round(c.z), +c.pitch.toFixed(2),
-        c.streak, p && p.ready ? 1 + p.mode : 0, Math.round(fullHp(c)), c.kit, Math.round(c.tea * tank(c)), Math.ceil(calmLeft(c)), Math.ceil(c.back), Math.round(100 * tank(c)), c.folk, (c.tosses || 0) * 10 + (c.acts || 0), ...(SOLO ? [Math.round(solo.armor(c)), c.sky || 0, c.knock ? 1 : c.ghost ? 2 : 0, c.knock ? Math.ceil(c.knock.t) : c.ghost ? Math.ceil(c.ghost.t) : 0, c.knock ? +c.knock.help.toFixed(2) : 0] : [])];
+        c.streak, p && p.ready ? 1 + p.mode : 0, Math.round(fullHp(c)), c.kit, Math.round(c.tea * tank(c)), Math.ceil(calmLeft(c)), Math.ceil(c.back), Math.round(100 * tank(c)), c.folk, (c.tosses || 0) * 10 + (c.acts || 0), ...(SOLO ? [Math.round(solo.armor(c)), c.sky || 0, c.knock ? 1 : c.ghost ? 2 : 0, c.knock ? Math.ceil(c.knock.t) : c.ghost ? Math.ceil(c.ghost.t) : 0, c.knock ? +c.knock.help.toFixed(2) : 0, solo.on ? solo.seatNo(c) : 0] : [])];
     }),
     shots: shots.map((s) => [s.id, Math.round(s.x), Math.round(s.y), Math.round(s.z), s.size, s.team, ...(s.back !== undefined ? [1] : s.trail ? [] : s.sub !== undefined ? [0, 1, s.sub] : [0, 1])]).concat(tower.on ? tower.orbs() : []),
     turrets: turrets.map((t) => [Math.round(t.x), Math.round(t.y), +t.aim.toFixed(2), Math.round(t.z), +Math.max(0, t.hp / MACHINE).toFixed(2), ...(SOLO ? [t.team] : [])]),
@@ -1426,7 +1440,7 @@ function connect(send) {
         const to = groupOf(g).map((c) => slots.indexOf(c)).find((k) => !slots[k].player); if (to === undefined) return;
         slots[client.slot].player = null; client.slot = to; slots[to].player = id; slots[to].weapon = chosen(client); slots[to].kit = chosenSub(client); hello(client); announce();
       } else if (m.type === "gear") {                              // サバイバルのバッグ
-        const c = slots[client.slot]; if (SOLO && c && client.joined && c.player === id && state === "play") solo.gear(c, m);
+        const c = slots[client.slot]; if (SOLO && c && client.joined && c.player === id && state === "play") { const note = solo.gear(c, m); if (note) { const text = JSON.stringify(note); for (const p of clients.values()) if (p.joined && p.slot >= 0 && slots[p.slot].team === c.team) p.send(text); } }   // 合図は、なかまにだけ送る
       } else if (m.type === "login") {
         login(client, id, m.key).catch((e) => { client.key = null; profiles.delete(m.key); console.error("login", e.message); });
       } else if (m.type === "buy" || m.type === "merge" || m.type === "equip") {   // ショップ
@@ -2086,7 +2100,7 @@ const GIFT = { high: 2600, fall: 20 };                          // 空からの�
 const SKY = 5200;                                              // 飛行船の高さ
 const LEVELS = [0.5, 0.8, 0.95, 1];                            // アイテムが Lv1・2・3・最強になる割合（足していった数）
 
-module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond, support, fx, loot, kill, human, free, paint }) => {
+module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond, support, fx, loot, kill, human, free, paint, damage }) => {
   const { EXTRAS, USES } = Stage, s = { on: false, duo: 0 }; let T = null, id = 1;
   const alive = () => slots.filter((c) => c.dead <= 0), dist = (c, o) => Math.hypot(c.x - o.x, c.y - o.y), R0 = Math.hypot(W, H) / 2, RINGS = PACE.map(([a, b, ...more]) => [Math.round(a * R0 / 185), Math.round(b * R0 / 185), ...more]), who = (c) => slots.indexOf(c);
   const matesOf = (c) => { if (!(s.duo > 1)) return []; const n = who(c), g = n - n % s.duo; return slots.slice(g, g + s.duo).filter((o) => o !== c); }, up_ = (c) => c.dead <= 0 && !c.knock, near1 = (c, list) => list.reduce((a, o) => !a || dist(c, o) < dist(c, a) ? o : a, null), teams = () => new Set(alive().map((c) => c.team)).size;   // 組（2人か3人）は、となりあった枠。あまった枠は、小さい組になる
@@ -2103,12 +2117,15 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
     Object.assign(s, { on: true }); T = { x: W / 2, y: H / 2, r: R0, step: 0, t: RINGS[0][0], moving: false, from: null, to: null, items: [], fresh: new Map(), spots: new Map(), gone: [], opened: [], out: 0, people: slots.some(human), boss: new Map(), got: new Set(), ship, drops: [], fell: 0 };
     next();
     for (const c of slots) Object.assign(c, { x: ship.x0, y: ship.y0, z: SKY, vx: 0, vy: 0, vz: 0, sky: 1, ready: false, plan: null, path: null, upTo: null, onFloor: false, aim: a, b0: { ...c.b }, bare: true, bag: [], hand: 0, weapon: 0, kit: 0, pouch: [], body: [null, null, null, null, null], using: null, safe: 9, fresh: false, back: 0, place: 0, out: false, run: 0, knock: null, ghost: null, gotBack: false, backT: 0, fell: 0, lift: 0, glide: false, liftT: 0, wantUp: null, alone: false, tail: null, side: 0 });
-    for (const c of slots) tune(c);
+    for (const c of slots) tune(c); clock = 0; fun.begin(T);
   };
-  s.stop = () => { s.on = false; T = null; for (const c of slots) { c.bare = c.out = false; c.bag = []; c.pouch = []; c.body = []; c.using = c.path = c.knock = c.ghost = null; c.sky = c.lift = 0; c.glide = false; } };
+  s.stop = () => { s.on = false; T = null; fun.stop(); for (const c of slots) { c.bare = c.out = false; c.bag = []; c.pouch = []; c.body = []; c.using = c.path = c.knock = c.ghost = null; c.sky = c.lift = 0; c.glide = false; } };
 
   // ---- 空
   const shipAt = (k = T.ship.k) => [T.ship.x0 + (T.ship.x1 - T.ship.x0) * k, T.ship.y0 + (T.ship.y1 - T.ship.y0) * k];
+  // ---- おたのしみ（合図・呼びもどし・賞金首・ぬし・車）は surprise.js
+  let clock = 0; const fun = require("./surprise.js")({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond, support, kill, human, paint, damage, EXTRAS, s, fx, who, dist, mates: matesOf, up: up_, clear, toss: (c, o) => toss(c, o), prize: (up) => prize(up), comeBack: (c) => comeBack(c), now: () => clock });
+  s.crowd = () => fun.crowd; s.strike = fun.strike; s.sit = fun.sit; s.seatNo = fun.seatNo;
   // ---- ジャンプマスター：組の1人が飛びおりる所を決めて、まだ船にいるなかまは、いっしょに飛ぶ
   const aboard = (c) => matesOf(c).filter((o) => o.sky === 1 && o.dead <= 0 && !o.alone);
   const bossOf = (c) => {
@@ -2181,7 +2198,7 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
     T.t -= DT * (T.people && !alive().some(human) && !slots.some((c) => c.ghost) ? 5 : 1);      // 人がみんなやられたら、早送りにして、見ている人を待たせない
     if (T.moving) { const k = clamp(1 - T.t / RINGS[T.step][1], 0, 1); for (const n of ["x", "y", "r"]) T[n] = T.from[n] + (T.to[n] - T.from[n]) * k; }
     if (T.t > 0) return;
-    if (!T.moving) { T.moving = true; T.t = RINGS[T.step][1]; T.from = { x: T.x, y: T.y, r: T.r }; fx(["ring", 1]); gift(); }
+    if (!T.moving) { T.moving = true; T.t = RINGS[T.step][1]; T.from = { x: T.x, y: T.y, r: T.r }; fx(["ring", 1]); gift(); fun.arrive(); }
     else { T.moving = false; if (T.step < RINGS.length - 1) { T.step++; T.t = RINGS[T.step][0]; next(); fx(["ring", 0]); } else T.t = 1e9; }
   }
 
@@ -2247,6 +2264,7 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
   // バッグの操作（画面から）。on＝いろいろ入れの i 番目を、武器 n か体につける / off＝はずす / toss＝すてる / use＝使う / swap＝武器のならびかえ
   s.gear = (c, m) => {
     if (m.op === "give" || m.op === "take" || m.op === "alone") return squad(c, m);
+    const note = s.on && fun.gear(c, m); if (note) return note === true ? undefined : note; if (c.ride) return;
     if (!s.on || c.dead > 0 || c.sky || c.knock) return; const whole = (v, top) => Number.isInteger(v) && v >= 0 && v < top, q = whole(m.i, c.pouch.length) ? c.pouch[m.i] : null; if (q && m.k !== undefined && q.k !== m.k) return;   // 見ている間に中身が変わっていたら、何もしない
     if (m.op === "on" && q) {
       if (q.k >= 50) return; if (q.k >= 24) { const n = (q.k >> 2) - 6, old = c.body[n]; c.body[n] = { k: q.k, hp: q.hp }; old ? c.pouch[m.i] = { k: old.k, n: 1, hp: old.hp } : c.pouch.splice(m.i, 1); }
@@ -2291,7 +2309,7 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
   // ---- ダウン（2人組・3人組）。元気ななかまがいる間は、すぐにはやられない。true＝ダウンになった
   s.knock = (c, by) => {
     const pals = matesOf(c).filter(up_); if (!s.on || c.knock || !pals.length) return false;
-    Object.assign(c, { knock: { t: KNOCK.time, help: 0, by: by && by !== c ? by : null }, hp: top(c) * 0.6, safe: 1, using: null, dive: false, roll: 0, charge: 0, held: false, climb: null, wall: null, path: null, awake: false, streak: 0 }); for (const m of pals) { m.think = 0; if (m.mind) m.path = null; } fx(["knock", who(c), by ? who(by) : -1]); return true;
+    Object.assign(c, { knock: { t: KNOCK.time, help: 0, by: by && by !== c ? by : null }, ride: fun.getOff(c, false) || null, hp: top(c) * 0.6, safe: 1, using: null, dive: false, roll: 0, charge: 0, held: false, climb: null, wall: null, path: null, awake: false, streak: 0 }); for (const m of pals) { m.think = 0; if (m.mind) m.path = null; } fx(["knock", who(c), by ? by.foe ? -12 : who(by) : -1]); return true;
   };
   function lying(c) {
     const k = c.knock, m = near1(c, matesOf(c).filter((m) => up_(m) && !m.sky && !(m.roll > 0) && Math.abs(m.z - c.z) < 50 && dist(m, c) < KNOCK.reach)), near = !!m;
@@ -2311,13 +2329,14 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
     if (g.list.every((q) => q[2])) return comeBack(c); if ((g.t -= DT) <= 0) { c.ghost = null; fx(["fade", who(c)]); }
   };
   function comeBack(c) {
+    fun.back(c);
     let { x, y } = c; for (let k = 0; k < 40; k++) { const a = rand(0, 7), r = Math.min(T.to.r * 0.8, 200 + k * 60), u = (k < 20 ? c.x : T.to.x) + Math.cos(a) * r, v = (k < 20 ? c.y : T.to.y) + Math.sin(a) * r; if (Stage.shore(u, v) > 300 && Math.hypot(u - T.x, v - T.y) < T.r * 0.9) { x = u; y = v; break; } }
     Object.assign(c, { ghost: null, backT: 0, tail: null, dead: 0, place: 0, x, y, z: ground(x, y) + 2400, vx: 0, vy: 0, vz: -300, sky: 2, lift: 0, glide: false, bare: true, bag: [], hand: 0, weapon: 0, kit: 0, pouch: [], body: [null, null, null, null, null], using: null, path: null, upTo: null, knock: null, tea: 100, roll: 0, climb: null, wall: null, charge: 0, held: false, onFloor: false, out: false, think: 0, plan: { x: null, k: 0 } });
     tune(c); c.hp = top(c); const b = boxesNear(x, y, 1500).filter((q) => !q.house || !q.n).sort((a, b) => dist(c, a) - dist(c, b))[0]; if (b) c.plan = { x: b.house ? b.house.x + 150 : b.x, y: b.house ? b.house.y + 345 : b.y + 24, k: 0 }; fx(["return", who(c)]);
   }
   s.pending = () => slots.some((c) => c.ghost);
   s.tick = () => {
-    gifts();
+    clock += DT; gifts(); fun.tick();
     if (T.ship) { const q = T.ship; q.k += DT / q.time; if (q.k > 1.12 && !slots.some((c) => c.sky === 1)) T.ship = null; } else ring();
     for (const o of T.items) if (o.t > 0) o.t -= DT;
     for (const c of slots) {
@@ -2325,6 +2344,7 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
       c.out = Math.hypot(c.x - T.x, c.y - T.y) > T.r;
       if (c.out && c.safe <= 0) { c.hp -= RINGS[T.step][3] * DT; if (c.hp <= 0 && !s.knock(c, null)) kill(c, c.knock?.by); if (c.dead > 0) continue; }
       if (c.knock) { lying(c); continue; }
+      if (c.ride) { if (c.using) c.using = null; continue; }
       c.liftT -= DT; const gust = c.onFloor && !(c.liftT > 0) && !(c.roll > 0) && (human(c) || c.wantUp) ? Stage.gustAt(c.x, c.y) : null;
       if (gust && c.z - ground(c.x, c.y) < 20) { Object.assign(c, { sky: 2, lift: c.z + gust[2], glide: true, vx: 0, vy: 0, vz: 500, using: null, dive: false, climb: null, wall: null, path: null, charge: 0, held: false, onFloor: false, plan: c.wantUp || null }); c.wantUp = null; fx(["gust", who(c)]); continue; }
       for (const b of boxesNear(c.x, c.y, OPEN)) {
@@ -2342,7 +2362,7 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
     return false;
   };
   s.down = (c) => {
-    if (!s.on) return; c.place = teams() + 1; c.fell = ++T.fell; c.knock = null; for (const q of c.bag) toss(c, q); for (const q of c.pouch) toss(c, { w: 100 + q.k, n: q.n, hp: q.hp }); for (const q of c.body) if (q && !(q.k >= 40 && !(q.hp > 0))) toss(c, { w: 100 + q.k, n: 1, hp: q.hp });
+    if (!s.on) return; const by = c.knock?.by || c.hurtBy; fun.down(c, by); c.place = teams() + 1; c.fell = ++T.fell; c.knock = null; for (const q of c.bag) toss(c, q); for (const q of c.pouch) toss(c, { w: 100 + q.k, n: q.n, hp: q.hp }); for (const q of c.body) if (q && !(q.k >= 40 && !(q.hp > 0))) toss(c, { w: 100 + q.k, n: 1, hp: q.hp });
     c.bag = []; c.pouch = []; c.body = [null, null, null, null, null]; c.using = c.path = null; c.bare = true; c.sky = c.lift = 0; c.glide = false; c.tail = null; haunt(c);
     if (!matesOf(c).some(up_)) for (const m of matesOf(c)) if (m.dead <= 0 && m.knock) kill(m, m.knock.by);   // 起こしてくれる人が、いなくなった
   };
@@ -2359,7 +2379,7 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
     c.upTo = null;
     const to = T.moving || T.t < 12 + (Math.hypot(c.x - T.to.x, c.y - T.to.y) - T.to.r) / 130 ? T.to : T, safe = (o, k = 0.92) => Math.hypot(o.x - to.x, o.y - to.y) < Math.max(40, to.r * k);
     const seek = (b) => { if (!b.house || b.w !== undefined) return [b.x, b.y]; c.upTo = b; return Stage.houseWay(b.house, b.n)[0]; };   // 建物の中の宝箱は、まず入り口へ
-    const pals = matesOf(c).filter((o) => o.dead <= 0), hurt = near1(c, pals.filter((o) => o.knock && dist(c, o) < 3500)); if (hurt) return [hurt.x, hurt.y];   // なかまを助けに行く
+    const pals = matesOf(c).filter((o) => o.dead <= 0), hurt = near1(c, pals.filter((o) => o.knock && dist(c, o) < 3500)); if (hurt) return [hurt.x, hurt.y]; const side = !c.bare && fun.errand(c); if (side) return side;   // なかまを助けに行く
     if (c.bare) {                                               // まず武器。安全な所の、近い宝箱か落ちている武器
       for (const far of [900, 2000, 3600]) {
         const list = [...boxesNear(c.x, c.y, far), ...T.items.filter((o) => o.w < 100 && dist(c, o) < far)].filter((o) => safe(o, 1)); if (!list.length) continue;
@@ -2395,8 +2415,160 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
   s.risky = (c) => Math.hypot(c.x - T.x, c.y - T.y) > T.r - 30;
   // 画面に送る分。me＝人のバッグ { h: 手に持つ番号, w: [[武器, サブ, [つけた物]]], p: [[番号, こ数, のこり]], b: 体 [番号, のこり], u: 使っている物 }
   const sack = (c) => ({ h: c.hand, w: c.bag.map((q) => [q.w, q.kit, q.at]), p: c.pouch.map((q) => q.hp !== undefined ? [q.k, q.n, Math.round(q.hp)] : [q.k, q.n]), b: c.body.map((q) => q ? [q.k, ...(q.hp !== undefined ? [Math.round(q.hp)] : [])] : 0), ...(c.using ? { u: [c.using.k, +(c.using.t / USES[c.using.k - 50].time).toFixed(2)] } : {}), ...(s.duo > 1 && T.ship && c.sky === 1 ? { j: c.alone ? -1 : who(bossOf(c)) } : {}), ...(c.sky === 2 && c.tail ? { f: who(c.tail) } : {}), ...(c.ghost ? { g: [Math.ceil(c.ghost.t), c.ghost.list] } : {}) });
-  s.view = () => T && s.on ? { z: [T.x, T.y, T.r, T.to.x, T.to.y, T.to.r].map(Math.round), t: Math.ceil(Math.min(T.t, 999)), m: T.moving ? 1 : 0, last: T.step === RINGS.length - 1 ? 1 : 0, n: alive().length, ...(s.duo ? { g: teams() } : {}), ...(T.drops.length ? { gifts: T.drops.map((o) => [o.id, o.x, o.y, Math.round(o.z), o.open ? 1 : 0, Math.round(o.to)]) } : {}), bags: Object.fromEntries(slots.map((c, i) => [i, c]).filter(([, c]) => human(c)).map(([i, c]) => [i, sack(c)])), ...(T.ship ? { ship: [T.ship.x0, T.ship.y0, T.ship.x1, T.ship.y1, SKY].map(Math.round).concat(+T.ship.k.toFixed(4), T.ship.time) } : {}) } : null;
+  s.view = () => T && s.on ? { ...fun.view(), z: [T.x, T.y, T.r, T.to.x, T.to.y, T.to.r].map(Math.round), t: Math.ceil(Math.min(T.t, 999)), m: T.moving ? 1 : 0, last: T.step === RINGS.length - 1 ? 1 : 0, n: alive().length, ...(s.duo ? { g: teams() } : {}), ...(T.drops.length ? { gifts: T.drops.map((o) => [o.id, o.x, o.y, Math.round(o.z), o.open ? 1 : 0, Math.round(o.to)]) } : {}), bags: Object.fromEntries(slots.map((c, i) => [i, c]).filter(([, c]) => human(c)).map(([i, c]) => [i, sack(c)])), ...(T.ship ? { ship: [T.ship.x0, T.ship.y0, T.ship.x1, T.ship.y1, SKY].map(Math.round).concat(+T.ship.k.toFixed(4), T.ship.time) } : {}) } : null;
   return s;
+};
+
+},
+"./surprise.js": function (module, require) {
+// サバイバルのおたのしみ5つ：合図ピン・仲間の呼びもどし・賞金首・島のぬし・ころがり大福カー。survive.js が使う
+const CAR = { hp: 260, speed: 470, crush: 45, every: 5, near: 95, hurt: 25 };   // 大福カー：HP・速さ・ひいたときのダメージ・何人に1台か・乗れる距離・こわれたとき乗っていた人がうけるダメージ
+const LORD = { hp: 1500, big: 70, sight: 700, roam: 260, rest: 2.4, stomp: [210, 40, 1.1], throw: [85, 35, 1.3] };   // 島のぬし：HP・大きさ・気づく距離・動く広さ・休む秒・ふみつけと投げもちの[広さ, ダメージ, 当たるまでの秒]
+const BELL = { time: 3, reach: 75, until: 2 };                  // 鐘：鳴らすのにかかる秒・とどく距離・円が何回ちぢむまで呼べるか
+const CROWN = { ko: 2, every: 3 };                              // 賞金首：何人たおしたらなれるか・調べる間かくの秒
+const PING = { wait: 0.4, time: 14 };                           // 合図：つぎに出せるまでの秒・CPUのなかまがおぼえている秒
+const SEATS = [[20, 0], [-16, -20], [-16, 20]];                 // 大福カーの席（前へ, 横へ）。はじめが運転席
+
+module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond, support, kill, human, paint, damage, EXTRAS, s, fx, who, dist, mates, up, clear, toss, prize, comeBack, now }) => {
+  let T = null, id = 1, crownT = 0; const x = { cars: [], lord: null, marks: [], charms: [], top: -1, crowd: slots };
+  const alive = (c) => c.dead <= 0, safeAt = (o, k = 0.95) => Math.hypot(o.x - T.to.x, o.y - T.to.y) < T.to.r * k;
+
+  x.begin = (t) => {
+    T = t; Object.assign(x, { cars: [], lord: null, marks: [], charms: [], top: -1 }); crownT = 0; for (const c of slots) Object.assign(c, { ride: null, order: null, pingT: 0, bellT: 0 });
+    for (let n = Math.round(slots.length / CAR.every) + 1; n > 0; n--) for (let k = 0; k < 60; k++) {
+      const a = rand(0, 7), r = Math.sqrt(Math.random()) * Math.min(W, H) * 0.42, u = Math.round(W / 2 + Math.cos(a) * r), v = Math.round(H / 2 + Math.sin(a) * r); if (Stage.shore(u, v) < 500 || !clear(u, v, 90) || Stage.indoors(u, v) || Stage.gustAt(u, v) || x.cars.some((o) => Math.hypot(o.x - u, o.y - v) < 2500)) continue;
+      x.cars.push({ thing: "car", id: id++, x: u, y: v, z: ground(u, v), vx: 0, vy: 0, vz: 0, aim: rand(-3, 3), hp: CAR.hp, team: 0, big: 34, crew: [null, null, null], want: [0, 0], paintT: 0, dead: 0, safe: 0, ran: 0, lit: 0, roll: 0, dive: false }); break;
+    }
+    crowd();
+  };
+  x.stop = () => { T = null; Object.assign(x, { cars: [], lord: null, marks: [], charms: [], top: -1, crowd: slots }); for (const c of slots) c.ride = null; };
+  // 弾や攻撃が当たる相手。乗っている人のかわりに、車が当たる
+  function crowd() { const list = slots.filter((c) => !c.ride).concat(x.cars); if (x.lord) list.push(x.lord); x.crowd = list; }
+
+  // ---- ころがり大福カー
+  const seatAt = (o, n) => { const [f, side] = SEATS[n], a = Math.cos(o.aim), b = Math.sin(o.aim); return [o.x + a * f - b * side, o.y + b * f + a * side]; };
+  const crewOf = (o) => o.crew.filter(Boolean);
+  x.carNear = (c) => !c.ride && x.cars.filter((o) => dist(c, o) < (human(c) ? CAR.near : CAR.near * 1.8) &&   // CPUは、少し遠くからでも飛び乗る
+    Math.abs(c.z - o.z) < 50 && o.crew.includes(null) && (!crewOf(o).length || crewOf(o)[0].team === c.team)).sort((a, b) => dist(c, a) - dist(c, b))[0] || null;
+  function board(c) {
+    const o = x.carNear(c); if (!o || !up(c) || c.sky || c.roll > 0 || c.air) return; const n = human(c) ? o.crew.indexOf(null) : o.crew.indexOf(null, 1); if (n < 0) return;
+    o.crew[n] = c; o.team = c.team; Object.assign(c, { ride: o, seat: n, using: null, dive: false, climb: null, wall: null, path: null, charge: 0, held: false, jump: false, vx: 0, vy: 0 }); fx(["ride", who(c), 1]); crowd();
+    if (human(c)) for (const m of mates(c)) if (!human(m) && !m.ride && dist(m, c) < 900) Object.assign(m, { order: null, path: null, goal: null, think: 0 });   // CPUのなかまは、やめて乗りに来る
+  }
+  function getOff(c, hop = true) {
+    const o = c.ride; if (!o) return; o.crew[c.seat] = null; c.ride = null; if (!crewOf(o).length) { o.team = 0; o.want = [0, 0]; }
+    for (let k = 0; k < 16; k++) { const a = o.aim + Math.PI / 2 * (c.seat === 1 ? -1 : 1) + k * 0.7, u = o.x + Math.cos(a) * 62, v = o.y + Math.sin(a) * 62; if (!Stage.outside(u, v, 20) && !blocked(u, v, o.z + 6, 14)) { c.x = u; c.y = v; break; } }
+    Object.assign(c, { z: support(c.x, c.y, o.z + 20), vz: 0, vx: 0, vy: 0, onFloor: true, think: 0, goal: null, held: false, charge: 0 }); if (hop) fx(["ride", who(c), 0]);
+    if (!o.crew[0]) { const n = o.crew.findIndex((q) => q && human(q)); if (n > 0) { o.crew[0] = o.crew[n]; o.crew[n] = null; o.crew[0].seat = 0; } }   // 運転する人がおりたら、次の人が代わる
+    crowd();
+  }
+  x.getOff = getOff;
+  // 乗っている人：場所は席に合わせる。運転する人は走る向き、ほかの人はねらって撃つ（撃つのは game.js）
+  x.sit = (c, input) => {
+    const o = c.ride; if (input) { c.aim = input.aim; c.pitch = input.pitch; if (c.seat === 0) { const l = Math.max(1, Math.hypot(input.dx, input.dy)); o.want = [input.dx / l, input.dy / l]; } }
+    [c.x, c.y] = seatAt(o, c.seat); c.z = o.z + 30; c.onFloor = false; c.vz = 0; c.tea = Math.min(100, c.tea + DT * 8 * (c.b.refill || 1)); return c.seat > 0;
+  };
+  function drive(o) {
+    for (const c of crewOf(o)) if (c.dead > 0 || c.knock || c.ride !== o) { if (c.ride === o) getOff(c, false); else o.crew[o.crew.indexOf(c)] = null; }
+    const men = crewOf(o), boss = o.crew[0]; if (!men.some(human)) for (const c of men) getOff(c); if (!boss) o.want = [0, 0];   // 運転できるのは人だけ。CPUは、人の車に乗せてもらう
+    const go = Math.hypot(...o.want) > 0.05, top = CAR.speed * (inPond(o.x, o.y) ? 0.45 : 1), grip = go ? 0.055 : 0.085, was = Math.hypot(o.vx, o.vy); o.vx += (o.want[0] * top - o.vx) * grip; o.vy += (o.want[1] * top - o.vy) * grip; if (!go && was < 12) o.vx = o.vy = 0;
+    const bad = (u, v) => Stage.outside(u, v, 60) || blocked(u, v, o.z + 8, 32) || Stage.indoors(u, v) || ground(u, v) - o.z > 24, step = (k) => { const u = o.x + (k ? 0 : o.vx * DT), v = o.y + (k ? o.vy * DT : 0); if (bad(u, v) && !bad(o.x, o.y)) { if (was > 220) { fx(["bump", Math.round(o.x), Math.round(o.y), Math.round(o.z)]); } k ? o.vy *= -0.3 : o.vx *= -0.3; } else { o.x = clamp(u, 60, W - 60); o.y = clamp(v, 60, H - 60); } };
+    if (was > 0) { step(0); step(1); }
+    const speed = Math.hypot(o.vx, o.vy); if (speed > 40) { const off = Math.atan2(o.vy, o.vx) - o.aim; o.aim += Math.atan2(Math.sin(off), Math.cos(off)) * 0.16; o.aim = Math.atan2(Math.sin(o.aim), Math.cos(o.aim)); }
+    const base = support(o.x, o.y, o.z + 8); if (o.z - base < 14) { o.z = base; o.vz = 0; } else { o.vz -= 800 * DT; o.z = Math.max(base, o.z + o.vz * DT); if (o.z === base) o.vz = 0; }
+    o.ran -= DT; o.lit -= DT; if (!boss || speed < 60) return;
+    if ((o.paintT -= DT) <= 0 && Math.abs(o.z - ground(o.x, o.y)) < 10) { o.paintT = 0.09; paint(Math.round(o.x), Math.round(o.y), 32, o.team, boss); }   // 通った道が、自分の色になる
+    if (speed > 230) for (const c of slots) if (!c.ride && c.team !== o.team && c.dead <= 0 && !c.sky && !(c.ran > 0) && Math.abs(c.z - o.z) < 36 && dist(c, o) < 50 && damage(c, CAR.crush, o.team, boss)) { c.ran = 0.9; fx(["splash", Math.round(c.x), Math.round(c.y), 34, o.team]); }
+  }
+  function wreck(o) { const men = crewOf(o); for (const c of men) { getOff(c, false); c.hp = Math.max(1, c.hp - CAR.hurt); c.safe = Math.max(c.safe, 0.6); } x.cars.splice(x.cars.indexOf(o), 1); fx(["wreck", Math.round(o.x), Math.round(o.y), Math.round(o.z)]); crowd(); }
+  // 車やぬしに当たった
+  x.strike = (o, amount, team, by) => {
+    amount *= by?.b?.attack || 1; o.hp -= amount; if (o.hp > 0) return true; o.hp = 0;
+    if (o.thing === "car") wreck(o);
+    else {
+      o.dead = 1; x.lord = null; x.marks = []; const at = { x: o.x, y: o.y, z: o.z }, a = Math.random() * 6 | 0, b = 6 + (Math.random() * 4 | 0);   // ごほうび：最強3つと回復
+      for (const q of [{ w: 100 + a * 4 + 3, n: 1 }, { w: 100 + b * 4 + 3, n: 1 }, { w: 143, n: 1, hp: EXTRAS[10].armor[3] }, { w: 151, n: 1 }, { w: 151, n: 1 }]) toss(at, q); fx(["lorddown", Math.round(o.x), Math.round(o.y), by ? who(by) : -1]); crowd();
+    }
+    return true;
+  };
+
+  // ---- 島のぬし：円が2回目にちぢみはじめるとき、次の円の中に出る。近くの人へ、ふみつけともち投げ。印が出てから当たるので、よけられる
+  x.arrive = () => {
+    if (x.lord || T.step !== 1) return; for (let k = 0; k < 80; k++) {
+      const a = rand(0, 7), r = T.to.r * 0.6 * Math.sqrt(Math.random()), u = Math.round(T.to.x + Math.cos(a) * r), v = Math.round(T.to.y + Math.sin(a) * r); if (Stage.shore(u, v) < 400 || !clear(u, v, 110) || Stage.indoors(u, v)) continue;
+      x.lord = { thing: "lord", foe: true, kind: 10, team: 0, x: u, y: v, z: ground(u, v), home: [u, v], hp: LORD.hp, big: LORD.big, aim: 0, rest: 3, turn: 0, dead: 0, safe: 0, ran: 0, lit: 0, roll: 0, back: 0, streak: 0, awake: false, dive: false, b: { attack: 1 } }; fx(["lord", u, v]); crowd(); return;
+    }
+  };
+  function rule(o) {
+    o.lit -= DT; o.ran -= DT; if (Math.hypot(o.x - T.x, o.y - T.y) > T.r + 60) { x.lord = null; x.marks = []; fx(["lordgone", Math.round(o.x), Math.round(o.y)]); return crowd(); }   // もやもやにのまれたら、帰っていく
+    const foe = slots.filter((c) => c.dead <= 0 && !c.sky && !c.knock && dist(c, o) < LORD.sight).sort((a, b) => dist(a, o) - dist(b, o))[0];
+    if (foe) {
+      const a = Math.atan2(foe.y - o.y, foe.x - o.x), off = a - o.aim; o.aim += clamp(Math.atan2(Math.sin(off), Math.cos(off)), -2 * DT, 2 * DT); const u = o.x + Math.cos(a) * 75 * DT, v = o.y + Math.sin(a) * 75 * DT;
+      if (!x.marks.length && dist(foe, o) > 120 && Math.hypot(u - o.home[0], v - o.home[1]) < LORD.roam && !blocked(u, v, o.z + 8, 55) && !Stage.outside(u, v, 90)) { o.x = u; o.y = v; o.z = ground(u, v); }
+      if (!x.marks.length && (o.rest -= DT) <= 0) {
+        o.rest = LORD.rest; const [r, hurt, t] = dist(foe, o) < 240 ? LORD.stomp : LORD.throw;
+        if (r === LORD.stomp[0]) x.marks.push({ x: o.x, y: o.y, r, hurt, t, all: t }); else for (let n = 0; n < 3; n++) x.marks.push({ x: foe.x + (foe.vx || 0) * 0.5 * n + rand(-70, 70) * (n ? 1 : 0.2), y: foe.y + (foe.vy || 0) * 0.5 * n + rand(-70, 70) * (n ? 1 : 0.2), r, hurt, t: t + n * 0.18, all: t });
+        fx(["lordact", r === LORD.stomp[0] ? 1 : 2, Math.round(o.x), Math.round(o.y)]);
+      }
+    } else if (o.hp < LORD.hp) o.hp = Math.min(LORD.hp, o.hp + 20 * DT);
+    for (const m of x.marks) if ((m.t -= DT) <= 0) {
+      fx(["slam", Math.round(m.x), Math.round(m.y), m.r]); const z = ground(m.x, m.y); for (const c of [...x.crowd]) if (c !== o && c.dead <= 0 && !c.sky && Math.hypot(c.x - m.x, c.y - m.y) < m.r + (c.big || 0) * 0.5 && Math.abs(c.z - z) < 60 && !Stage.parted(c.x, c.y, z + 8, c.z + 8)) damage(c, m.hurt, 0, o);
+    }
+    x.marks = x.marks.filter((m) => m.t > 0);
+  }
+
+  // ---- 賞金首：いちばん多くたおしている人。全員の地図にうつる
+  function crown() {
+    if ((crownT -= DT) > 0 && (x.top < 0 || alive(slots[x.top]))) return; crownT = CROWN.every; if (T.ship) return; const was = x.top >= 0 && alive(slots[x.top]) ? slots[x.top] : null, list = slots.filter((c) => alive(c) && c.did.ko >= CROWN.ko); let best = was;
+    for (const c of list) if (!best || c.did.ko > best.did.ko) best = c; const n = best ? who(best) : -1; if (n !== x.top) { x.top = n; if (n >= 0) fx(["crown", n, best.did.ko]); }
+  }
+
+  // ---- 呼びもどし：やられた人は「お守り」を落とす。なかまが拾って、鐘のそばに立つと、空からもどれる
+  const teamUp = (c) => mates(c).some(alive), ringable = () => T.step <= BELL.until;
+  x.down = (c, by) => {
+    if (c.ride) getOff(c, false); c.order = null; if (x.top === who(c)) {
+      x.top = -1; crownT = CROWN.every; fx(["crowndown", who(c), by && !by.foe ? who(by) : -1]); toss(c, { w: 100 + (Math.random() * 10 | 0) * 4 + 3, n: 1 }); toss(c, { w: 151, n: 1 });   // ごほうび：最強1つと医療キット
+    }
+    for (const q of x.charms) if (q.by === c) Object.assign(q, { by: null, x: c.x, y: c.y, z: c.z });
+    x.charms = x.charms.filter((q) => q.who !== c); if (ringable() && teamUp(c)) { x.charms.push({ id: id++, who: c, x: c.x, y: c.y, z: c.z, by: null }); fx(["charm", who(c)]); }
+  };
+  x.back = (c) => { x.charms = x.charms.filter((q) => q.who !== c); };
+  function charms() {
+    if (!x.charms.length) return; x.charms = x.charms.filter((q) => ringable() && q.who.dead > 0 && teamUp(q.who));
+    for (const q of x.charms) if (!q.by) { const c = mates(q.who).find((o) => up(o) && !o.sky && dist(o, q) < 55 && Math.abs(o.z - q.z) < 60); if (c) { q.by = c; fx(["carry", who(q.who), who(c)]); } }
+    for (const c of slots) {
+      const mine = alive(c) && !c.knock && !c.sky && x.charms.filter((q) => q.by === c); if (!mine || !mine.length) { c.bellT = 0; continue; }
+      const bell = Stage.bells().find(([u, v]) => Math.hypot(u - c.x, v - c.y) < BELL.reach); if (!bell || c.ride || Math.abs(c.z - ground(...bell)) > 60) { c.bellT = 0; continue; }
+      if ((c.bellT = (c.bellT || 0) + DT) < BELL.time) continue; c.bellT = 0; fx(["bell", bell[0], bell[1], who(c)]); for (const q of mine) { const o = q.who; o.x = bell[0]; o.y = bell[1]; comeBack(o); } x.charms = x.charms.filter((q) => q.by !== c);
+    }
+  }
+  // CPU の寄り道。[x, y] か null
+  x.errand = (c) => {
+    if (c.order && (c.order.t < now() || dist(c, c.order) < 110)) c.order = null;     const ride = mates(c).find((o) => alive(o) && o.ride && human(o) && o.ride.crew.slice(1).includes(null) && dist(c, o) < 900); if (ride) return [ride.ride.x, ride.ride.y]; if (c.order) return [c.order.x, c.order.y];
+    const mine = x.charms.find((q) => q.by === c); if (mine) { const b = Stage.bells().map(([u, v]) => ({ x: u, y: v })).filter((o) => safeAt(o) && dist(c, o) < 9000).sort((a, b) => dist(c, a) - dist(c, b))[0]; if (b) return dist(c, b) < 50 ? [c.x, c.y] : [b.x, b.y]; }
+    const lost = x.charms.find((q) => !q.by && mates(c).includes(q.who) && safeAt(q) && dist(c, q) < 4000); return lost ? [lost.x, lost.y] : null;
+  };
+
+  // ---- 合図ピンと、乗りおり（画面から）
+  x.gear = (c, m) => {
+    if (m.op === "ride") { if (c.ride) getOff(c); else if (!c.sky && up(c)) board(c); return true; }
+    if (m.op !== "ping") return false; if (!alive(c) || c.pingT > now() || ![m.x, m.y].every(Number.isFinite) || !T) return true; c.pingT = now() + PING.wait;
+    const u = Math.round(clamp(m.x, 0, W)), v = Math.round(clamp(m.y, 0, H)), kind = Number.isInteger(m.k) && m.k >= 0 && m.k <= 4 ? m.k : 0, w = Number.isInteger(m.w) && m.w >= 0 && m.w < 160 ? m.w : -1, z = Number.isFinite(m.z) ? Math.round(clamp(m.z, -50, 900)) : Math.round(ground(u, v));
+    for (const o of mates(c)) if (!human(o) && alive(o) && Stage.shore(u, v) > 0) { o.order = { x: u, y: v, t: now() + PING.time }; o.think = 0; }   // CPUのなかまは、そこへ来てくれる
+    return { type: "ping", who: who(c), x: u, y: v, z, k: kind, w };
+  };
+
+  x.tick = () => {
+    for (const o of [...x.cars]) drive(o); for (const c of slots) if (!human(c) && !c.ride && up(c) && !c.sky) { const o = x.carNear(c); if (o && crewOf(o).some(human) && Math.hypot(o.vx, o.vy) < 140) board(c); }
+    if (x.lord) rule(x.lord); crown(); charms(); crowd();
+  };
+  x.seatNo = (c) => c.ride ? c.ride.id * 4 + c.seat + 1 : 0;
+  x.view = () => {
+    const ringing = slots.filter((c) => c.bellT > 0).map((c) => [who(c), +(c.bellT / BELL.time).toFixed(2)]), L = x.lord;
+    return { ...(x.cars.length ? { cars: x.cars.map((o) => [o.id, Math.round(o.x), Math.round(o.y), Math.round(o.z), +o.aim.toFixed(2), Math.ceil(o.hp / CAR.hp * 100), o.team]) } : {}), ...(L ? { lord: [Math.round(L.x), Math.round(L.y), Math.round(L.z), +L.aim.toFixed(2), Math.ceil(L.hp / LORD.hp * 100)] } : {}), ...(x.marks.length ? { marks: x.marks.map((m) => [Math.round(m.x), Math.round(m.y), m.r, +clamp(1 - m.t / m.all, 0, 1).toFixed(2)]) } : {}),
+      ...(x.top >= 0 ? { top: x.top } : {}), ...(x.charms.length ? { charms: x.charms.map((q) => [q.id, Math.round(q.x), Math.round(q.y), Math.round(q.z), who(q.who), q.by ? who(q.by) : -1]) } : {}), ...(ringing.length ? { ringing } : {}) };
+  };
+  return x;
 };
 
 },
@@ -2945,6 +3117,14 @@ const build = (kind) => {
     atHome: (team, x, y, r = 0) => { const h = Stage.current.homes[team]; return !!h && near(h, x, y, r); },
     plotOf: (x, y) => plotIn(Stage.current, x, y),   // サバイバルの、その場所の区画
     inPond: (x, y) => (solo ? Stage.plotOf(x, y)[4].ponds : Stage.current.ponds).some(([px, py, r]) => (x - px) ** 2 + (y - py) ** 2 < r * r),
+    // 呼びもどしの鐘。島に同じくらいの間かくでならぶ（計算と画面で、同じ場所になる）。[[x, y]]
+    bells() {
+      const st = Stage.current; if (st.bells) return st.bells; st.bells = []; const gap = Math.max(3, Math.round(NX / 5));
+      for (let j = gap >> 1; j < NY; j += gap) for (let i = gap >> 1; i < NX; i += gap) {
+        const cx = (i + 0.5) * PLOT, cy = (j + 0.5) * PLOT; for (let k = 0; k < 260; k++) { const a = k * 2.4, d = Math.sqrt(k) * 46, x = Math.round(cx + Math.cos(a) * d), y = Math.round(cy + Math.sin(a) * d), b = plotIn(st, x, y)[4]; if (shoreOf(st.coast, x, y) < 500 || indoors(x, y) || Stage.inWall(x, y, 130) || b.ponds.some(([u, v, r]) => Math.hypot(x - u, y - v) < r + 60) || b.chests.some(([u, v]) => Math.hypot(x - u, y - v) < 100) || b.gusts.some(([u, v]) => Math.hypot(x - u, y - v) < 130)) continue; st.bells.push([x, y]); break; }
+      }
+      return st.bells;
+    },
     UPS_, MARKS, areaOf: (x, y) => Stage.current.areas[Stage.plotOf(x, y)[3]],   // サバイバルの、その場所の地域（名前・★）
     gustAt: (x, y) => Stage.plotOf(x, y)[4].gusts.find(([a, b]) => Math.hypot(a - x, b - y) < 40),   // ふき上げる風（ジャンプ台と、建物の横）。[x, y, 上がる高さ]
     indoors, houseWay, houseExit, plotNo: (k) => plotNo(Stage.current, k), FLOOR,

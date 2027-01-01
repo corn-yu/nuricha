@@ -12,7 +12,7 @@ const GIFT = { high: 2600, fall: 20 };                          // 空からの�
 const SKY = 5200;                                              // 飛行船の高さ
 const LEVELS = [0.5, 0.8, 0.95, 1];                            // アイテムが Lv1・2・3・最強になる割合（足していった数）
 
-module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond, support, fx, loot, kill, human, free, paint }) => {
+module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond, support, fx, loot, kill, human, free, paint, damage }) => {
   const { EXTRAS, USES } = Stage, s = { on: false, duo: 0 }; let T = null, id = 1;
   const alive = () => slots.filter((c) => c.dead <= 0), dist = (c, o) => Math.hypot(c.x - o.x, c.y - o.y), R0 = Math.hypot(W, H) / 2, RINGS = PACE.map(([a, b, ...more]) => [Math.round(a * R0 / 185), Math.round(b * R0 / 185), ...more]), who = (c) => slots.indexOf(c);
   const matesOf = (c) => { if (!(s.duo > 1)) return []; const n = who(c), g = n - n % s.duo; return slots.slice(g, g + s.duo).filter((o) => o !== c); }, up_ = (c) => c.dead <= 0 && !c.knock, near1 = (c, list) => list.reduce((a, o) => !a || dist(c, o) < dist(c, a) ? o : a, null), teams = () => new Set(alive().map((c) => c.team)).size;   // 組（2人か3人）は、となりあった枠。あまった枠は、小さい組になる
@@ -29,12 +29,15 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
     Object.assign(s, { on: true }); T = { x: W / 2, y: H / 2, r: R0, step: 0, t: RINGS[0][0], moving: false, from: null, to: null, items: [], fresh: new Map(), spots: new Map(), gone: [], opened: [], out: 0, people: slots.some(human), boss: new Map(), got: new Set(), ship, drops: [], fell: 0 };
     next();
     for (const c of slots) Object.assign(c, { x: ship.x0, y: ship.y0, z: SKY, vx: 0, vy: 0, vz: 0, sky: 1, ready: false, plan: null, path: null, upTo: null, onFloor: false, aim: a, b0: { ...c.b }, bare: true, bag: [], hand: 0, weapon: 0, kit: 0, pouch: [], body: [null, null, null, null, null], using: null, safe: 9, fresh: false, back: 0, place: 0, out: false, run: 0, knock: null, ghost: null, gotBack: false, backT: 0, fell: 0, lift: 0, glide: false, liftT: 0, wantUp: null, alone: false, tail: null, side: 0 });
-    for (const c of slots) tune(c);
+    for (const c of slots) tune(c); clock = 0; fun.begin(T);
   };
-  s.stop = () => { s.on = false; T = null; for (const c of slots) { c.bare = c.out = false; c.bag = []; c.pouch = []; c.body = []; c.using = c.path = c.knock = c.ghost = null; c.sky = c.lift = 0; c.glide = false; } };
+  s.stop = () => { s.on = false; T = null; fun.stop(); for (const c of slots) { c.bare = c.out = false; c.bag = []; c.pouch = []; c.body = []; c.using = c.path = c.knock = c.ghost = null; c.sky = c.lift = 0; c.glide = false; } };
 
   // ---- 空
   const shipAt = (k = T.ship.k) => [T.ship.x0 + (T.ship.x1 - T.ship.x0) * k, T.ship.y0 + (T.ship.y1 - T.ship.y0) * k];
+  // ---- おたのしみ（合図・呼びもどし・賞金首・ぬし・車）は surprise.js
+  let clock = 0; const fun = require("./surprise.js")({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond, support, kill, human, paint, damage, EXTRAS, s, fx, who, dist, mates: matesOf, up: up_, clear, toss: (c, o) => toss(c, o), prize: (up) => prize(up), comeBack: (c) => comeBack(c), now: () => clock });
+  s.crowd = () => fun.crowd; s.strike = fun.strike; s.sit = fun.sit; s.seatNo = fun.seatNo;
   // ---- ジャンプマスター：組の1人が飛びおりる所を決めて、まだ船にいるなかまは、いっしょに飛ぶ
   const aboard = (c) => matesOf(c).filter((o) => o.sky === 1 && o.dead <= 0 && !o.alone);
   const bossOf = (c) => {
@@ -107,7 +110,7 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
     T.t -= DT * (T.people && !alive().some(human) && !slots.some((c) => c.ghost) ? 5 : 1);      // 人がみんなやられたら、早送りにして、見ている人を待たせない
     if (T.moving) { const k = clamp(1 - T.t / RINGS[T.step][1], 0, 1); for (const n of ["x", "y", "r"]) T[n] = T.from[n] + (T.to[n] - T.from[n]) * k; }
     if (T.t > 0) return;
-    if (!T.moving) { T.moving = true; T.t = RINGS[T.step][1]; T.from = { x: T.x, y: T.y, r: T.r }; fx(["ring", 1]); gift(); }
+    if (!T.moving) { T.moving = true; T.t = RINGS[T.step][1]; T.from = { x: T.x, y: T.y, r: T.r }; fx(["ring", 1]); gift(); fun.arrive(); }
     else { T.moving = false; if (T.step < RINGS.length - 1) { T.step++; T.t = RINGS[T.step][0]; next(); fx(["ring", 0]); } else T.t = 1e9; }
   }
 
@@ -173,6 +176,7 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
   // バッグの操作（画面から）。on＝いろいろ入れの i 番目を、武器 n か体につける / off＝はずす / toss＝すてる / use＝使う / swap＝武器のならびかえ
   s.gear = (c, m) => {
     if (m.op === "give" || m.op === "take" || m.op === "alone") return squad(c, m);
+    const note = s.on && fun.gear(c, m); if (note) return note === true ? undefined : note; if (c.ride) return;
     if (!s.on || c.dead > 0 || c.sky || c.knock) return; const whole = (v, top) => Number.isInteger(v) && v >= 0 && v < top, q = whole(m.i, c.pouch.length) ? c.pouch[m.i] : null; if (q && m.k !== undefined && q.k !== m.k) return;   // 見ている間に中身が変わっていたら、何もしない
     if (m.op === "on" && q) {
       if (q.k >= 50) return; if (q.k >= 24) { const n = (q.k >> 2) - 6, old = c.body[n]; c.body[n] = { k: q.k, hp: q.hp }; old ? c.pouch[m.i] = { k: old.k, n: 1, hp: old.hp } : c.pouch.splice(m.i, 1); }
@@ -217,7 +221,7 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
   // ---- ダウン（2人組・3人組）。元気ななかまがいる間は、すぐにはやられない。true＝ダウンになった
   s.knock = (c, by) => {
     const pals = matesOf(c).filter(up_); if (!s.on || c.knock || !pals.length) return false;
-    Object.assign(c, { knock: { t: KNOCK.time, help: 0, by: by && by !== c ? by : null }, hp: top(c) * 0.6, safe: 1, using: null, dive: false, roll: 0, charge: 0, held: false, climb: null, wall: null, path: null, awake: false, streak: 0 }); for (const m of pals) { m.think = 0; if (m.mind) m.path = null; } fx(["knock", who(c), by ? who(by) : -1]); return true;
+    Object.assign(c, { knock: { t: KNOCK.time, help: 0, by: by && by !== c ? by : null }, ride: fun.getOff(c, false) || null, hp: top(c) * 0.6, safe: 1, using: null, dive: false, roll: 0, charge: 0, held: false, climb: null, wall: null, path: null, awake: false, streak: 0 }); for (const m of pals) { m.think = 0; if (m.mind) m.path = null; } fx(["knock", who(c), by ? by.foe ? -12 : who(by) : -1]); return true;
   };
   function lying(c) {
     const k = c.knock, m = near1(c, matesOf(c).filter((m) => up_(m) && !m.sky && !(m.roll > 0) && Math.abs(m.z - c.z) < 50 && dist(m, c) < KNOCK.reach)), near = !!m;
@@ -237,13 +241,14 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
     if (g.list.every((q) => q[2])) return comeBack(c); if ((g.t -= DT) <= 0) { c.ghost = null; fx(["fade", who(c)]); }
   };
   function comeBack(c) {
+    fun.back(c);
     let { x, y } = c; for (let k = 0; k < 40; k++) { const a = rand(0, 7), r = Math.min(T.to.r * 0.8, 200 + k * 60), u = (k < 20 ? c.x : T.to.x) + Math.cos(a) * r, v = (k < 20 ? c.y : T.to.y) + Math.sin(a) * r; if (Stage.shore(u, v) > 300 && Math.hypot(u - T.x, v - T.y) < T.r * 0.9) { x = u; y = v; break; } }
     Object.assign(c, { ghost: null, backT: 0, tail: null, dead: 0, place: 0, x, y, z: ground(x, y) + 2400, vx: 0, vy: 0, vz: -300, sky: 2, lift: 0, glide: false, bare: true, bag: [], hand: 0, weapon: 0, kit: 0, pouch: [], body: [null, null, null, null, null], using: null, path: null, upTo: null, knock: null, tea: 100, roll: 0, climb: null, wall: null, charge: 0, held: false, onFloor: false, out: false, think: 0, plan: { x: null, k: 0 } });
     tune(c); c.hp = top(c); const b = boxesNear(x, y, 1500).filter((q) => !q.house || !q.n).sort((a, b) => dist(c, a) - dist(c, b))[0]; if (b) c.plan = { x: b.house ? b.house.x + 150 : b.x, y: b.house ? b.house.y + 345 : b.y + 24, k: 0 }; fx(["return", who(c)]);
   }
   s.pending = () => slots.some((c) => c.ghost);
   s.tick = () => {
-    gifts();
+    clock += DT; gifts(); fun.tick();
     if (T.ship) { const q = T.ship; q.k += DT / q.time; if (q.k > 1.12 && !slots.some((c) => c.sky === 1)) T.ship = null; } else ring();
     for (const o of T.items) if (o.t > 0) o.t -= DT;
     for (const c of slots) {
@@ -251,6 +256,7 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
       c.out = Math.hypot(c.x - T.x, c.y - T.y) > T.r;
       if (c.out && c.safe <= 0) { c.hp -= RINGS[T.step][3] * DT; if (c.hp <= 0 && !s.knock(c, null)) kill(c, c.knock?.by); if (c.dead > 0) continue; }
       if (c.knock) { lying(c); continue; }
+      if (c.ride) { if (c.using) c.using = null; continue; }
       c.liftT -= DT; const gust = c.onFloor && !(c.liftT > 0) && !(c.roll > 0) && (human(c) || c.wantUp) ? Stage.gustAt(c.x, c.y) : null;
       if (gust && c.z - ground(c.x, c.y) < 20) { Object.assign(c, { sky: 2, lift: c.z + gust[2], glide: true, vx: 0, vy: 0, vz: 500, using: null, dive: false, climb: null, wall: null, path: null, charge: 0, held: false, onFloor: false, plan: c.wantUp || null }); c.wantUp = null; fx(["gust", who(c)]); continue; }
       for (const b of boxesNear(c.x, c.y, OPEN)) {
@@ -268,7 +274,7 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
     return false;
   };
   s.down = (c) => {
-    if (!s.on) return; c.place = teams() + 1; c.fell = ++T.fell; c.knock = null; for (const q of c.bag) toss(c, q); for (const q of c.pouch) toss(c, { w: 100 + q.k, n: q.n, hp: q.hp }); for (const q of c.body) if (q && !(q.k >= 40 && !(q.hp > 0))) toss(c, { w: 100 + q.k, n: 1, hp: q.hp });
+    if (!s.on) return; const by = c.knock?.by || c.hurtBy; fun.down(c, by); c.place = teams() + 1; c.fell = ++T.fell; c.knock = null; for (const q of c.bag) toss(c, q); for (const q of c.pouch) toss(c, { w: 100 + q.k, n: q.n, hp: q.hp }); for (const q of c.body) if (q && !(q.k >= 40 && !(q.hp > 0))) toss(c, { w: 100 + q.k, n: 1, hp: q.hp });
     c.bag = []; c.pouch = []; c.body = [null, null, null, null, null]; c.using = c.path = null; c.bare = true; c.sky = c.lift = 0; c.glide = false; c.tail = null; haunt(c);
     if (!matesOf(c).some(up_)) for (const m of matesOf(c)) if (m.dead <= 0 && m.knock) kill(m, m.knock.by);   // 起こしてくれる人が、いなくなった
   };
@@ -285,7 +291,7 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
     c.upTo = null;
     const to = T.moving || T.t < 12 + (Math.hypot(c.x - T.to.x, c.y - T.to.y) - T.to.r) / 130 ? T.to : T, safe = (o, k = 0.92) => Math.hypot(o.x - to.x, o.y - to.y) < Math.max(40, to.r * k);
     const seek = (b) => { if (!b.house || b.w !== undefined) return [b.x, b.y]; c.upTo = b; return Stage.houseWay(b.house, b.n)[0]; };   // 建物の中の宝箱は、まず入り口へ
-    const pals = matesOf(c).filter((o) => o.dead <= 0), hurt = near1(c, pals.filter((o) => o.knock && dist(c, o) < 3500)); if (hurt) return [hurt.x, hurt.y];   // なかまを助けに行く
+    const pals = matesOf(c).filter((o) => o.dead <= 0), hurt = near1(c, pals.filter((o) => o.knock && dist(c, o) < 3500)); if (hurt) return [hurt.x, hurt.y]; const side = !c.bare && fun.errand(c); if (side) return side;   // なかまを助けに行く
     if (c.bare) {                                               // まず武器。安全な所の、近い宝箱か落ちている武器
       for (const far of [900, 2000, 3600]) {
         const list = [...boxesNear(c.x, c.y, far), ...T.items.filter((o) => o.w < 100 && dist(c, o) < far)].filter((o) => safe(o, 1)); if (!list.length) continue;
@@ -321,6 +327,6 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
   s.risky = (c) => Math.hypot(c.x - T.x, c.y - T.y) > T.r - 30;
   // 画面に送る分。me＝人のバッグ { h: 手に持つ番号, w: [[武器, サブ, [つけた物]]], p: [[番号, こ数, のこり]], b: 体 [番号, のこり], u: 使っている物 }
   const sack = (c) => ({ h: c.hand, w: c.bag.map((q) => [q.w, q.kit, q.at]), p: c.pouch.map((q) => q.hp !== undefined ? [q.k, q.n, Math.round(q.hp)] : [q.k, q.n]), b: c.body.map((q) => q ? [q.k, ...(q.hp !== undefined ? [Math.round(q.hp)] : [])] : 0), ...(c.using ? { u: [c.using.k, +(c.using.t / USES[c.using.k - 50].time).toFixed(2)] } : {}), ...(s.duo > 1 && T.ship && c.sky === 1 ? { j: c.alone ? -1 : who(bossOf(c)) } : {}), ...(c.sky === 2 && c.tail ? { f: who(c.tail) } : {}), ...(c.ghost ? { g: [Math.ceil(c.ghost.t), c.ghost.list] } : {}) });
-  s.view = () => T && s.on ? { z: [T.x, T.y, T.r, T.to.x, T.to.y, T.to.r].map(Math.round), t: Math.ceil(Math.min(T.t, 999)), m: T.moving ? 1 : 0, last: T.step === RINGS.length - 1 ? 1 : 0, n: alive().length, ...(s.duo ? { g: teams() } : {}), ...(T.drops.length ? { gifts: T.drops.map((o) => [o.id, o.x, o.y, Math.round(o.z), o.open ? 1 : 0, Math.round(o.to)]) } : {}), bags: Object.fromEntries(slots.map((c, i) => [i, c]).filter(([, c]) => human(c)).map(([i, c]) => [i, sack(c)])), ...(T.ship ? { ship: [T.ship.x0, T.ship.y0, T.ship.x1, T.ship.y1, SKY].map(Math.round).concat(+T.ship.k.toFixed(4), T.ship.time) } : {}) } : null;
+  s.view = () => T && s.on ? { ...fun.view(), z: [T.x, T.y, T.r, T.to.x, T.to.y, T.to.r].map(Math.round), t: Math.ceil(Math.min(T.t, 999)), m: T.moving ? 1 : 0, last: T.step === RINGS.length - 1 ? 1 : 0, n: alive().length, ...(s.duo ? { g: teams() } : {}), ...(T.drops.length ? { gifts: T.drops.map((o) => [o.id, o.x, o.y, Math.round(o.z), o.open ? 1 : 0, Math.round(o.to)]) } : {}), bags: Object.fromEntries(slots.map((c, i) => [i, c]).filter(([, c]) => human(c)).map(([i, c]) => [i, sack(c)])), ...(T.ship ? { ship: [T.ship.x0, T.ship.y0, T.ship.x1, T.ship.y1, SKY].map(Math.round).concat(+T.ship.k.toFixed(4), T.ship.time) } : {}) } : null;
   return s;
 };

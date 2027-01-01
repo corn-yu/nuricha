@@ -484,6 +484,14 @@ const build = (kind) => {
     atHome: (team, x, y, r = 0) => { const h = Stage.current.homes[team]; return !!h && near(h, x, y, r); },
     plotOf: (x, y) => plotIn(Stage.current, x, y),   // サバイバルの、その場所の区画
     inPond: (x, y) => (solo ? Stage.plotOf(x, y)[4].ponds : Stage.current.ponds).some(([px, py, r]) => (x - px) ** 2 + (y - py) ** 2 < r * r),
+    // 呼びもどしの鐘。島に同じくらいの間かくでならぶ（計算と画面で、同じ場所になる）。[[x, y]]
+    bells() {
+      const st = Stage.current; if (st.bells) return st.bells; st.bells = []; const gap = Math.max(3, Math.round(NX / 5));
+      for (let j = gap >> 1; j < NY; j += gap) for (let i = gap >> 1; i < NX; i += gap) {
+        const cx = (i + 0.5) * PLOT, cy = (j + 0.5) * PLOT; for (let k = 0; k < 260; k++) { const a = k * 2.4, d = Math.sqrt(k) * 46, x = Math.round(cx + Math.cos(a) * d), y = Math.round(cy + Math.sin(a) * d), b = plotIn(st, x, y)[4]; if (shoreOf(st.coast, x, y) < 500 || indoors(x, y) || Stage.inWall(x, y, 130) || b.ponds.some(([u, v, r]) => Math.hypot(x - u, y - v) < r + 60) || b.chests.some(([u, v]) => Math.hypot(x - u, y - v) < 100) || b.gusts.some(([u, v]) => Math.hypot(x - u, y - v) < 130)) continue; st.bells.push([x, y]); break; }
+      }
+      return st.bells;
+    },
     UPS_, MARKS, areaOf: (x, y) => Stage.current.areas[Stage.plotOf(x, y)[3]],   // サバイバルの、その場所の地域（名前・★）
     gustAt: (x, y) => Stage.plotOf(x, y)[4].gusts.find(([a, b]) => Math.hypot(a - x, b - y) < 40),   // ふき上げる風（ジャンプ台と、建物の横）。[x, y, 上がる高さ]
     indoors, houseWay, houseExit, plotNo: (k) => plotNo(Stage.current, k), FLOOR,
