@@ -83,6 +83,7 @@ CPUの強さは「よわい・ふつう・つよい」から選べます（相�
 - `survive.js` … 対戦のルール「サバイバル」（10〜40人。飛行船からの飛びおり・宝箱・バッグ・もやもやの円・順位）。アイテムの表（アタッチメント・体のバッジ・アーマー・回復アイテム。レベルごとの数字もここ）は `docs/stage.js` の `EXTRAS` と `USES`、出やすさは `survive.js` の `LEVELS` と `prize()`。島は `docs/stage.js` の `island()` が、区画（832四方）ごとに木・岩・丘・池・小屋・2〜4階だての建物を置いて作る（区画は番号から作るので、いつ作っても同じ形になる）。とても広いので、画面も計算も「近くの区画の分だけ」作る
 - `tower.js` … 協力モード「ぬりぬりタワー」（敵・お題・ボス・階ごとの強化）
 - `docs/sound.js` … 効果音とBGM（Mキーで切りかえ）
+- サバイバルの組・ダウンと助け起こし・おばけ（1回だけの復活）・空からの箱は `survive.js` の `KNOCK` `GHOST` `GIFT`。地域の★（いい物の出やすさ `UPS_`）・目立つ場所 `landmark()`・風とジャンプ台 `gusts` は `docs/stage.js`
 - `docs/stage.js` … 8つのステージとサバイバルの島の形、塗れる壁（`faces()`）と、弾の飛び方
 - `app/` … Windows アプリ版（Electron）。`npm install` と `npm run build` で `dist/nuriai-setup.exe` ができる。中身は公開ページを読むので、アプリを作りなおすのは `app/` を変えたときだけ（`version` を上げ、`nuriai-setup.exe`・`.blockmap`・`latest.yml` を GitHub の Releases に置くと「更新する」ボタンが出る）
 - `room.js` / `bundle.js` … サーバーが休みのとき、ページの中で部屋を動かすためのもの。`game.js`・`tower.js`・`dango.js`・`koshi.js`・`survive.js`・`upgrades.js`・`lobby.js`・`docs/stage.js` を変えたら、公開前に `node bundle.js` で `arena.js` と `docs/local.js` を作りなおす
