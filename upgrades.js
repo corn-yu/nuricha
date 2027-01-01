@@ -1,5 +1,6 @@
 // 強化とポイント。買う・合体・つけるの計算と、強化の効き目
-const { ARMS, SUBS } = require("./docs/stage.js");
+const { ARMS, SUBS, today, questsOf } = require("./docs/stage.js");
+const QUEST = { one: 150, all: 150 };            // 今日のお題：1つできたとき、3つそろったときのポイント
 const NEED = 30, SLOTS = 5, PRICE = 100;          // NEED 個で1つ上へ、つけられる数、Lv1 の値段
 const STARS = 2, STAR = 1.5;                     // はじめの2わくは、効き目が1.5倍
 // 種類ごとの、Lv1 の効き目と上限。cap があるものは、上げるほど近づくが超えない（速くなりすぎて壊れないように）
@@ -52,4 +53,13 @@ const buyFrom = (list, box) => (p, id) => {
   return true;
 };
 const canUse = have(ARMS, "arms"), buyArm = buyFrom(ARMS, "arms"), canSub = have(SUBS, "subs"), buySub = buyFrom(SUBS, "subs");
-module.exports = { canUse, buyArm, canSub, buySub, blank, boosts, buy, merge, equip, KINDS, NEED, SLOTS, PRICE };
+// 試合が終わったときに、お題と記録をつける。できたお題のポイントもたす。end＝{ win, solo（人数）, place, half（半分より上か）, paint（ぬりのポイント） }
+function tally(p, did, end, day = today()) {
+  const d = p.day?.d === day ? p.day : p.day = { d: day, n: {}, got: [] }, put = (k, n) => { if (n > 0) d.n[k] = Math.round((d.n[k] || 0) + n); };
+  put("play", 1); put("ko", did.ko); put("paint", end.paint); put("win", end.win ? 1 : 0); put("half", end.half ? 1 : 0); put("box", did.box); put("gift", did.gift); put("drive", did.drive); put("lord", did.lord); put("saved", (did.help || 0) + (did.bell || 0)); d.n.chain = Math.max(d.n.chain || 0, did.chain || 0);
+  const r = p.rec ||= { games: 0, wins: 0, ko: 0, most: 0, chain: 0, solo: 0, place: {} }; r.games++; r.wins += end.win ? 1 : 0; r.ko += did.ko; r.most = Math.max(r.most, did.ko); r.chain = Math.max(r.chain, did.chain || 0);
+  if (end.solo) { r.solo++; r.place[end.solo] = Math.min(r.place[end.solo] || 99, end.place); }
+  const done = []; let bonus = 0; questsOf(day).forEach(([k, need, text], i) => { if (!d.got.includes(i) && (d.n[k] || 0) >= need) { d.got.push(i); done.push(text); bonus += QUEST.one; if (d.got.length === 3) bonus += QUEST.all; } });
+  p.points += bonus; return { done, bonus, left: 3 - d.got.length };
+}
+module.exports = { tally, QUEST, canUse, buyArm, canSub, buySub, blank, boosts, buy, merge, equip, KINDS, NEED, SLOTS, PRICE };

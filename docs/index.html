@@ -222,11 +222,20 @@
   #peek { position: absolute; font-size: 12px; font-weight: 800; border-radius: 99px; padding: 1px 10px; color: #fff; background: #c2293d; white-space: nowrap; } #peek.safe { background: #2f8f57; }
   body.ghosting #bars, body.ghosting #bag, body.ghosting #kit, body.ghosting #heal, body.ghosting #cross { display: none !important; } body.ghosting #fogin { background: radial-gradient(transparent 55%, #9a86ff66); opacity: 1 !important; }
   #people .pair { display: flex; flex-direction: column; gap: 4px; align-items: center; border: 3px solid var(--ink); border-radius: 16px; padding: 5px 12px 8px; background: #fff; color: var(--ink); font: inherit; cursor: pointer; } #people .pair.mine { background: #fff27a; } #people .pair small { font-size: 12px; } #people .pair:disabled { cursor: default; opacity: 1; }
+  #teach { position: absolute; left: 50%; top: 136px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; background: #fff; color: var(--ink); border: 3px solid var(--ink); border-radius: 18px; padding: 7px 18px; font-size: 18px; max-width: 60vw; box-shadow: 0 5px 0 #1d234040; animation: teach .35s cubic-bezier(.2,1.6,.5,1); } #teach[hidden] { display: none; } #teach b { background: var(--ink); color: #fff; border-radius: 8px; padding: 1px 11px; white-space: nowrap; font-size: 17px; } #teach.ok { background: #6fe08a; } @keyframes teach { from { transform: translateX(-50%) scale(.6); opacity: 0; } } body:has(#bigmap:not([hidden])) #teach, body.packing #teach { visibility: hidden; }
+  #day .quest { display: flex; align-items: center; gap: 12px; background: #fff; border: 3px solid var(--ink); border-radius: 16px; padding: 10px 16px; margin: 8px 0; } #day .quest.ok { background: #d9f7df; } #day .quest > div { flex: 1; min-width: 0; } #day .quest > b { white-space: nowrap; } #day .quest .meter { height: 12px; border: 2px solid var(--ink); border-radius: 9px; background: #e9e4d6; overflow: hidden; margin-top: 6px; } #day .quest i { display: block; height: 100%; background: #46d160; } #day .recs { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; } #day .recs > div { background: #fff; border: 3px solid var(--ink); border-radius: 16px; padding: 8px 6px; text-align: center; font-size: 13px; } #day .recs b { display: block; font-size: 25px; } #day h3 { margin: 18px 0 4px; }
+  @media (max-width: 560px) { #tabs { flex-wrap: nowrap; gap: 6px; } #tabs button { font-size: 13px; padding: 9px 4px; white-space: nowrap; min-width: 0; flex: 1 1 0; } }
+  body:has(#hud[hidden]) .touch { display: none !important; }
+  /* なかまの欄：スマホでは1人1行。ダウンした時だけ、あと何秒かを出す */
+  .soloing.touching #mates > div { display: flex; align-items: center; gap: 7px; padding: 2px 9px; line-height: 1.5; } .soloing.touching #mates b { flex: 0 0 74px; font-size: 12px; } .soloing.touching #mates > div > div { flex: 1; height: 7px; margin: 0; } .soloing.touching #mates span { display: none; } .soloing.touching #mates .help { flex-wrap: wrap; } .soloing.touching #mates .help span { display: block; flex-basis: 100%; } .soloing.touching #bars.plain #spl, .soloing.touching #bars.plain #spl + .bar { display: none; }
+  @media (max-height: 480px) { #teach { top: 104px; font-size: 14px; padding: 4px 13px; max-width: 46vw; border-width: 2px; } #teach b { font-size: 13px; } .soloing.touching #wname, .soloing.touching #sname { display: none; } .soloing.touching #bars { width: 180px; padding: 7px 11px; } .soloing.touching #mates { bottom: 104px; width: 180px; left: 8px; } }
+  @media (max-width: 560px) { .touching #teach { left: 8px; top: 292px; transform: none; max-width: calc(100vw - 106px); font-size: 14px; padding: 5px 12px; animation: none; } #teach b { font-size: 13px; } }
   /* スマホ：お知らせ・地図・なかま・案内が、ボタンや文字と重ならないように */
   @media (max-height: 480px) { #mates { bottom: 124px; width: 150px; gap: 4px; } #mates > div { padding: 2px 10px 4px; font-size: 12px; line-height: 1.35; } #mates > div > div { height: 6px; margin: 2px 0 1px; } #mates span { font-size: 11px; } .touching #jump { bottom: 62px; } #jump span, #jump button { font-size: 13px; padding: 3px 11px; } #feed { max-width: calc(50vw - 150px); font-size: 12px; line-height: 1.5; } #feed .mine, #feed .big { font-size: 13px; } .touching #carry { font-size: 15px; white-space: normal; text-align: center; width: max-content; max-width: 42vw; border-radius: 18px; padding: 3px 16px; bottom: 112px !important; } .touching:has(#bag[hidden]) #carry { bottom: 20px !important; } }
   @media (max-width: 560px) { .touching #map { width: 132px; height: auto; } .touching #top { left: 10px; transform: none; font-size: 19px; padding: 0 12px; white-space: nowrap; } .touching #dscore { left: 10px; transform: none; top: 42px; font-size: 12px; padding: 1px 12px; } .touching #dscore b { font-size: 19px; min-width: 20px; }
     .touching #feed { left: 10px; top: 74px; max-width: calc(100vw - 166px); font-size: 12px; line-height: 1.5; } .touching #feed .mine, .touching #feed .big { font-size: 13px; }
     .touching #bag { left: 8px; transform: none; gap: 4px; } .touching #bag div { width: 42px; height: 42px; } .touching #heal { left: 8px; transform: none; bottom: 62px; } .touching #bag:not([hidden]) ~ #bars { bottom: 104px; } .touching #bars { left: 8px; width: 210px; } #tping, #tride { width: 54px; height: 54px; right: 84px !important; } #tping { bottom: 176px !important; } #tride { bottom: 256px !important; } .touching #lord { top: 244px; left: 8px; transform: none; max-width: 180px; font-size: 12px; } .touching #mates { left: 8px; bottom: 300px; width: 160px; gap: 4px; } .touching #mates > div { padding: 3px 10px 5px; font-size: 13px; } .touching #mates > div > div { height: 7px; } .touching #jump { left: 8px; right: 92px; bottom: auto; top: 256px; transform: none; align-items: flex-start; } .touching:has(#jump:not([hidden])) #mates { display: none; } .touching #jump > div { justify-content: flex-start; } .touching #jump span, .touching #jump button { font-size: 13px; padding: 4px 11px; }
+    .soloing.touching #bars { width: 176px; padding: 7px 11px; border-radius: 14px; } .soloing.touching #bars span { font-size: 11px; padding-left: 8px; } .soloing.touching #wname, .soloing.touching #sname { display: none; } .soloing.touching #mates { bottom: 206px; width: 168px; }
     .touching #carry { font-size: 15px; white-space: normal; text-align: center; width: max-content; max-width: calc(100vw - 104px); border-radius: 18px; padding: 4px 16px; bottom: auto !important; top: 190px; left: 8px; transform: none; } }
   .touching #dscore b:empty, body.downed #heal { display: none; } body.touching:has(#bigmap:not([hidden])) .touch { visibility: hidden; }
   #pack .cell, #pack .gun:not(.none) { touch-action: none; }   /* 指でドラッグできるように（ほかの所は、なぞるとスクロール） */
@@ -244,7 +253,7 @@
   <div id="cutin"></div>
   <div id="top"></div>
   <div id="dscore" hidden><b style="color:#6cc0ff"></b><span></span><b style="color:var(--corn)"></b></div>
-  <div id="carry" hidden></div><div id="mates" hidden><div><b></b><div><i></i></div><span></span></div><div><b></b><div><i></i></div><span></span></div></div><div id="jump" hidden></div><div id="lord" hidden><b>島のぬし</b><div><i></i></div></div><div id="peek" hidden></div>
+  <div id="carry" hidden></div><div id="mates" hidden><div><b></b><div><i></i></div><span></span></div><div><b></b><div><i></i></div><span></span></div></div><div id="jump" hidden></div><div id="teach" hidden><b></b><span></span></div><div id="lord" hidden><b>島のぬし</b><div><i></i></div></div><div id="peek" hidden></div>
   <div id="tower" hidden><b id="tfloor"></b> <span id="tlives"></span><div id="tgoal"></div><div class="bar"><i id="tbar" style="background:#9b5fd0"></i></div></div>
   <div id="event" hidden></div>
   <div id="mapbox"><canvas id="map" width="240" height="160"></canvas><kbd id="mapkey">E</kbd></div>
@@ -329,10 +338,11 @@
   <div class="head"><button class="back" id="shopback">← もどる</button><h2>ショップ</h2></div>
   <div class="body"><div class="in">
     <div class="points"></div>
-    <div id="tabs"><button id="tab-arms">新武器</button><button id="tab-subs">サブ武器</button><button id="tab-ups">強化</button></div>
+    <div id="tabs"><button id="tab-arms">新武器</button><button id="tab-subs">サブ武器</button><button id="tab-ups">強化</button><button id="tab-day">お題・記録</button></div>
     <div id="note"></div>
     <div id="arms"></div>
     <div id="subs"></div>
+    <div id="day" hidden></div>
     <div id="ups">
       <div class="say">持っている強化をつかんで、わくに入れよう。★のわくは効果が1.5倍。押すとはずれます</div>
       <div id="worn"></div>
@@ -368,7 +378,7 @@
     <div class="box field wide rule"><div class="note" id="sizes-note"></div><div id="sizes" class="choices"></div></div>
     <div class="box field wide rule"><div class="note" id="duos-note"></div><div id="duos" class="choices"></div></div>
     <div class="box field wide rule"><div class="note" id="stages-note"></div><div id="stages" class="choices"></div></div>
-    <div class="box wide keys"><div class="note"><b>そうさ</b></div><div id="help">
+    <div class="box wide keys"><div class="note"><b>そうさ</b>　<button id="relearn" type="button">はじめての案内を、もう一度出す</button></div><div id="help">
       <div><span>移動</span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></div><div><span>見回す</span><kbd>マウス</kbd></div>
       <div><span>こうげき</span><kbd>右クリック</kbd></div><div><span>サブ武器</span><kbd>左クリック</kbd></div>
       <div><span>ジャンプ</span><kbd>スペース</kbd></div><div><span>必殺技</span><kbd>Q</kbd></div>
@@ -2600,7 +2610,7 @@ addEventListener("keydown", (e) => {
   if (e.code !== "Escape") lock();
   if (e.code === "KeyQ") spKey = true;
   if (e.code === "KeyF") takeKey = true;
-  if (Stage.solo && !e.repeat && fighting()) { if (e.code === "KeyT") sendPing(); if (e.code === "KeyR") gear({ op: "ride" }); }
+  if (Stage.solo && !e.repeat && fighting()) { if (e.code === "KeyT") sendPing(); if (e.code === "KeyR") gear({ op: "ride" }); if (e.code === "KeyF" && snap?.chars[me.slot]?.[31]) gear({ op: "wheel" }); }
   if (Stage.solo && fighting() && /^Digit[1-5]$/.test(e.code)) handKey = +e.code[5];
   if (e.code === "Space") jumpKey = true;
   if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault();
@@ -2611,8 +2621,9 @@ addEventListener("wheel", (e) => {                             // サバイバ�
   const b = Stage.solo && fighting() && snap?.solo?.bags?.[me.slot]; if (!b || b.w.length < 2 || packOpen || performance.now() - wheelAt < 110 || !e.deltaY) return; wheelAt = performance.now(); const n = b.w.length; handKey = (b.h + (e.deltaY > 0 ? 1 : n - 1)) % n + 1;
 }, { passive: true });
 addEventListener("blur", () => { for (const k in keys) keys[k] = false; fire = dragging = touchDive = false; stick.clear(); });
-$("tsub").addEventListener("pointerdown", () => { subKey = true; }); $("tping").addEventListener("pointerdown", (e) => { e.stopPropagation(); sendPing(); }); $("tride").addEventListener("pointerdown", (e) => { e.stopPropagation(); gear({ op: "ride" }); }); $("ttake").addEventListener("pointerdown", () => { takeKey = true; }); $("bag").addEventListener("pointerdown", (e) => { const d = e.target.closest("div[data-n]"); if (d) { e.stopPropagation(); handKey = +d.dataset.n; } });
+$("tsub").addEventListener("pointerdown", () => { subKey = true; }); $("tping").addEventListener("pointerdown", (e) => { e.stopPropagation(); sendPing(); }); $("tride").addEventListener("pointerdown", (e) => { e.stopPropagation(); gear({ op: "ride" }); }); $("ttake").addEventListener("pointerdown", () => { if (snap?.chars[me.slot]?.[31]) gear({ op: "wheel" }); else takeKey = true; }); $("bag").addEventListener("pointerdown", (e) => { const d = e.target.closest("div[data-n]"); if (d) { e.stopPropagation(); handKey = +d.dataset.n; } });
 $("tsp").addEventListener("pointerdown", () => { spKey = true; });
+$("relearn").onclick = (e) => { learned.clear(); try { localStorage.removeItem("nuricha-learn"); } catch {} Sound.play("point"); e.target.textContent = "次のサバイバルで出るよ"; };
 $("tjump").addEventListener("pointerdown", () => { jumpKey = true; });
 $("tdive").addEventListener("pointerdown", () => { touchDive = true; });
 for (const type of ["pointerup", "pointercancel", "pointerleave"]) $("tdive").addEventListener(type, () => { touchDive = false; });
@@ -2622,7 +2633,7 @@ let eyeBack = 150;
 function eyeRoom(a, dx, dz, flat, up) {
   for (let d = 12; d <= 150; d += 6) {
     const x = a.x - dx * d * flat, y = a.y - dz * d * flat, z = a.z + 58 - up * d;
-    if (Stage.wallAt(x, y, z, 9)) return Math.max(24, d - 8);
+    if (Stage.wallAt(x, y, z, 9, Stage.solo > 0)) return Math.max(24, d - 8);   // 島の木は、すけて見えるので、カメラを止めない
   }
   return 150;
 }
@@ -2845,7 +2856,7 @@ function letGo(e, cancel) {
 addEventListener("pointerup", (e) => letGo(e, false)); addEventListener("pointercancel", (e) => letGo(e, true));
 
 let tab = "arms";
-for (const t of ["arms", "subs", "ups"]) $("tab-" + t).onclick = () => { tab = t; drawShop(); };
+for (const t of ["arms", "subs", "ups", "day"]) $("tab-" + t).onclick = () => { tab = t; drawShop(); };
 function drawArms() {
   for (const [box, list, type] of [["arms", ARMS, "arm"], ["subs", SUBS, "sub"]])
     $(box).replaceChildren(...list.map((w, id) => [w, id]).filter(([w]) => w.price || type === "sub").map(([w, id]) => {
@@ -2855,12 +2866,20 @@ function drawArms() {
       return card;
     }));
 }
+// 今日のお題と、自分の記録
+function drawDay() {
+  const day = Stage.today(), d = bag?.day?.d === day ? bag.day : { n: {}, got: [] }, r = bag?.rec, left = Math.ceil(((day + 1) * 86400e3 - 9 * 3600e3 - Date.now()) / 3600e3), el = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text, className: cls || "" });
+  const quests = Stage.questsOf(day).map(([k, need, text], i) => { const ok = d.got.includes(i), have = ok ? need : Math.min(need, d.n[k] || 0), box = el("div", "", ok ? "quest ok" : "quest"), body = el("div", text), meter = el("div", "", "meter"), bar = el("i", ""); bar.style.width = `${have / need * 100}%`; meter.append(bar); body.append(meter); box.append(body, el("b", ok ? "★ できた" : `${have}／${need}`)); return box; });
+  const place = Object.entries(r?.place || {}).map(([n, p]) => [`${n}人サバイバル最高`, `${p}位`]), recs = el("div", "", "recs"); for (const [name, v] of [["遊んだ対戦", r?.games || 0], ["勝った回数", r?.wins || 0], ["たおした合計", r?.ko || 0], ["1試合で最多", r?.most || 0], ["続けてたおした", r?.chain || 0], ...place]) { const o = el("div", name); o.prepend(el("b", typeof v === "number" ? v.toLocaleString() : v)); recs.append(o); }
+  $("day").replaceChildren(el("h3", "今日のお題"), el("div", place_() ? `1つできると150ポイント。3つそろうと、もう150ポイント。あと${left}時間で変わる` : "お題と記録は、オンラインの対戦でつく", "say"), ...quests, el("h3", "自分の記録"), recs);
+}
+const place_ = () => place === "online";
 function drawShop() {
   drawWeapons();
   if (place !== "online") drawPlace(); else for (const e of document.querySelectorAll(".points")) e.textContent = bag ? `${bag.points.toLocaleString()} ポイント` : "つないでいます…";
   if (screen !== "shop") return;
   if (drag) { drag = null; $("ghost").hidden = true; }
-  for (const t of ["arms", "subs", "ups"]) { $("tab-" + t).className = t === tab ? "on" : ""; $(t).hidden = t !== tab; }
+  drawDay(); for (const t of ["arms", "subs", "ups", "day"]) { $("tab-" + t).className = t === tab ? "on" : ""; $(t).hidden = t !== tab; }
   drawArms();
   $("worn").replaceChildren(...Array.from({ length: SLOTS }, (_, i) => {
     const e = bag?.equip[i], star = i < 2, b = make("button", e ? `${UPS[e[0]][0]} Lv${e[1]}（${effectOf(...e, star ? 1.5 : 1)}）` : "あき");
@@ -2916,7 +2935,17 @@ connect();
 
 // ---------- サバイバルの画面 ----------
 // 島の区画ごとに、建物を1つの形にまとめて、遠い区画はかかない（まとめないと、建物が多くて重い）
-function bake(bits, to) {
+// カメラと自分の間にある木は、細かい点々にして、前が見えるようにする。x＝どこまでの木か、y＝この高さより上だけ
+const leafCut = { value: new THREE.Vector2(0, 0) };
+function thinner(m) {
+  m.onBeforeCompile = (q) => {
+    q.uniforms.leafCut = leafCut;
+    q.vertexShader = q.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vLeaf;").replace("#include <project_vertex>", "#include <project_vertex>\nvLeaf = vec2(-mvPosition.z, (modelMatrix * vec4(transformed, 1.0)).y);");
+    q.fragmentShader = q.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vLeaf; uniform vec2 leafCut;").replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\n{ float k = (1.0 - smoothstep(leafCut.x * 0.8, leafCut.x, vLeaf.x)) * smoothstep(leafCut.y, leafCut.y + 14.0, vLeaf.y); vec2 p = mod(floor(gl_FragCoord.xy), 4.0); float d = mod(p.x * 5.0 + p.y * 7.0 + mod(p.x * p.y, 3.0) * 3.0, 16.0) / 16.0; if (d < k * 0.9) discard; }");
+  };
+  m.customProgramCacheKey = () => "leaf"; return m;
+}
+function bake(bits, to, leaf) {
   const sets = [[], []], keep = [], v = new THREE.Vector3(), n3 = new THREE.Matrix3(), at = new THREE.Matrix4(), one = new THREE.Matrix4();
   for (const bit of bits) { bit.updateMatrixWorld(true); bit.traverse((o) => {
     if (o.isSprite) { keep.push(o); return; } if (!o.isMesh) return;
@@ -2931,7 +2960,7 @@ function bake(bits, to) {
   sets.forEach((list, basic) => {
     if (!list.length) return; const all = new Float32Array(list.reduce((s, a) => s + a.length, 0)); let k = 0; for (const a of list) { all.set(a, k); k += a.length; }
     const buf = new THREE.InterleavedBuffer(all, 9), g = new THREE.BufferGeometry(); ["position", "normal", "color"].forEach((name, i) => g.setAttribute(name, new THREE.InterleavedBufferAttribute(buf, 3, i * 3)));
-    to.add(new THREE.Mesh(g, new (basic ? THREE.MeshBasicMaterial : THREE.MeshLambertMaterial)({ vertexColors: true, side: THREE.DoubleSide })));
+    const made = new (basic ? THREE.MeshBasicMaterial : THREE.MeshLambertMaterial)({ vertexColors: true, side: THREE.DoubleSide }); to.add(new THREE.Mesh(g, leaf ? thinner(made) : made));
   });
   for (const o of keep) { o.updateWorldMatrix(true, false); o.matrixWorld.decompose(o.position, o.quaternion, o.scale); to.add(o); }
 }
@@ -2940,14 +2969,14 @@ const lotAt = (i, j) => { const nx = Math.round(W / Stage.PLOT); if (i < 0 || j 
 const lotsNear = (x, z, far) => { const P = Stage.PLOT, out = []; for (let j = Math.floor((z + H / 2 - far) / P); j <= Math.floor((z + H / 2 + far) / P); j++) for (let i = Math.floor((x + W / 2 - far) / P); i <= Math.floor((x + W / 2 + far) / P); i++) { const p = lotAt(i, j); if (p && Math.hypot(p.x - x, p.z - z) < far) out.push(p); } return out; };
 // 1つの区画を組み立てる
 function raise(p) {
-  const ground_ = land, before = works, g = p.g = new THREE.Group(), still = []; works = [];
+  const ground_ = land, before = works, g = p.g = new THREE.Group(), still = [], green = []; works = [];
   if (p.bits.house) { land = new THREE.Group(); houseLook(p.bits, p.i); g.add(land); }
   p.bits.walls.forEach((w, n) => {
     if (w[6] !== undefined) return;                            // 建物のかべは、houseLook がかいた
     const i = p.bits.walls.from + n, c = placeOf(w, i), snowy = Stage.AREAS[Stage.current.areas[p.area].no][1] === "#eef4f7", had = works.length, tone = Stage.AREAS[Stage.current.areas[p.area].no]; land = new THREE.Group();
     c.roof = snowy ? "#ffffff" : ["#a5543f", "#5f8068", "#7d6a9a", "#c98a3c"][i % 4];
     if (w[5] === "pine") pine(c, tone[1] === "#eef4f7"); else if (w[5] === "tree") tree(c, "#6b4d37", ...[["#6f9f4e", "#82b25d"], ["#5c8f4a", "#74a558"], ["#88a94a", "#9dbb5c"]][i % 3]); else if (w[5]) Object.values(PLACES).find((q) => q.kinds?.[w[5]]).kinds[w[5]](c, i); else crate(w, c.top);
-    works.length === had || ["lodge", "tank"].includes(w[5]) ? still.push(land) : g.add(land);   // 動く所のある建物は、まとめない
+    if (w[5] === "pine" || w[5] === "tree") green.push(land); else works.length === had || ["lodge", "tank"].includes(w[5]) ? still.push(land) : g.add(land);   // 動く所のある建物は、まとめない
   });
   land = new THREE.Group(); if (p.bits.high) placeAll({ look: "island", part: true, plats: p.bits.plats, ramps: p.bits.ramps });
   for (const [x, y, r] of p.bits.ponds) for (const [rr, color, h] of [[r + 4, Stage.current.edge, 1], [r, Stage.current.pond, 1.6]]) { const m = new THREE.Mesh(new THREE.CircleGeometry(rr, 40), new THREE.MeshBasicMaterial({ color })); m.rotation.x = -Math.PI / 2; m.position.set(X(x), h, Z(y)); land.add(m); }
@@ -2966,7 +2995,7 @@ function raise(p) {
     const rings = Array.from({ length: 5 }, () => { const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 6, 28).rotateX(Math.PI / 2), glow(pad ? "#ffc4dc" : "#d6f4ff")); root.add(m); return m; }), high = pad ? 190 : Math.min(330, up); root.position.set(X(x), z, Z(y)); g.add(root);
     works.push((time) => rings.forEach((m, i) => { const k = (time * 0.55 + i / 5) % 1; m.position.y = 8 + k * high; m.scale.set(30 + k * 10, 40, 30 + k * 10); m.material.opacity = 0.75 * Math.sin(k * Math.PI); }));
   }
-  still.push(land); bake(still, g); p.works = works; works = before; land = ground_; land.add(g);
+  still.push(land); bake(still, g); if (green.length) bake(green, g, true); p.works = works; works = before; land = ground_; land.add(g);
 }
 function raze(p) { p.g.traverse((o) => { if (!o.isSprite) o.geometry?.dispose(); if (o.material && o.material !== floorMat) o.material.dispose(); }); land.remove(p.g); p.g = null; p.works = []; }
 // カメラの近くの区画だけを組み立てて、遠くなったらかたづける
@@ -3102,12 +3131,13 @@ function drawFun(on, v, s, time, dt) {
     u.bell.rotation.z = since < 6 ? Math.sin(since * 9) * 0.6 * (1 - since / 6) : mine ? Math.sin(time * 12) * 0.16 : 0; u.beam.visible = carry; u.beam.material.opacity = 0.32; u.zone.material.opacity = carry ? 0.9 : 0.3; });
   charmPool(on ? (v.charms || []).filter((q) => q[5] < 0 && isMate(q[4])) : [], (o, [, x, y, z]) => { o.position.set(X(x), z, Z(y)); o.userData.bag.rotation.y = time * 2; o.userData.bag.position.y = 34 + Math.sin(time * 3) * 4; });
   const me_ = on && me.slot >= 0 ? s.chars[me.slot] : null; $("lord").hidden = !(L && me_ && Math.hypot(L[0] - me_[0], L[1] - me_[1]) < 1300); if (L) $("lord").querySelector("i").style.width = `${L[4]}%`;
-  drawPings(on, dt);
+  drawPings(on, dt); if (me_) drawTeach(s, me_, v.bags?.[me.slot], me_[27] || 0, !!me_[3] || me_[28] > 0 || !!me_[31], dt); else hand0 = -1;
 }
 // 大福カー・お守り・鐘の案内。なければ ""
 function funText(s, c) {
   const v = s.solo, touch_ = byTouch(), ride = touch_ ? "「乗る」" : "R"; $("tride").textContent = c[31] ? "おりる" : "乗る"; $("tride").hidden = true;
-  if (c[31]) { $("tride").hidden = false; const seat = (c[31] - 1) % 4; return seat ? `なかまの車から、ねらって撃てる　${touch_ ? "" : "R でおりる"}` : `運転中！ 敵にぶつかるとダメージ　${touch_ ? "" : "R でおりる"}`; }
+  if (c[31]) { $("tride").hidden = false; const seat = (c[31] - 1) % 4, no = c[31] - 1 >> 2, pal_ = matesNo().find((i) => s.chars[i] && s.chars[i][31] && (s.chars[i][31] - 1) >> 2 === no && !s.chars[i][7] && (!seat || (s.chars[i][31] - 1) % 4 === 0)); if (pal_ !== undefined) { $("ttake").hidden = false; $("ttake").textContent = "代わる"; }
+    const swap = pal_ !== undefined && !touch_ ? `　F で${seat ? "運転する" : "運転をまかせる"}` : ""; return seat ? `ねらって撃てる。合図した所へ走ってくれる${swap}${touch_ ? "" : "　R でおりる"}` : `運転中！ 敵にぶつかるとダメージ${swap}${touch_ ? "" : "　R でおりる"}`; }
   const car = (v.cars || []).find((q) => Math.hypot(q[1] - c[0], q[2] - c[1]) < 95 && Math.abs(q[3] - c[14]) < 50 && (!q[6] || q[6] === teamOf(me.slot))); if (car) $("tride").hidden = false;
   const ringing = (v.ringing || []).find((q) => q[0] === me.slot); if (ringing) return `鐘を鳴らしている… ${Math.round(ringing[1] * 100)}%`;
   const mine = (v.charms || []).find((q) => q[5] === me.slot); if (mine) { const d = Math.min(...Stage.bells().filter(([x, y]) => Math.hypot(x - v.z[3], y - v.z[4]) < v.z[5]).map(([x, y]) => Math.hypot(x - c[0], y - c[1]))); return Number.isFinite(d) ? `お守りを、光っている鐘まで運ぼう（${Math.round(d / 10)}m）` : "お守りを、地図の鐘まで運ぼう"; }
@@ -3124,6 +3154,31 @@ function aimedAt() {                                            // 見ている�
   if (best || !hit) return best; const by = (list, r) => list.map((q) => [Math.hypot(q.x - hit.x, q.y - hit.y), q]).filter((q) => q[0] < r + hit.d * 0.02 && Math.abs((q[1].z || 0) - hit.z) < 70).sort((a, b) => a[0] - b[0])[0]?.[1];
   const car = by((v.cars || []).filter((q) => !q[6]).map((q) => ({ x: q[1], y: q[2], z: q[3] })), 70); if (car) return { ...car, z: car.z + 50, k: 4 }; const item = by([...fallen.values()].map((q) => ({ x: q[1], y: q[2], z: q[3], w: q[4] })), 50); if (item) return { ...item, z: item.z + 30, k: 2 };
   const box = s.solo && skyK < 0.3 ? by(lotsNear(X(hit.x), Z(hit.y), 200).flatMap((q) => q.chests).filter((q) => !boxDone.has(q[2])).map(([x, y, , z]) => ({ x, y, z })), 50) : null; return box ? { ...box, z: box.z + 40, k: 3 } : { x: hit.x, y: hit.y, z: hit.z, k: 0 };
+}
+// ---------- はじめての人への案内：いるときに、1つずつ。できたら（2回出してもできなくても）、もう出さない ----------
+// [名前, [パソコンのキー, 説明], [スマホ, 説明], いつ出すか, できたか]
+const LESSONS = [
+  ["map", ["E", "地図を見る。★が多い所ほど、いい物が出る"], ["地図", "さわると大きくなる。★が多いほど、いい物が出る"], (q) => q.sky === 1, () => !$("bigmap").hidden],
+  ["box", ["宝箱", "光っている箱にさわると、武器が出る"], ["宝箱", "光っている箱にさわると、武器が出る"], (q) => !q.sky && q.c.bare, (q) => !q.sky && !q.c.bare],
+  ["shoot", ["右クリック", "こうげき。通り道を、自分の色にぬれる"], ["右半分", "なぞると、向きを変えながらこうげき"], (q) => !q.sky && !q.c.bare, (q) => fire || (acts0 >= 0 && q.c[25] % 10 !== acts0)],
+  ["heal", ["H", "回復アイテムを使う"], ["左下", "回復アイテムをさわると使える"], (q) => q.c[11] < q.c[18] * 0.6 && q.b.p.some((o) => o[0] >= 50), (q) => !!q.b.u],
+  ["dive", ["Shift", "自分の色の上で押しっぱなし。溶けて、エネルギーがもどる"], ["溶ける", "自分の色の上で押しっぱなし。エネルギーがもどる"], (q) => !q.sky && !q.c.bare && q.c[6] < 55, (q) => !!q.c[4]],
+  ["bag", ["M", "バッグをひらいて、拾った物を武器や体につける"], ["バッグ", "拾った物を、武器や体につけよう"], (q) => !q.sky && q.b.p.some((o) => o[0] < 40), () => packOpen],
+  ["hand", ["1〜5", "ホイールでも。武器を持ちかえる"], ["下の絵", "さわると、武器を持ちかえる"], (q) => q.b.w.length > 1, (q) => hand0 >= 0 && q.b.h !== hand0],
+  ["sp", ["Q", "必殺技がたまった！"], ["SP", "必殺技がたまった！"], (q) => q.c[12] >= 1, (q) => !!q.c[13] || (lesson?.[0] === "sp" && q.c[12] < 0.9)],
+  ["ping", ["T", "見ている所を、なかまに知らせる"], ["合図", "見ている所を、なかまに知らせる"], (q) => !q.sky && !q.c.bare && !!team3 && matesNo().some((i) => snap.chars[i] && !snap.chars[i][3]), () => pings.has(me.slot)],
+];
+let learned = (() => { try { return new Map(JSON.parse(localStorage.getItem("nuricha-learn")) || []); } catch { return new Map(); } })(), lesson = null, lessonT = 0, lessonGap = 2, hand0 = -1, acts0 = -1;
+const learn = (id, n) => { learned.set(id, n); try { localStorage.setItem("nuricha-learn", JSON.stringify([...learned])); } catch {} };
+function drawTeach(s, c, b, sky, off, dt) {
+  const box = $("teach"); if (off || !b || !joined) { box.hidden = true; lesson = null; return; }
+  const q = { s, c, b, sky }; if (hand0 < 0) hand0 = b.h; if (lesson?.[0] !== "shoot") acts0 = c[25] % 10;
+  for (const l of LESSONS) if ((learned.get(l[0]) || 0) < 2 && l[4](q)) { learn(l[0], 2); if (lesson === l) { box.className = "ok"; box.children[1].textContent = "できた！"; Sound.play("point"); lesson = null; lessonGap = 2.6; lessonT = 1; } }
+  if (lesson && !lesson[3](q)) { lesson = null; lessonGap = 1; box.hidden = true; }   // もういらなくなった
+  if (lesson) { if ((lessonT -= dt) <= 0) { learn(lesson[0], (learned.get(lesson[0]) || 0) + 1); lesson = null; lessonGap = 8; box.hidden = true; } return; }
+  if (lessonT > 0 && (lessonT -= dt) <= 0) box.hidden = true; if ((lessonGap -= dt) > 0) return;
+  const next = LESSONS.find((l) => (learned.get(l[0]) || 0) < 2 && l[3](q)); if (!next) { lessonGap = 0.5; return; }
+  lesson = next; lessonT = 15; const [key, text] = next[byTouch() ? 2 : 1]; box.className = ""; box.children[0].textContent = key; box.children[1].textContent = text; box.hidden = false; box.style.animation = "none"; box.offsetWidth; box.style.animation = "";
 }
 function sendPing() { if (!snap?.solo || me.slot < 0 || snap.chars[me.slot][3] || snap.chars[me.slot][28] === 2) return; const q = aimedAt(); if (q) gear({ op: "ping", x: Math.round(q.x), y: Math.round(q.y), z: Math.round(q.z), k: q.k, ...(q.w !== undefined ? { w: q.w } : {}) }); }
 const pingWords = (m) => m.k === 2 && m.w >= 0 ? `${m.w < 100 ? Stage.arm(m.w, teamOf(me.slot)).name : Stage.itemName(m.w - 100)}がある` : PINGS[m.k][0];
@@ -3152,6 +3207,7 @@ addEventListener("keydown", (e) => { if (e.code === "Enter" && !e.repeat) { if (
 $("leave").onclick = () => $("back").onclick(); $("rank").onclick = () => { if (finalT > 2.5) finalT = 99; };
 let skyK = 0;                                                  // 空の高い所にいるほど1。もやを遠くまで晴らす
 function keepLand(dt, time) {
+  { const o = actors[me.slot >= 0 ? me.slot : 0], d = Math.hypot(camera.position.x - X(o.x), camera.position.y - o.z, camera.position.z - Z(o.y)); leafCut.value.set(skyK < 0.05 && d < 420 ? d + 12 : 0, o.z + 6); }
   const eye = camera.position; skyK = Math.max(0, Math.min(1, (eye.y - 700) / 2600)); scene.fog.near = 1100 + skyK * 4500; scene.fog.far = 3000 + skyK * 24000;
   const near = skyK > 0.05 ? 20 : 2, far = skyK > 0.02 ? 42000 : 16000; if (camera.near !== near || camera.far !== far) { camera.near = near; camera.far = far; camera.updateProjectionMatrix(); }
   keepPlots(eye, dt, time); keepTiles(eye.x + W / 2, eye.z + H / 2, held.size < 40 ? 40 : skyK > 0.05 ? 4 : 2); if (skyBox) skyBox.position.set(eye.x, 0, eye.z);
@@ -3172,10 +3228,10 @@ function drawSolo(s, dt, time, mine, a) {
   if (haze_.visible && ringNow) { haze_.position.set(X(ringNow[0]), -40, Z(ringNow[1])); haze_.scale.set(Math.max(2, ringNow[2]), 620, Math.max(2, ringNow[2])); haze_.material.map.offset.x = time * 0.02; }
   const c = s.chars[mine], out = on && ringNow && Math.hypot(c[0] - v.z[0], c[1] - v.z[1]) > v.z[2], dead = on && me.slot >= 0 && !!s.chars[me.slot][3];
   fogT += ((out ? 1 : 0) - fogT) * Math.min(1, dt * 5); $("fogin").style.opacity = fogT * (0.8 + Math.sin(time * 5) * 0.15);
-  $("spect").hidden = $("leave").hidden = !dead; $("take").hidden = true; if (!on) { myPlace = 0; eyeOn = -1; $("bag").hidden = $("mates").hidden = $("jump").hidden = $("lord").hidden = $("tping").hidden = $("tride").hidden = $("peek").hidden = true; document.body.classList.remove("ghosting", "downed"); return; }
+  $("spect").hidden = $("leave").hidden = !dead; $("take").hidden = true; if (!on) { myPlace = 0; eyeOn = -1; $("bag").hidden = $("mates").hidden = $("jump").hidden = $("lord").hidden = $("teach").hidden = $("tping").hidden = $("tride").hidden = $("peek").hidden = true; document.body.classList.remove("ghosting", "downed"); return; }
   { const p = Stage.plotOf(c[0], c[1]), area = p && Stage.current.areas[p[3]]; if (p && !dead && (areaT -= dt) < 0) { areaT = 0.5; const name = area.name; if (name !== areaNow) { areaNow = name; const row = make("div", `${name} ${"★".repeat(area.star)}${c[27] ? "" : area.star === 3 ? " いい物がとても出やすい" : area.star === 2 ? " いい物が出やすい" : ""}`); row.className = "big"; notice(row); } } }
   const sky = c[27] || 0, mine_ = v.bags?.[me.slot]; if (dead || sky || haunt_ || c[28] === 1) { $("bag").hidden = true; if (packOpen) bagPanel(false); } else drawBag(mine_); drawPack(dead ? null : mine_); drawUse(dead ? null : mine_);
-  $("ttake").hidden = dead || !!haunt_ || !!sky; $("tping").hidden = dead || !!haunt_; const clock = `${Math.floor(v.t / 60)}:${String(v.t % 60).padStart(2, "0")}`;
+  $("ttake").hidden = true; $("tsp").hidden = dead || !!haunt_ || !!sky || !(c[12] >= 1); $("bars").classList.toggle("plain", !mine_?.b?.[1]); $("tping").hidden = dead || !!haunt_; const clock = `${Math.floor(v.t / 60)}:${String(v.t % 60).padStart(2, "0")}`;
   $("top").textContent = sky === 2 ? `高さ ${Math.max(0, Math.round((a.z - ground(a.x, a.y)) / 10))}` : haunt_ ? `おばけ あと ${haunt_[0]}秒` : `のこり ${v.n}人${v.g ? `（${v.g}組）` : ""}`; $("dscore").hidden = false; { const [p, q, r] = $("dscore").children; p.textContent = r.textContent = ""; q.textContent = v.ship ? `飛行船がぬけるまで ${Math.max(0, Math.ceil((1 - v.ship[5]) * v.ship[6]))}秒` : v.last && !v.m && v.t > 900 ? "もやもやが島をおおった！" : v.m ? `もやもやがせまってくる！ ${clock}` : `もやもやが動くまで ${clock}`; }
   if (dead) { a.tag.visible = false; a.bar(false); myPlace ||= (v.g || v.n) + 1; $("spect").firstChild.textContent = `${myPlace}位！`; $("spect").lastChild.textContent = `${nameOf(mine)} を見ています　${byTouch() ? "さわると次の人" : "クリックで次の人・Enter でぬける"}`; $("msg").textContent = ""; }
   document.body.classList.toggle("downed", c[28] === 1 && !dead); const pals = matesNo().map((i) => [i, s.chars[i]]).filter((q) => q[1]), away = (q) => Math.hypot(q[0] - c[0], q[1] - c[1]), pal = pals.map((q) => q[1]).filter((q) => q[28] === 1 && !q[3]).sort((a, b) => away(a) - away(b))[0]; drawJump(s, mine_, pals, sky, dead); const extra_ = dead || sky || haunt_ || c[28] === 1 ? "" : funText(s, c); $("carry").hidden = !(out || extra_ || c.bare || sky || haunt_ || c[28] === 1 || (pal?.[28] === 1 && !pal[3])) || dead; if (sky && !dead) { const touch_ = document.body.classList.contains("touching"); $("carry").textContent = sky === 1 ? (!$("jump").hidden && mine_.j !== me.slot ? touch_ ? "ジャンプマスターを待とう" : "ジャンプマスターが飛ぶと、いっしょに飛びおりる　Eで地図" : `${touch_ ? "ジャンプボタン" : "スペース"}で${$("jump").hidden ? "" : "みんなと"}飛びおりる！　${touch_ ? "" : "Eで地図"}`) : mine_?.f !== undefined ? "地面の近くで、自由に動ける" : a.z - ground(a.x, a.y) > 1300 ? (touch_ ? "前を見ると遠くへ・下で急降下" : "前を見ると遠くまで飛べる・下を見ると急降下") : "着地するぞ！"; } else if (haunt_) $("carry").textContent = `光る だいふくを集めると、空からもどれる！ ${haunt_[1].filter((q) => q[2]).length}／${haunt_[1].length}`; else if (c[28] === 1) $("carry").textContent = c[30] > 0 ? `助けてもらっている… ${Math.round(c[30] * 100)}%` : `ダウン！ なかまが来るまで、はってにげよう（あと ${c[29]}秒）`; else if (pal?.[28] === 1 && !pal[3]) { const d = Math.round(Math.hypot(pal[0] - c[0], pal[1] - c[1]) / 10); $("carry").textContent = d < 6 ? `助けている… ${Math.round(pal[30] * 100)}%` : `なかまがダウン！ そばへ行くと助けられる（${d}m）`; } else if (out) $("carry").textContent = "もやもやの中！ 地図の白い円へ急ごう"; else if (extra_) $("carry").textContent = extra_; else if (c.bare) $("carry").textContent = "武器がない！ 光っている宝箱をさがそう";
@@ -3185,7 +3241,7 @@ function drawSolo(s, dt, time, mine, a) {
     box.hidden = !pals[n]; if (!pals[n]) return; const [i, q] = pals[n], gone = !!q[3], low = q[28] === 1 && !gone, [b, bar, t] = box.children; box.className = low ? "help" : gone ? "gone" : ""; b.textContent = nameOf(i); bar.firstChild.style.width = `${gone ? 0 : low ? q[30] * 100 : Math.min(100, q[11] / q[18] * 100)}%`; t.textContent = gone ? "やられた" : low ? `ダウン！ あと ${q[29]}秒` : `HP ${q[11]}${q[26] ? `＋${q[26]}` : ""}　${Math.round(away(q) / 10)}m`;
   });
   $("peek").hidden = dead || !!sky || !!haunt_; if (!$("peek").hidden) { const safe = covered(mine, c), box = $("map").getBoundingClientRect(); $("peek").className = safe ? "safe" : ""; $("peek").textContent = (byTouch() ? "" : "敵の地図に") + (safe ? "映っていない" : "映っている"); $("peek").style.cssText = innerHeight <= 480 ? `top:${Math.round(box.top)}px;right:${Math.round(innerWidth - box.left + 6)}px` : `top:${Math.round(box.bottom + 5)}px;right:${Math.round(innerWidth - box.right)}px`; }
-  if (!dead && !haunt_ && c[28] !== 1 && (mine_?.w.length || 0) >= 5) { let best = null, top = 38; for (const o of fallen.values()) { if (o[4] > 99) continue; const d = Math.hypot(o[1] - c[0], o[2] - c[1]); if (d < top && Math.abs(o[3] - c[14]) < 50) { top = d; best = o; } } if (best) { $("take").hidden = false; $("take").replaceChildren(make("kbd", "F"), ` 今の武器と取りかえる：${ARMS[best[4]].name}＋${SUBS[best[5]].name}`); } }
+  if (!dead && !haunt_ && c[28] !== 1 && (mine_?.w.length || 0) >= 5) { let best = null, top = 38; for (const o of fallen.values()) { if (o[4] > 99) continue; const d = Math.hypot(o[1] - c[0], o[2] - c[1]); if (d < top && Math.abs(o[3] - c[14]) < 50) { top = d; best = o; } } if (best) { $("take").hidden = $("ttake").hidden = false; $("ttake").textContent = "拾う"; $("take").replaceChildren(make("kbd", "F"), ` 今の武器と取りかえる：${ARMS[best[4]].name}＋${SUBS[best[5]].name}`); } }
 }
 // もちもの：5つの枠。中身が変わったときだけ作りなおす
 let bagNow = "";
@@ -3331,7 +3387,7 @@ function drawUse(b) {
 const told = new Set();                                        // 1回だけ出す説明
 function bagNews(kind, k) {
   const row = (text, cls = "mine") => { const d = make("div", text); d.className = cls; notice(d); };
-  if (kind === "item") { Sound.play("grab"); row(`${Stage.itemName(k)} を拾った`); if (k < 50 && !told.has("m")) { told.add("m"); cheer(byTouch() ? "「バッグ」を開いて、つけよう！" : "M でバッグを開いて、つけよう！", actors[me.slot].team); } }
+  if (kind === "item") { Sound.play("grab"); row(`${Stage.itemName(k)} を拾った`); if (false) { cheer("", actors[me.slot].team); } }
   if (kind === "wear") { Sound.play("take"); } if (kind === "used") { Sound.play("point"); const a = actors[me.slot]; burst(X(a.x), Z(a.y), Stage.itemOf(k).color, 14, 4, 170, a.z); cheer(`${Stage.itemName(k)}を使った！`, a.team); }
   if (kind === "full") row(`${Stage.itemName(k)}は、今は使わなくてだいじょうぶ`, ""); if (kind === "crack") { Sound.play("break"); flashWhite(0.3); row("アーマーがこわれた！"); }
 }
@@ -3405,6 +3461,8 @@ function drawSky(s, a, sky, dt, time) {
   windAt.forEach((p, i) => { p.addScaledVector(v, -dt * 1.1); p.set(wrap(p.x), wrap(p.y), wrap(p.z)); o.position.copy(p).add(camera.position); to.copy(o.position).add(v); o.lookAt(to); o.updateMatrix(); wind_.setMatrixAt(i, o.matrix); }); wind_.instanceMatrix.needsUpdate = true;
 }
 function landMark(x, z, y, color, mine) { burst(x, y, color, mine ? 26 : 12, 6, 260, z); burst(x, y, "#ffffff", 8, 4, 180, z); const m = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 40), glow(color)); m.rotation.x = -Math.PI / 2; m.position.set(x, z + 4, y); add(m, 0.5, (e) => { const k = e.life / e.max; m.scale.setScalar(150 * (1 - k) + 10); m.material.opacity = k * 0.8; }); if (mine) { shake = 0.35; Sound.play("boom", 0.6); } }
+// できたお題
+const questText = () => reward?.quest?.done.length ? `　お題クリア「${reward.quest.done.join("」「")}」＋${reward.quest.bonus}ポイント！` : "";
 // 結果：勝った人を映しながら、順位をならべる
 function soloFinal(dt, result, time) {
   const list = result[4], win = result[3], mine = list.find((q) => q[0] === me.slot), many_ = list.filter((q) => q[1] === 1).length, pair_ = many_ > 1, left = (i) => list.find((q) => q[0] === i)?.[3] || (i === me.slot ? "あなた" : cpuName(i));
@@ -3416,7 +3474,7 @@ function soloFinal(dt, result, time) {
     slam(box, 1.6, 420);
   }
   const before = finalT; finalT += dt; const show = finalT < 13; $("rank").hidden = !show;
-  if (reward && !$("rank").querySelector("p").textContent) { const all = reward.paint + reward.ko + (reward.place || 0); if (all) { $("rank").querySelector("p").textContent = `＋${all}ポイント！（順位 ${reward.place || 0}・塗り ${reward.paint}・たおした ${reward.ko}）`; Sound.play("point"); } }
+  if (reward && !$("rank").querySelector("p").textContent) { const all = reward.paint + reward.ko + (reward.place || 0); if (all) { $("rank").querySelector("p").textContent = `＋${all}ポイント！（順位 ${reward.place || 0}・塗り ${reward.paint}・たおした ${reward.ko}）${questText()}`; Sound.play("point"); } }
   const a = actors[win], t = time * 0.35; if (Math.floor(before / 0.7) !== Math.floor(finalT / 0.7) && finalT < 7) fireworks(a.x + (Math.random() - 0.5) * 260, a.y + (Math.random() - 0.5) * 260, COLOR[a.team], true);
   const px = a.x + Math.sin(t) * 130, py = a.y + Math.cos(t) * 130, side = innerWidth > 760 ? 55 : 0; let up = a.z + 70; while (up < a.z + 420 && [1, 0.75, 0.5, 0.3].some((k) => Stage.wallAt(a.x + (px - a.x) * k, a.y + (py - a.y) * k, a.z + 25 + (up - a.z - 25) * k, 12))) up += 15;   // 壁のかげにならない高さから映す
   soloUp = before ? soloUp + (up - soloUp) * Math.min(1, dt * 4) : up; camera.position.set(X(px), soloUp, Z(py)); camera.lookAt(X(a.x) - Math.cos(t) * side, a.z + 25, Z(a.y) + Math.sin(t) * side); a.tag.visible = false; a.bar(false); drawPaper(dt, false); return !show;
@@ -3782,6 +3840,7 @@ function apply(dt, time) {
     a.tag.userData.set(s.state === "demo" ? cpuName(i) : i === me.slot ? "▼あなた" : c[28] === 1 ? (isMate(i) ? "助けて！" : "ダウン") : nameOf(i), c[28] === 1 ? "#ff5f6d" : COLOR[a.team]);
   });
 
+  document.body.classList.toggle("soloing", !!Stage.solo && playing); if (!Stage.solo || !playing) { $("tsp").hidden = false; $("teach").hidden = true; }
   updateShots(s, time); hearSelf(s, dt, playing);
   drawGear(s.gear || [], time); drawDango(s.state === "result" ? null : s.dango, s, time); drawKoshi(s.state === "result" ? null : s.koshi, dt, time);
   turretPool(s.turrets, (o, [x, y, aim, z, hp]) => { o.position.set(X(x), z, Z(y)); o.userData.head.rotation.y = -aim; o.userData.bar(s.state !== "result", hp); });
@@ -3851,7 +3910,7 @@ function apply(dt, time) {
   if (!playing) {
     drawWaiting(s);
     let text = !match ? (kind === 1 ? "遊び方とCPUの強さを決めて、部屋を立てよう" : "ルールを決めて、対戦を立てよう。足りない人数はCPUが入ります") : `${RULE[match.mode]}${coop(match.mode) ? "" : match.mode === 8 ? `・${Stage.solo}人` : "・ステージ " + (match.stage < 0 ? "おまかせ" : Stage.list[match.stage].name)}・CPU ${LEVEL[match.level]}\n` + (me.slot < 0 ? "満員なので観戦中です" : match.host ? "全員が準備OKになったら、スタートできます" : (match.mode === 8 ? "" : "武器を選んで") + "「準備OK」を押してね。👑の人がスタートします");
-    if (joined && reward) text = `＋${reward.paint + reward.ko + reward.win + (reward.dango || 0) + (reward.ride || 0) + (reward.star || 0) + (reward.place || 0)}ポイント！（${reward.place ? `順位 ${reward.place}・` : ""}塗り ${reward.paint}・${reward.dango ? `おだんご ${reward.dango}・` : ""}${reward.ride ? `みこし ${reward.ride}・` : ""}たおした ${reward.ko}${reward.place ? "" : `・勝ち ${reward.win}`}${reward.star ? `・表彰 ${reward.star}` : ""}）\n` + text;
+    if (joined && reward) text = `＋${reward.paint + reward.ko + reward.win + (reward.dango || 0) + (reward.ride || 0) + (reward.star || 0) + (reward.place || 0)}ポイント！（${reward.place ? `順位 ${reward.place}・` : ""}塗り ${reward.paint}・${reward.dango ? `おだんご ${reward.dango}・` : ""}${reward.ride ? `みこし ${reward.ride}・` : ""}たおした ${reward.ko}${reward.place ? "" : `・勝ち ${reward.win}`}${reward.star ? `・表彰 ${reward.star}` : ""}）${questText()}\n` + text;
     const byDango = s.result?.[2] === "dango";
     if (joined && s.result?.[2] === "solo") { const q = s.result[4].find((q) => q[0] === me.slot); text = `最後の1人は ${s.result[3] === me.slot ? "あなた" : s.result[4][0][3] || cpuName(s.result[3])}！${q ? `　あなたは ${q[1]}位` : ""}\n` + text; }
     else if (joined && byDango) text = `${TEAM[s.result[3]]}の勝ち！　もちたぴ ${s.result[0]}こ　こーん ${s.result[1]}こ${s.result[0] === s.result[1] ? "（同じ数なので、広く塗った方の勝ち）" : ""}\n` + text;

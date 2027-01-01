@@ -37,7 +37,8 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
   const shipAt = (k = T.ship.k) => [T.ship.x0 + (T.ship.x1 - T.ship.x0) * k, T.ship.y0 + (T.ship.y1 - T.ship.y0) * k];
   // ---- おたのしみ（合図・呼びもどし・賞金首・ぬし・車）は surprise.js
   let clock = 0; const fun = require("./surprise.js")({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond, support, kill, human, paint, damage, EXTRAS, s, fx, who, dist, mates: matesOf, up: up_, clear, toss: (c, o) => toss(c, o), prize: (up) => prize(up), comeBack: (c) => comeBack(c), now: () => clock });
-  s.crowd = () => fun.crowd; s.strike = fun.strike; s.sit = fun.sit; s.seatNo = fun.seatNo;
+  s.crowd = () => fun.crowd; s.strike = fun.strike; s.sit = fun.sit; s.seatNo = fun.seatNo; s.notes = () => { const q = fun.notes; if (q?.length) fun.notes = []; return q || []; }; const bump = (c, k) => { if (c?.did) c.did[k] = (c.did[k] || 0) + 1; };   // お題と記録のために数える
+ 
   // ---- ジャンプマスター：組の1人が飛びおりる所を決めて、まだ船にいるなかまは、いっしょに飛ぶ
   const aboard = (c) => matesOf(c).filter((o) => o.sky === 1 && o.dead <= 0 && !o.alone);
   const bossOf = (c) => {
@@ -125,7 +126,7 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
     for (const o of T.drops) {
       if (o.open) { o.open += DT; continue; } if (o.z > o.to) { o.z = Math.max(o.to, o.z - GIFT.high / GIFT.fall * DT); if (o.z === o.to) fx(["giftland", o.x, o.y, Math.round(o.z)]); continue; }
       const c = slots.find((q) => up_(q) && !q.sky && Math.abs(q.z - o.z) < 50 && dist(q, o) < 52); if (!c) continue;
-      o.open = DT; fx(["giftopen", o.x, o.y, who(c), Math.round(o.z)]); const at = { x: o.x, y: o.y, z: o.z }, any = [Math.random() * 6 | 0, 6 + (Math.random() * 4 | 0)];
+      o.open = DT; bump(c, "gift"); fx(["giftopen", o.x, o.y, who(c), Math.round(o.z)]); const at = { x: o.x, y: o.y, z: o.z }, any = [Math.random() * 6 | 0, 6 + (Math.random() * 4 | 0)];
       const [w, kit] = loot(c); for (const q of [{ w, kit, at: [] }, { w: 100 + any[Math.random() * 2 | 0] * 4 + 3, n: 1 }, { w: 100 + any[0] * 4 + 2, n: 1 }, { w: 100 + any[1] * 4 + 2, n: 1 }, { w: 142, n: 1, hp: EXTRAS[10].armor[2] }, { w: 151, n: 1 }]) toss(at, q);   // 武器・最強1つ・Lv3 2つ・Lv3アーマー・医療キット
     }
     T.drops = T.drops.filter((o) => o.open < 4);
@@ -226,7 +227,7 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
   function lying(c) {
     const k = c.knock, m = near1(c, matesOf(c).filter((m) => up_(m) && !m.sky && !(m.roll > 0) && Math.abs(m.z - c.z) < 50 && dist(m, c) < KNOCK.reach)), near = !!m;
     k.help = Math.max(0, k.help + DT / KNOCK.help * (near ? 1 : -1)); if (!near) k.t -= DT;
-    if (k.help >= 1) { c.knock = null; c.hp = top(c) * KNOCK.hp; c.safe = 1.5; c.think = 0; fx(["helped", who(c), who(m)]); } else if (k.t <= 0) kill(c, k.by);
+    if (k.help >= 1) { c.knock = null; c.hp = top(c) * KNOCK.hp; c.safe = 1.5; c.think = 0; bump(m, "help"); fx(["helped", who(c), who(m)]); } else if (k.t <= 0) kill(c, k.by);
   }
   // ---- おばけ：やられた人の、1回だけのチャンス。だいふくは、自分の場所から円の真ん中の方へならぶ
   function haunt(c) {
@@ -260,7 +261,7 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
       c.liftT -= DT; const gust = c.onFloor && !(c.liftT > 0) && !(c.roll > 0) && (human(c) || c.wantUp) ? Stage.gustAt(c.x, c.y) : null;
       if (gust && c.z - ground(c.x, c.y) < 20) { Object.assign(c, { sky: 2, lift: c.z + gust[2], glide: true, vx: 0, vy: 0, vz: 500, using: null, dive: false, climb: null, wall: null, path: null, charge: 0, held: false, onFloor: false, plan: c.wantUp || null }); c.wantUp = null; fx(["gust", who(c)]); continue; }
       for (const b of boxesNear(c.x, c.y, OPEN)) {
-        if (Math.abs(b.z - c.z) > 45) continue; T.opened.push(b.no); T.got.add(b.no); c.hp = Math.max(c.hp, Math.min(top(c), c.hp + CURE)); fx(["chest", Math.round(b.x), Math.round(b.y), who(c), Math.round(b.z)]);
+        if (Math.abs(b.z - c.z) > 45) continue; T.opened.push(b.no); T.got.add(b.no); c.hp = Math.max(c.hp, Math.min(top(c), c.hp + CURE)); bump(c, "box"); fx(["chest", Math.round(b.x), Math.round(b.y), who(c), Math.round(b.z)]);
         let [w, kit] = loot(c); for (let k = 0; k < 8 && c.bag.some((q) => q.w === w); k++) [w, kit] = loot(c);
         if (c.bag.length < BAG) gain(c, w, kit); else toss(c, { w, kit, at: [] });
         const star = Stage.areaOf(b.x, b.y).star, up = (b.house && b.n ? 0.05 + b.n * 0.05 : 0) + Stage.UPS_[star]; for (let n = (b.house && b.n === b.house.floors ? 3 : Math.random() < 0.6 ? 2 : 1) + (star === 3 ? 1 : 0); n > 0; n--) toss(c, prize(up));   // 建物の上の階ほど、いい物が出やすい。屋上は3つ

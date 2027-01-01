@@ -151,6 +151,7 @@ function dripping() {
   });
 }
 
+function tellMates(team, note) { const text = JSON.stringify(note); for (const p of clients.values()) if (p.joined && p.slot >= 0 && slots[p.slot].team === team) p.send(text); }   // 合図は、なかまにだけ送る
 function broadcast(msg) { const text = JSON.stringify(msg); for (const c of [...clients.values()]) c.send(text); }
 
 // n はステージ番号。-1 なら、前と違うものをおまかせで選ぶ
@@ -198,6 +199,10 @@ function ratio() {
 }
 // 試合のがんばりに応じてポイントを配る。同じ人が2つの画面で入っていても1回だけ
 const PAY = { paint: 40, ko: 10, win: 60, dango: 8, ride: 1.5, star: 150, more: 80 };   // 何升で1ポイント、1人たおすごと、勝ったとき、おだんご1こ、みこしに1秒、表彰（大きい2つ / ほか）
+// 今日のお題と記録。1つの試合で1回だけ
+function note(p, c, paint, win) { return Up.tally(p.profile, c.did, { win, paint, solo: SOLO || 0, place: c.place, half: SOLO > 0 && c.place <= Math.ceil(SOLO / (solo.duo || 1)) / 2 }); }
+// サバイバルで、やられたあと終わる前にぬけた人の分
+function early(p) { const c = slots[p.slot]; if (!SOLO || !solo.on || state !== "play" || !c || !(c.dead > 0) || !p.profile || store.noPay) return; const paint = Math.floor(c.did.paint / PAY.paint); if (paint + c.did.ko <= 0) return; note(p, c, paint, false); c.did = deeds(); save(p); tell(p); }
 function reward() {
   const paid = new Set();
   for (const c of slots) {
@@ -209,12 +214,13 @@ function reward() {
     const mine = (l, from) => !!l && l.slice(from).some((w) => w[0] === slots.indexOf(c)), star = !stars || paint + ko + carried + ride <= 0 ? 0   // 表彰された分。何もしていない人にはなし
       : (mine(stars.paint, 2) + mine(stars.ko, 2)) * PAY.star + (stars.more || []).filter((l) => mine(l, 3)).length * PAY.more;
     if (SOLO) {                                                // サバイバル：残った順位が高いほど多い
-      const place = Math.round((c.place === 1 ? 300 : 160 * (1 - (c.place - 1) / Math.ceil(SOLO / (solo.duo || 1)))) * (0.5 + SOLO / 40)), used = paint + ko > 0; paid.add(p.profile); if (used && !store.noPay) { p.profile.points += paint + ko + place; save(p); }
-      p.send(JSON.stringify({ type: "reward", paint, ko, win: 0, place: used ? place : 0, rank: c.place })); tell(p); continue;
+      const place = Math.round((c.place === 1 ? 300 : 160 * (1 - (c.place - 1) / Math.ceil(SOLO / (solo.duo || 1)))) * (0.5 + SOLO / 40)), used = paint + ko > 0; paid.add(p.profile); const quest = used && !store.noPay ? note(p, c, paint, c.place === 1) : null; if (used && !store.noPay) { p.profile.points += paint + ko + place; save(p); }
+      p.send(JSON.stringify({ type: "reward", paint, ko, win: 0, place: used ? place : 0, rank: c.place, quest })); tell(p); continue;
     }
     paid.add(p.profile); if (!store.noPay) p.profile.points += paint + ko + win + carried + ride + star;
+    const quest = paint + ko + win + carried > 0 && !store.noPay ? note(p, c, paint, win > 0) : null;
     if (paint + ko + win + carried + star) save(p);
-    p.send(JSON.stringify({ type: "reward", paint, ko, win, dango: carried, ride, star }));
+    p.send(JSON.stringify({ type: "reward", paint, ko, win, dango: carried, ride, star, quest }));
     tell(p);
   }
 }
@@ -1159,7 +1165,7 @@ function update() {
   }
   time -= DT;
   if (tower.on) { if (!tower.tick()) return; tower.bangs(); }
-  else if (SOLO) { if (solo.tick() || time <= 0) return finish(); }
+  else if (SOLO) { const over = solo.tick(); for (const [team, q] of solo.notes()) tellMates(team, q); if (over || time <= 0) return finish(); }
   else { if (time <= 0 || (dango.on && dango.tick(DT)) || (koshi.on && koshi.tick(DT))) return finish(); updateEvent(); }
   for (const c of slots) {
     if (c.dead > 0) { if (SOLO) { const q = state === "play" && c.player && clients.get(c.player); solo.ghost(c, q ? q.input : null); if (q) q.input.sub = q.input.take = q.input.sp = false; continue; } c.dead -= DT; if (c.dead <= 0) { respawn(c); if (!tower.on) c.back = BACK.time; } continue; }
@@ -1437,7 +1443,7 @@ function connect(send) {
         const to = groupOf(g).map((c) => slots.indexOf(c)).find((k) => !slots[k].player); if (to === undefined) return;
         slots[client.slot].player = null; client.slot = to; slots[to].player = id; slots[to].weapon = chosen(client); slots[to].kit = chosenSub(client); hello(client); announce();
       } else if (m.type === "gear") {                              // サバイバルのバッグ
-        const c = slots[client.slot]; if (SOLO && c && client.joined && c.player === id && state === "play") { const note = solo.gear(c, m); if (note) { const text = JSON.stringify(note); for (const p of clients.values()) if (p.joined && p.slot >= 0 && slots[p.slot].team === c.team) p.send(text); } }   // 合図は、なかまにだけ送る
+        const c = slots[client.slot]; if (SOLO && c && client.joined && c.player === id && state === "play") { const note = solo.gear(c, m); if (note) tellMates(c.team, note); }
       } else if (m.type === "login") {
         login(client, id, m.key).catch((e) => { client.key = null; profiles.delete(m.key); console.error("login", e.message); });
       } else if (m.type === "buy" || m.type === "merge" || m.type === "equip") {   // ショップ
@@ -1477,6 +1483,7 @@ function connect(send) {
       }
     },
     leave() {
+      { const p = clients.get(id); if (p && p.slot >= 0 && p.profile) early(p); }
       if (!clients.delete(id)) return;
       forget(client.key);
       vacate(client.slot, id);

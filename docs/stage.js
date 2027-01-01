@@ -420,7 +420,13 @@ const build = (kind) => {
   const fits = (id, weapon, team) => id < 24 && EXTRAS[id >> 2].fit(Stage.arm(weapon, team));
   const SLICK = ["wall", "leg", "tank", "tree", "pine", "corn", "silo", "windmill", "clock", "crane", "pylon", "torii", "yagura", "dome", "rocket", "rock", "brick", "turret", "stack", "gatepost", "lantern"];
   class Big { constructor(cols, rows, none = 0) { Object.assign(this, { cols, none, wide: Math.ceil(cols / 64), tiles: [] }); } tile(k) { return ((k / this.cols | 0) >> 6) * this.wide + (k % this.cols >> 6); } get(k) { const t = this.tiles[this.tile(k)]; return t ? t[((k / this.cols | 0) & 63) << 6 | k % this.cols & 63] : this.none; } set(k, v) { (this.tiles[this.tile(k)] ||= new Uint8Array(4096).fill(this.none))[((k / this.cols | 0) & 63) << 6 | k % this.cols & 63] = v; } clear() { this.tiles = []; } }   // 広い島の升目。64×64 ずつに分けて、使った所だけ覚える
-  const Stage = {
+  // 今日のお題。毎日、日本の0時に変わって、みんな同じ3つ。k＝数えるもの（upgrades.js の tally）
+  const QUESTS = [
+    [["play", 2, "対戦を2回さいごまで遊ぶ"], ["paint", 60, "ぬりで60ポイントかせぐ"], ["ko", 5, "5人たおす"]],
+    [["win", 1, "どのルールでもいいから1回勝つ"], ["chain", 2, "やられずに、続けて2人たおす"], ["ko", 10, "10人たおす"]],
+    [["box", 8, "サバイバルで、宝箱を8こ開ける"], ["drive", 300, "サバイバルで、大福カーで300m走る"], ["half", 1, "サバイバルで、半分より上まで残る"], ["gift", 1, "サバイバルで、空からの箱を開ける"], ["lord", 150, "島のぬしに、150ダメージあたえる"], ["saved", 1, "サバイバルの組で、なかまを助け起こすか、鐘で呼びもどす"]],
+  ], today = (t = Date.now()) => Math.floor((t + 9 * 3600e3) / 86400e3), questsOf = (day) => { const out = []; QUESTS.forEach((list, n) => { let i = (day * 7 + n * 3 + Math.floor(day / list.length)) % list.length; while (out.some((q) => q[0] === list[i][0])) i = (i + 1) % list.length; out.push(list[i]); }); return out; };   // 同じ種類は、1日に2つ出さない
+  const Stage = { QUESTS, today, questsOf,
     Big, EXTRAS, USES, itemOf, itemName, fits,
     FOLKS, mega, solo, PLOT, AREAS, coastOf: (off, n) => coastOf(Stage.current.coast, off, n), shore: (x, y) => shoreOf(Stage.current.coast, x, y), SUBS, LOB: { v: 500, g: 1125 },               // LOB＝サブを投げる速さと重力
     W, H, PAD, list, battle: list.filter((s) => !s.tower).length,   // battle＝対戦で使うステージの数（はじめの方にならんでいる）
@@ -511,7 +517,7 @@ const build = (kind) => {
     // 高さ z にいるとき、壁にぶつかるか（壁より上にいれば通れる）。弾(r=0)は床のない所も飛べる
     blocked: (x, y, z, r = 0) => (r ? Stage.outside(x, y, r) : Stage.beyond(x, y)) || wallsAt(x, y, r).some((w) => near(w, x, y, r) && z < topOf(w) - 4 && !(z + (r ? 38 : 0) < w[6])) || cliff(x, y, z, r) || (!!solo && boards(x, y, z, r)),
     // 高さ z の点が、壁や建物の中にあるか（床があるかは見ない）
-    wallAt: (x, y, z, r = 0) => wallsAt(x, y, r).some((w) => near(w, x, y, r) && z < topOf(w) && !(z < w[6])) || (!!solo && boards(x, y, z, 0)) || (Stage.current.plats.length > 0 && step(Stage.current, x, y) > z),
+    wallAt: (x, y, z, r = 0, thru = false) => wallsAt(x, y, r).some((w) => !(thru && (w[5] === "tree" || w[5] === "pine")) && near(w, x, y, r) && z < topOf(w) && !(z < w[6])) || (!!solo && boards(x, y, z, 0)) || (Stage.current.plats.length > 0 && step(Stage.current, x, y) > z),
     // 足をつける高さ（地面か、壁の上）
     support(x, y, z, r = 13) {
       let b = Stage.ground(x, y);

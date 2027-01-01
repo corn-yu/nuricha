@@ -84,7 +84,9 @@ CPUの強さは「よわい・ふつう・つよい」から選べます（相�
 - `tower.js` … 協力モード「ぬりぬりタワー」（敵・お題・ボス・階ごとの強化）
 - `docs/sound.js` … 効果音とBGM（Mキーで切りかえ）
 - サバイバルの組（2人・3人。`room.duo` が人数）・ジャンプマスター（`squad()` `leap()`）・ダウンと助け起こし・おばけ（1回だけの復活）・空からの箱は `survive.js` の `KNOCK` `GHOST` `GIFT`。地域の★（いい物の出やすさ `UPS_`）・目立つ場所 `landmark()`・風とジャンプ台 `gusts` は `docs/stage.js`
-- `surprise.js` … サバイバルのおたのしみ：合図ピン（`PING`）・仲間の呼びもどし（お守りと鐘。`BELL`、鐘の場所は `Stage.bells()`）・賞金首（`CROWN`）・島のぬし（`LORD`）・ころがり大福カー（`CAR`）。数字は、ファイルのいちばん上の表
+- `surprise.js` … サバイバルのおたのしみ：合図ピン（`PING`）・仲間の呼びもどし（お守りと鐘。`BELL`、鐘の場所は `Stage.bells()`）・賞金首（`CROWN`）・島のぬし（`LORD`）・ころがり大福カー（`CAR`）。数字は、ファイルのいちばん上の表。CPUの運転は `pilot()`（`PILOT`）、CPUからの合図は `call()`
+- 今日のお題の表は `docs/stage.js` の `QUESTS`（日本の0時に変わる）。数えて配るのは `upgrades.js` の `tally()`、ポイントは `QUEST`
+- はじめての案内は `docs/index.html` の `LESSONS`
 - `docs/stage.js` … 8つのステージとサバイバルの島の形、塗れる壁（`faces()`）と、弾の飛び方
 - `app/` … Windows アプリ版（Electron）。`npm install` と `npm run build` で `dist/nuriai-setup.exe` ができる。中身は公開ページを読むので、アプリを作りなおすのは `app/` を変えたときだけ（`version` を上げ、`nuriai-setup.exe`・`.blockmap`・`latest.yml` を GitHub の Releases に置くと「更新する」ボタンが出る）
 - `room.js` / `bundle.js` … サーバーが休みのとき、ページの中で部屋を動かすためのもの。`game.js`・`tower.js`・`dango.js`・`koshi.js`・`survive.js`・`upgrades.js`・`lobby.js`・`docs/stage.js` を変えたら、公開前に `node bundle.js` で `arena.js` と `docs/local.js` を作りなおす
