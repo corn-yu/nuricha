@@ -161,13 +161,13 @@ function start(n, demo = false, goal = "") {
   if (solo.on) solo.stop();
   if (demo && !goal) goal = ["", "dango", "koshi"][Math.random() * 3 | 0];
   if (n < 0) n = (Stage.index + 1 + (Math.random() * (Stage.battle - 1) | 0)) % Stage.battle;
-  if (SOLO && !demo) solo.duo = !!room.duo;
+  if (SOLO && !demo) solo.duo = room.duo;
   prepare(n);
   if (!demo) result = null;                                    // デモの間は、前の試合の結果を残す
   time = MATCH; state = demo ? "demo" : "play";
   if (!demo) for (const p of clients.values()) p.ready = false;
   eventTimes = MEGA ? [370, 318, 266, 214, 162, 110, 48].map((t) => rand(t, t + 12)) : [rand(195, 207), rand(147, 159), rand(97, 109), rand(42, 54)];
-  if (SOLO && !demo) { solo.duo = !!room.duo; slots.forEach((c, n) => { c.team = solo.duo ? (n >> 1) + 1 : n + 1; }); }   // 2人組は、2人で1つのチーム（色も同じ）
+  if (SOLO && !demo) { solo.duo = room.duo; slots.forEach((c, n) => { c.team = solo.duo ? Math.floor(n / solo.duo) + 1 : n + 1; }); }   // 2人組・3人組は、組で1つのチーム（色も同じ）
   cast(); for (const c of slots) c.run = 0;
   slots.forEach((c) => { respawn(c); c.gauge = 0; c.did = deeds(); });
   if (SOLO) { eventTimes = []; if (!demo) solo.begin(); return; }
@@ -186,7 +186,7 @@ function prepare(n, more) {
   }
   makeRoutes();
   stained = false; SOLO ? owner.clear() : owner.fill(0); wallInk.clear(); wallOwner = new Uint8Array(SOLO ? 0 : Stage.faces().cells); wops = []; for (const c of slots) c.climb = c.wall = null; drips = []; shots = []; ops = []; fx = []; turrets = []; falls = []; gear = []; event = null;
-  broadcast({ type: "reset", stage: n, mega: SOLO || MEGA, duo: SOLO && solo.duo ? 1 : 0, ...more });
+  broadcast({ type: "reset", stage: n, mega: SOLO || MEGA, duo: SOLO ? solo.duo : 0, ...more });
 }
 
 function ratio() {
@@ -209,7 +209,7 @@ function reward() {
     const mine = (l, from) => !!l && l.slice(from).some((w) => w[0] === slots.indexOf(c)), star = !stars || paint + ko + carried + ride <= 0 ? 0   // 表彰された分。何もしていない人にはなし
       : (mine(stars.paint, 2) + mine(stars.ko, 2)) * PAY.star + (stars.more || []).filter((l) => mine(l, 3)).length * PAY.more;
     if (SOLO) {                                                // サバイバル：残った順位が高いほど多い
-      const place = Math.round((c.place === 1 ? 300 : 160 * (1 - (c.place - 1) / (solo.duo ? SOLO / 2 : SOLO))) * (0.5 + SOLO / 40)), used = paint + ko > 0; paid.add(p.profile); if (used && !store.noPay) { p.profile.points += paint + ko + place; save(p); }
+      const place = Math.round((c.place === 1 ? 300 : 160 * (1 - (c.place - 1) / Math.ceil(SOLO / (solo.duo || 1)))) * (0.5 + SOLO / 40)), used = paint + ko > 0; paid.add(p.profile); if (used && !store.noPay) { p.profile.points += paint + ko + place; save(p); }
       p.send(JSON.stringify({ type: "reward", paint, ko, win: 0, place: used ? place : 0, rank: c.place })); tell(p); continue;
     }
     paid.add(p.profile); if (!store.noPay) p.profile.points += paint + ko + win + carried + ride + star;
@@ -914,7 +914,7 @@ function pickGoal(c, f, s) {
 // まわりを見て、だれとどう戦うかを決める（1秒に7回くらい）
 function look(c, m, f, s, range) {
   const sight = Math.max(range + 70, 300) * mix(0.8, 1.35, s) * (SOLO ? 0.8 : 1);
-  const mate_ = SOLO && solo.on ? solo.mate(c) : null, rescue = !!mate_?.knock && mate_.dead <= 0;
+  const rescue = SOLO && solo.on && solo.mates(c).some((o) => o.knock && o.dead <= 0);
   let foe = null, top = Infinity; m.foes = m.pals = 0;
   for (const o of all()) {
     if (o === c || o.dead > 0 || o.hp <= 0) continue;
@@ -1161,7 +1161,7 @@ function update() {
     const p = state === "play" && c.player && clients.get(c.player);
     if (c.sky) { solo.fly(c, p ? p.input : null); if (p) p.input.sub = p.input.take = p.input.sp = false; continue; }   // 飛行船に乗っているか、空から落ちている
     if (c.knock) {                                               // ダウン中：ゆっくりはうだけ
-      c.dive = c.jump = false; const m = solo.mate(c), q = p ? p.input : null, d = m && Math.hypot(m.x - c.x, m.y - c.y); if (q) { c.aim = q.aim; c.pitch = q.pitch; q.sub = q.take = q.sp = false; q.hand = 0; }
+      c.dive = c.jump = false; const m = solo.mates(c).filter(solo.up).sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0], q = p ? p.input : null, d = m && Math.hypot(m.x - c.x, m.y - c.y); if (q) { c.aim = q.aim; c.pitch = q.pitch; q.sub = q.take = q.sp = false; q.hand = 0; }
       const l = q ? Math.max(1, Math.hypot(q.dx, q.dy)) : 1; q ? move(c, q.dx / l * 0.3, q.dy / l * 0.3) : d > 40 ? move(c, (m.x - c.x) / d * 0.3, (m.y - c.y) / d * 0.3) : move(c, 0, 0); continue;
     }
     const ox = c.x, oy = c.y; p ? human(c, p.input) : cpu(c);
@@ -1322,7 +1322,7 @@ function takeSlot(id, want) {
     return slots.indexOf(seat);
   }
   if (SOLO) {                                                  // サバイバル：空いている所のどれか。試合中なら、生きているCPUと代わる
-    let free = slots.filter((c) => !c.player && (!solo.on || (c.dead <= 0 && !c.knock))); if (room.duo) { const other = (c) => slots[slots.indexOf(c) ^ 1], lone = free.filter((c) => other(c).player); if (lone.length) free = lone.slice(0, 1); }   // 2人組：1人で待っている人と組む
+    let free = slots.filter((c) => !c.player && (!solo.on || (c.dead <= 0 && !c.knock))); if (room.duo) { const pals = (c) => groupOf(groupNo(slots.indexOf(c))), lone = free.filter((c) => pals(c).some((o) => o.player)), full = free.filter((c) => pals(c).length === room.duo); if (lone.length) free = lone.slice(0, 1); else if (full.length) free = full; }   // 2人組・3人組：空きのある組に入る
     const seat = free[Math.random() * free.length | 0]; if (!seat) return -1; seat.player = id; return slots.indexOf(seat);
   }
   const team = want === 1 || want === 2 ? want : humans(1) <= humans(2) ? 1 : 2;
@@ -1338,19 +1338,21 @@ const letters = (a) => new TextDecoder().decode(a.map((v) => v + 48));   // 升�
 const inkedWalls = () => [...wallInk].map(([id, a]) => [id, letters(a)]);
 const runs = (a) => { let s = ""; for (let i = 0; i < a.length;) { let n = i + 1; while (n < a.length && a[n] === a[i] && n - i < 50000) n++; s += String.fromCharCode(a[i] + 48, n - i + 256); i = n; } return s; };
 function hello(client) {
-  client.send(JSON.stringify({ type: "hello", slot: client.slot, stage: Stage.index, mega: SOLO || MEGA, duo: SOLO && solo.duo ? 1 : 0, tower: tower.on ? tower.side : 0 }));
+  client.send(JSON.stringify({ type: "hello", slot: client.slot, stage: Stage.index, mega: SOLO || MEGA, duo: SOLO ? solo.duo : 0, tower: tower.on ? tower.side : 0 }));
   if (!SOLO || stained) client.send(JSON.stringify({ type: "grid", grid: SOLO ? owner.tiles.flatMap((t, i) => t ? [[i, runs(t)]] : []) : letters(owner), walls: SOLO ? inkedWalls() : wallOwner.some((v) => v) ? letters(wallOwner) : "" }));
   const fell = SOLO && solo.all(); if (fell) client.send(JSON.stringify({ type: "loot", ...fell }));
 }
 
+// 組の番号と、その組の枠（あまった枠は、小さい組）
+const groupNo = (n) => Math.floor(n / (room.duo || 1)), groupOf = (g) => slots.slice(g * room.duo, (g + 1) * room.duo);
 // 対戦の設定と、立てた人（host）。立てた人がぬけたら、次に長くいる人が代わる
 // hosted でない部屋（テスト用）では、全員がOKしたら始まる。設定は最後に押した人のもの
-const room = { hosted: false, host: null, title: "", duo: false, mode: 0, stage: -1, level: 1, changed: null };
+const room = { hosted: false, host: null, title: "", duo: 0, mode: 0, stage: -1, level: 1, changed: null };
 function setRoom(m) {
   room.mode = SOLO ? 8 : MEGA ? ([4, 5, 6].includes(m.mode) ? m.mode : 4) : [1, 2, 3, 7].includes(m.mode) ? m.mode : 0;   // 4〜6＝メガバトルの ぬりあい・おだんごあつめ・コーンみこし。立てたあとは、ふつうの広さと行き来できない。7＝もちまもり
   room.stage = Number.isInteger(m.stage) && m.stage >= 0 && m.stage < Stage.battle ? m.stage : -1;
   room.level = Math.round(num(m.level ?? 1, 0, LEVELS.length - 1));
-  const duo = !!SOLO && m.duo === true; if (duo !== room.duo) { room.duo = duo; if (duo) { const list = [...clients.values()].filter((p) => p.slot >= 0); for (const c of slots) c.player = null; list.forEach((p, n) => { p.slot = n; slots[n].player = p.id; }); } }   // 2人組にしたら、入った順に組む
+  const duo = !SOLO ? 0 : m.duo === true ? 2 : m.duo === 2 || m.duo === 3 ? m.duo : 0; if (duo !== room.duo) { room.duo = duo; if (duo) { const list = [...clients.values()].filter((p) => p.slot >= 0).sort((a, b) => a.slot - b.slot); for (const c of slots) c.player = null; list.forEach((p, n) => { p.slot = n; slots[n].player = p.id; }); } }   // 組の人数：0＝1人ずつ、2、3。変えたら、前から順に組む
 }
 const okay = () => [...clients.values()].every((p) => p.slot < 0 || p.ready || p.id === room.host);
 // 部屋にいる人へ、だれがいて、だれが準備OKかを知らせる
@@ -1415,10 +1417,10 @@ function connect(send) {
         client.slot = takeSlot(id, want);
         { slots[client.slot].weapon = chosen(client); slots[client.slot].kit = chosenSub(client); }
         hello(client); announce();
-      } else if (m.type === "pair") {                              // 2人組：ほかの組へ移る。n＝組の番号（-1 は、だれもいない組）
+      } else if (m.type === "pair") {                              // 2人組・3人組：ほかの組へ移る。n＝組の番号（-1 は、だれもいない組）
         if (state === "play" || !SOLO || !room.duo || !client.joined || client.slot < 0) return;
-        const g = m.n === -1 ? Array.from({ length: SIDE }, (_, k) => k).find((k) => !slots[k * 2].player && !slots[k * 2 + 1].player) : m.n; if (!Number.isInteger(g) || g < 0 || g >= SIDE || g === client.slot >> 1) return;
-        const to = [g * 2, g * 2 + 1].find((k) => !slots[k].player); if (to === undefined) return;
+        const many = Math.ceil(slots.length / room.duo), g = m.n === -1 ? Array.from({ length: many }, (_, k) => k).find((k) => groupOf(k).length === room.duo && !groupOf(k).some((c) => c.player)) : m.n; if (!Number.isInteger(g) || g < 0 || g >= many || g === groupNo(client.slot)) return;
+        const to = groupOf(g).map((c) => slots.indexOf(c)).find((k) => !slots[k].player); if (to === undefined) return;
         slots[client.slot].player = null; client.slot = to; slots[to].player = id; slots[to].weapon = chosen(client); slots[to].kit = chosenSub(client); hello(client); announce();
       } else if (m.type === "gear") {                              // サバイバルのバッグ
         const c = slots[client.slot]; if (SOLO && c && client.joined && c.player === id && state === "play") solo.gear(c, m);

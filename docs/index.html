@@ -216,15 +216,16 @@
   @media (max-width: 900px), (max-height: 620px) { #pack .case { grid-template-columns: 112px 1fr 212px; gap: 6px 8px; padding: 6px 9px; border-radius: 16px; } #pack h2 { font-size: 17px; } #pack .grid { grid-template-columns: repeat(4, 47px); gap: 6px; } #pack .cell { width: 47px; height: 47px; } #pack .slots .cell { width: 32px; height: 32px; } #pack .wear > div { grid-template-columns: 47px 1fr; font-size: 10px; margin-bottom: 4px; } #pack .gun { grid-template-columns: 18px 52px 1fr; min-height: 46px; margin-bottom: 4px; padding: 2px 5px; } #pack .gun > img { width: 52px; height: 36px; } #pack .gun strong { font-size: 12px; } #pack .gun em { display: none; } #pack .tip, #pack .toss { min-height: 36px; font-size: 12px; padding: 4px 10px; } }
   @media (max-width: 620px) { #pack .case { grid-template: "top top" auto "guns guns" auto "body pouch" auto "tip tip" auto "toss toss" auto / 116px 1fr; } }
   @media (max-height: 460px) { #pack { padding: 4px; } #pack .case { max-height: 99vh; gap: 3px 8px; padding: 3px 9px 5px; border-width: 4px; } #pack header button { padding: 2px 14px; font-size: 13px; } #pack h3 { margin-bottom: 2px; font-size: 13px; } #pack .gun { min-height: 42px; margin-bottom: 3px; padding: 0 5px; } #pack .gun > img { height: 30px; } #pack .slots { margin-top: 1px; } #pack .slots .cell { width: 25px; height: 25px; } #pack .cell { width: 40px; height: 40px; } #pack .wear > div { grid-template-columns: 40px 1fr; } #pack .grid { grid-template-columns: repeat(4, 42px); } #pack .tip, #pack .toss { min-height: 30px; line-height: 1.3; } body.packing #corner { display: none; } }
-  #mate { position: absolute; left: 14px; bottom: 182px; width: 200px; background: #1d2340d0; color: #fff; border-radius: 14px; padding: 5px 12px 8px; font-size: 14px; } #mate[hidden], #peek[hidden] { display: none; } #mate > div { height: 9px; border-radius: 9px; background: #ffffff30; overflow: hidden; margin: 3px 0 2px; } #mate i { display: block; height: 100%; background: #6fe08a; } #mate span { font-size: 12px; } #mate.help { background: #c2293d; animation: sos .7s infinite alternate; } @keyframes sos { to { background: #ff5f6d; } }
+  #mates { position: absolute; left: 14px; bottom: 182px; width: 200px; display: flex; flex-direction: column; gap: 6px; } #peek[hidden] { display: none; } #mates > div { background: #1d2340d0; color: #fff; border-radius: 14px; padding: 5px 12px 8px; font-size: 14px; } #mates b { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } #mates > div > div { height: 9px; border-radius: 9px; background: #ffffff30; overflow: hidden; margin: 3px 0 2px; } #mates i { display: block; height: 100%; background: #6fe08a; } #mates span { font-size: 12px; } #mates .gone { opacity: .6; } #mates .help { background: #c2293d; animation: sos .7s infinite alternate; } @keyframes sos { to { background: #ff5f6d; } }
+  #jump { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 7px; color: #fff; } #jump > div { display: flex; gap: 7px; justify-content: center; flex-wrap: wrap; } #jump span, #jump button { font: 800 15px/1.5 inherit; font-family: inherit; white-space: nowrap; border-radius: 99px; padding: 4px 14px; border: 3px solid var(--ink); } #jump span { background: #1d2340e0; color: #fff; border-color: transparent; } #jump .boss { background: var(--hi); color: var(--ink); border-color: var(--ink); } #jump button { pointer-events: auto; background: #fff; color: var(--ink); cursor: pointer; } #jump kbd { font: inherit; background: var(--ink); color: #fff; border-radius: 6px; padding: 0 7px; margin-left: 6px; } .touching #jump kbd { display: none; } .touching:has(#jump:not([hidden])) #bars, body:has(#bigmap:not([hidden])) #jump { visibility: hidden; }
   #peek { position: absolute; font-size: 12px; font-weight: 800; border-radius: 99px; padding: 1px 10px; color: #fff; background: #c2293d; white-space: nowrap; } #peek.safe { background: #2f8f57; }
   body.ghosting #bars, body.ghosting #bag, body.ghosting #kit, body.ghosting #heal, body.ghosting #cross { display: none !important; } body.ghosting #fogin { background: radial-gradient(transparent 55%, #9a86ff66); opacity: 1 !important; }
   #people .pair { display: flex; flex-direction: column; gap: 4px; align-items: center; border: 3px solid var(--ink); border-radius: 16px; padding: 5px 12px 8px; background: #fff; color: var(--ink); font: inherit; cursor: pointer; } #people .pair.mine { background: #fff27a; } #people .pair small { font-size: 12px; } #people .pair:disabled { cursor: default; opacity: 1; }
   /* スマホ：お知らせ・地図・なかま・案内が、ボタンや文字と重ならないように */
-  @media (max-height: 480px) { #mate { bottom: 128px; width: 150px; } #feed { max-width: calc(50vw - 150px); font-size: 12px; line-height: 1.5; } #feed .mine, #feed .big { font-size: 13px; } .touching #carry { font-size: 15px; white-space: normal; text-align: center; width: max-content; max-width: 42vw; border-radius: 18px; padding: 3px 16px; bottom: 112px !important; } .touching:has(#bag[hidden]) #carry { bottom: 20px !important; } }
+  @media (max-height: 480px) { #mates { bottom: 124px; width: 150px; gap: 4px; } #mates > div { padding: 2px 10px 4px; font-size: 12px; line-height: 1.35; } #mates > div > div { height: 6px; margin: 2px 0 1px; } #mates span { font-size: 11px; } .touching #jump { bottom: 62px; } #jump span, #jump button { font-size: 13px; padding: 3px 11px; } #feed { max-width: calc(50vw - 150px); font-size: 12px; line-height: 1.5; } #feed .mine, #feed .big { font-size: 13px; } .touching #carry { font-size: 15px; white-space: normal; text-align: center; width: max-content; max-width: 42vw; border-radius: 18px; padding: 3px 16px; bottom: 112px !important; } .touching:has(#bag[hidden]) #carry { bottom: 20px !important; } }
   @media (max-width: 560px) { .touching #map { width: 132px; height: auto; } .touching #top { left: 10px; transform: none; font-size: 19px; padding: 0 12px; white-space: nowrap; } .touching #dscore { left: 10px; transform: none; top: 42px; font-size: 12px; padding: 1px 12px; } .touching #dscore b { font-size: 19px; min-width: 20px; }
     .touching #feed { left: 10px; top: 74px; max-width: calc(100vw - 166px); font-size: 12px; line-height: 1.5; } .touching #feed .mine, .touching #feed .big { font-size: 13px; }
-    .touching #bag { left: 8px; transform: none; gap: 4px; } .touching #bag div { width: 42px; height: 42px; } .touching #heal { left: 8px; transform: none; bottom: 62px; } .touching #bag:not([hidden]) ~ #bars { bottom: 104px; } .touching #bars { left: 8px; width: 220px; } .touching #mate { left: 8px; bottom: 268px; width: 160px; }
+    .touching #bag { left: 8px; transform: none; gap: 4px; } .touching #bag div { width: 42px; height: 42px; } .touching #heal { left: 8px; transform: none; bottom: 62px; } .touching #bag:not([hidden]) ~ #bars { bottom: 104px; } .touching #bars { left: 8px; width: 220px; } .touching #mates { left: 8px; bottom: 264px; width: 160px; gap: 4px; } .touching #mates > div { padding: 3px 10px 5px; font-size: 13px; } .touching #mates > div > div { height: 7px; } .touching #jump { left: 8px; right: 92px; bottom: auto; top: 256px; transform: none; align-items: flex-start; } .touching:has(#jump:not([hidden])) #mates { display: none; } .touching #jump > div { justify-content: flex-start; } .touching #jump span, .touching #jump button { font-size: 13px; padding: 4px 11px; }
     .touching #carry { font-size: 15px; white-space: normal; text-align: center; width: max-content; max-width: calc(100vw - 104px); border-radius: 18px; padding: 4px 16px; bottom: auto !important; top: 190px; left: 8px; transform: none; } }
   .touching #dscore b:empty, body.downed #heal { display: none; } body.touching:has(#bigmap:not([hidden])) .touch { visibility: hidden; }
   #pack .cell, #pack .gun:not(.none) { touch-action: none; }   /* 指でドラッグできるように（ほかの所は、なぞるとスクロール） */
@@ -242,7 +243,7 @@
   <div id="cutin"></div>
   <div id="top"></div>
   <div id="dscore" hidden><b style="color:#6cc0ff"></b><span></span><b style="color:var(--corn)"></b></div>
-  <div id="carry" hidden></div><div id="mate" hidden><b></b><div><i></i></div><span></span></div><div id="peek" hidden></div>
+  <div id="carry" hidden></div><div id="mates" hidden><div><b></b><div><i></i></div><span></span></div><div><b></b><div><i></i></div><span></span></div></div><div id="jump" hidden></div><div id="peek" hidden></div>
   <div id="tower" hidden><b id="tfloor"></b> <span id="tlives"></span><div id="tgoal"></div><div class="bar"><i id="tbar" style="background:#9b5fd0"></i></div></div>
   <div id="event" hidden></div>
   <div id="mapbox"><canvas id="map" width="240" height="160"></canvas><kbd id="mapkey">E</kbd></div>
@@ -388,8 +389,8 @@ import * as THREE from "https://unpkg.com/three@0.160.0/build/three.module.min.j
 let Stage = globalThis.Stage, { W, H, ground } = Stage, HALF = 4; let CELL = 8;   // HALF＝1チームの人数
 const COLOR = [null, "#1597ff", "#ffc83d"];
 // サバイバルでは1人ずつちがうチーム。番号の奇数がもちたぴ、偶数がこーん。色も1人ずつちがう
-let pairs = false;                                            // サバイバルの2人組（0と1、2と3…が組）
-const teamOf = (i) => Stage.solo ? (pairs ? (i >> 1) + 1 : i + 1) : i < HALF ? 1 : 2, kindOf = (t) => 2 - t % 2;
+let team3 = 0;                                                // サバイバルの組の人数（0＝1人ずつ、2、3）。となりあった枠が組
+const teamOf = (i) => Stage.solo ? (team3 ? Math.floor(i / team3) + 1 : i + 1) : i < HALF ? 1 : 2, kindOf = (t) => 2 - t % 2;
 for (let i = 3; i <= 40; i++) COLOR.push(`#${new THREE.Color().setHSL(i * 0.381966 % 1, [0.85, 0.6, 0.72][i % 3], [0.58, 0.48, 0.68][i % 3], THREE.SRGBColorSpace).getHexString()}`);
 const TEAM = [null, "もちたぴ", "こーん"];
 const ARMS = Stage.ARMS, SUBS = Stage.SUBS;
@@ -488,8 +489,9 @@ function resize(kind) {                                        // kind＝false �
   for (const a of actors) a.root.visible = false;
   actors = Stage.solo ? soloCrew() : crew(HALF); band.scale.x = W / 3120; for (const d of drops) { d.x = Math.random() * W; d.y = Math.random() * H; }
 }
-const soloCrew = () => Array.from({ length: Stage.solo }, (_, i) => Object.assign(alone[teamOf(i) * 2 + i % 2] ||= actor(teamOf(i)), { first: true, sayT: 0 }));
-function pairUp(v) { if (pairs === !!v) return; pairs = !!v; if (!Stage.solo) return; for (const a of actors) a.root.visible = false; actors = soloCrew(); }
+const soloCrew = () => Array.from({ length: Stage.solo }, (_, i) => Object.assign(alone[teamOf(i) * 3 + (team3 ? i % team3 : 0)] ||= actor(teamOf(i)), { first: true, sayT: 0 }));
+const teamSize = (v) => v === true || v === 1 ? 2 : +v || 0;
+function pairUp(v) { v = teamSize(v); if (team3 === v) return; team3 = v; if (!Stage.solo) return; for (const a of actors) a.root.visible = false; actors = soloCrew(); }
 const alone = [];                                              // サバイバルのキャラ（1人ずつ色がちがう）
 // 床の絵を画面に反映する。全部を毎回送ると重くて固まるので、塗った所の四角だけを、1コマに1回まとめて送る
 const dirty = [];                                              // [左, 上, 右, 下]（絵のピクセル）
@@ -1783,7 +1785,7 @@ function connect() {
       if (m.slot >= 0) yaw = Stage.solo ? 0 : m.slot < HALF ? 0 : Math.PI;
     } else if (m.type === "room") {
       const news = !joined, boss = m.host && !match?.host; match = m; joined = true;
-      if (boss) { if (coop(m.mode)) team_ = m.mode; else { rule = baseOf(m.mode); big = +(m.mode > 3 && m.mode !== 8); } stageNo = m.stage; level = m.level; duo = +!!m.duo; drawRules(); }
+      if (boss) { if (coop(m.mode)) team_ = m.mode; else { rule = baseOf(m.mode); big = +(m.mode > 3 && m.mode !== 8); } stageNo = m.stage; level = m.level; duo = teamSize(m.duo); drawRules(); }
       if (news) { lastInput = ""; go("battle"); }
       setMode(m.mode);
     } else if (m.type === "rooms") { rooms = m.rooms; drawRooms(); }
@@ -2098,7 +2100,7 @@ function cheer(text, team) {
 let run = 0;                                                   // やられずにたおした数
 let shake = 0, killer = "", hurt = 0, foe = -1;                 // foe = たったいま自分をたおした人（決め台詞は、たおした知らせのすぐ次に届く）
 // CPU にも1人ずつ名前がある（Stage.FOLKS）
-const folkOf = (i) => Stage.FOLKS[snap?.chars[i]?.[24]], cpuName = (i) => folkOf(i)?.name[kindOf(teamOf(i)) - 1].concat(Stage.solo && i >= 20 ? " 2" : "") || `${TEAM[kindOf(teamOf(i))]}CPU${Stage.solo ? i + 1 : i % HALF + 1}`;
+const folkOf = (i) => Stage.FOLKS[snap?.chars[i]?.[24]], cpuName = (i) => folkOf(i)?.name[kindOf(teamOf(i)) - 1].concat(Stage.solo && snap.chars.some((q, k) => k < i && q[24] === snap.chars[i][24] && kindOf(teamOf(k)) === kindOf(teamOf(i))) ? " 2" : "") || `${TEAM[kindOf(teamOf(i))]}CPU${Stage.solo ? i + 1 : i % HALF + 1}`;
 const nameOf = (i) => i < -1 ? FOE[-2 - i] : i < 0 ? (Stage.solo ? "もやもや" : "巨大もち") : i === me.slot ? "あなた" : snap?.chars[i][7] || cpuName(i);
 function notice(row) {
   const feed = $("feed"), big = /[★]|関門/.test(row.textContent);
@@ -2173,7 +2175,9 @@ function effect([kind, a, b, c, d, t, u, v]) {
   if (kind === "gift") { if (!joined) return; Sound.play("event"); const row = make("div", "空から、とてもいい箱が落ちてくる！ 地図の金の箱"); row.className = "big"; notice(row); return; }
   if (kind === "giftland") { heard("drop", a, b, 1.6); landMark(X(a), c, Z(b), "#ffc62e", false); return; }
   if (kind === "giftopen") { burst(X(a), Z(b), "#ffc62e", 40, 8, 320, d); burst(X(a), Z(b), "#ffffff", 16, 5, 240, d); heard("merge", a, b, 1.4); if (joined) { const row = make("div", c === me.slot ? "空からの箱をあけた！" : `${nameOf(c)} が空からの箱をあけた`); if (c === me.slot) row.className = "mine"; notice(row); } return; }
-  if (kind === "knock") { const o = actors[a]; burst(X(o.x), Z(o.y), COLOR[o.team], 18, 5, 220); if (!joined) return; const row = make("div", b === me.slot ? `${nameOf(a)} をダウンさせた！` : `${nameOf(a)} が ${nameOf(b)} にダウンさせられた`), near = a === me.slot || a === mateNo(); if (near || b === me.slot) row.className = "mine"; if (near || b === me.slot) Sound.play(near ? "lose" : "myko"); notice(row); if (b === me.slot) cheer("ダウンさせた！", o.team); return; }
+  if (kind === "knock") { const o = actors[a]; burst(X(o.x), Z(o.y), COLOR[o.team], 18, 5, 220); if (!joined) return; const row = make("div", b === me.slot ? `${nameOf(a)} をダウンさせた！` : `${nameOf(a)} が ${nameOf(b)} にダウンさせられた`), near = a === me.slot || isMate(a); if (near || b === me.slot) row.className = "mine"; if (near || b === me.slot) Sound.play(near ? "lose" : "myko"); notice(row); if (b === me.slot) cheer("ダウンさせた！", o.team); return; }
+  if (kind === "boss") { if (joined && (a === me.slot || isMate(a))) { Sound.play(a === me.slot ? "point" : "click"); const row = make("div", a === me.slot ? "あなたがジャンプマスターになった！" : `${nameOf(a)} がジャンプマスターになった`); row.className = a === me.slot ? "mine" : "big"; notice(row); } return; }
+  if (kind === "solo" || kind === "part") { if (joined && (a === me.slot || isMate(a))) { const row = make("div", `${nameOf(a)} が${kind === "solo" ? "ひとりで飛んだ" : "はなれた"}`); row.className = "big"; notice(row); } return; }
   if (kind === "helped") { const o = actors[a]; burst(X(o.x), Z(o.y), "#6fe08a", 26, 6, 240); if (joined && (a === me.slot || b === me.slot)) { Sound.play("merge"); cheer(a === me.slot ? "助けてもらった！" : "助けた！", o.team); } return; }
   if (kind === "ghost") { if (joined && a === me.slot) { Sound.play("sp"); flashWhite(0.5); cheer("おばけになった！ 1回だけのチャンス", actors[a].team); } return; }
   if (kind === "sweet") { if (joined && a === me.slot) { Sound.play("take"); burst(X(b), Z(c), "#ffb3d1", 26, 6, 240); } return; }
@@ -2705,7 +2709,7 @@ let kind = 0;                                                   // ホームの�
 const RULE = { 0: "ぬりあい", 1: "ぬりぬりタワー", 2: "おだんごあつめ", 3: "コーンみこし", 4: "メガバトル・ぬりあい", 5: "メガバトル・おだんごあつめ", 6: "メガバトル・コーンみこし", 7: "もちまもり", 8: "サバイバル" }, LEVEL = ["よわい", "ふつう", "つよい"];
 const NO = { gone: "その対戦は、もうなくなっています", lock: "鍵がちがいます", wait: "少し待ってから、もう一度ためしてね", full: "満員です", mega: "今は大人数の対戦がいっぱいです。だれかの対戦に参加してね", many: "今は対戦がいっぱいです。だれかの対戦に参加してね" };
 // 立てた人がルールを変えたら、みんなに知らせる
-const change = () => { if (match?.host) post("set", { mode: coop(match.mode) ? team_ : modeNow(), stage: stageNo, level, duo: !!duo }); };
+const change = () => { if (match?.host) post("set", { mode: coop(match.mode) ? team_ : modeNow(), stage: stageNo, level, duo }); };
 function setMode(v) {
   const boss = screen === "make" || !!match?.host, here = screen === "battle";
   for (const id of ["stages", "stages-note"]) $(id).hidden = !boss || coop(v) || v === 8;
@@ -2725,7 +2729,7 @@ choices("rules", "ルール", [["ぬりあい", "広く塗った方の勝ち", 0
 choices("coops", "遊び方", [["ぬりぬりタワー", "部屋を選んで、10階を目指してのぼる", 1], ["もちまもり", "巨大な鏡もちを、敵の波から守る", 7]], team_, (v) => { team_ = v; setMode(v); change(); });
 if (rule === 8) choices("sizes", "人数", [10, 20, 30, 40].map((n) => [`${n}人`, "人数が多いほど、島も広くなる。足りない人はCPU", n]), crowd, (v) => { crowd = v; });
 else choices("sizes", "人数", [["4対4", "ふつうの対戦。4分", 0], ["メガバトル 10対10", "広さ3倍・7分。どのルールでも遊べる", 1]], big, (v) => { big = v; setMode(modeNow()); });
-choices("duos", "組", [["1人ずつ", "全員が敵。最後の1人が勝ち", 0], ["2人組", "友達と2人で1組。たおれても、なかまが助け起こせる", 1]], duo, (v) => { duo = v; change(); });
+choices("duos", "組", [["1人ずつ", "全員が敵。最後の1人が勝ち", 0], ["2人組", "2人で1組。いっしょに飛びおりて、たおれたら助け起こせる", 2], ["3人組", "3人で1組。いっしょに飛びおりて、たおれたら助け起こせる", 3]], duo, (v) => { duo = v; change(); });
 choices("stages", "ステージ", [["おまかせ", "毎回ちがうステージ", -1], ...Stage.list.slice(0, Stage.battle).map((x, i) => [x.name, x.note, i])], stageNo, (v) => { stageNo = v; change(); });
 choices("levels", "相手の強さ", [["よわい", "ねらいがあまく、動きがゆっくり", 0], ["ふつう", "ちょうどいい強さ", 1], ["つよい", "動きを読んで撃ってくる。タワーでは、もらえるポイントが1.4倍", 2]], level,
   (v) => { level = v; change(); });
@@ -2767,7 +2771,7 @@ function drawRooms() {
   const list = rooms.filter((x) => coop(x.mode) === (kind === 1)), typed = $("rooms").querySelector("input")?.value || "";
   $("rooms").replaceChildren(...list.map((x) => {
     const row = document.createElement("div"), text = document.createElement("div"), full = x.n >= x.max; row.className = "room";
-    text.append(make("b", (x.lock ? "🔒 " : "") + x.title), make("small", `${RULE[x.mode]}${coop(x.mode) ? "" : x.mode === 8 ? `・${x.max}人` : "・" + (x.stage < 0 ? "ステージおまかせ" : Stage.list[x.stage].name)}・CPU ${LEVEL[x.level]}`), make("small", `${x.n}/${x.max}人　${x.play ? "試合中（とちゅうから入れます）" : "待っています"}`));
+    text.append(make("b", (x.lock ? "🔒 " : "") + x.title), make("small", `${RULE[x.mode]}${coop(x.mode) ? "" : x.mode === 8 ? `・${x.max}人${teamSize(x.duo) ? `・${teamSize(x.duo)}人組` : ""}` : "・" + (x.stage < 0 ? "ステージおまかせ" : Stage.list[x.stage].name)}・CPU ${LEVEL[x.level]}`), make("small", `${x.n}/${x.max}人　${x.play ? "試合中（とちゅうから入れます）" : "待っています"}`));
     row.append(text);
     if (x.lock && asking === x.id) {
       const key = document.createElement("input"); key.placeholder = "鍵"; key.maxLength = 12; key.autocomplete = "off"; key.value = typed;
@@ -2867,7 +2871,7 @@ function drawShop() {
 }
 
 $("go").onclick = () => {
-  if (screen === "make") { post("make", { mode: modeNow(), people: crowd, duo: rule === 8 && !kind && !!duo, stage: stageNo, level, lock: $("lock").value, ...mine() }); return; }
+  if (screen === "make") { post("make", { mode: modeNow(), people: crowd, duo: rule === 8 && !kind ? duo : 0, stage: stageNo, level, lock: $("lock").value, ...mine() }); return; }
   if (match) post(match.host ? "go" : "start", match.host ? {} : { ready: !match.ready });
 };
 // 部屋で待っている間の、題名・人の一覧・ボタン
@@ -2880,10 +2884,10 @@ function drawWaiting(s) {
   if (key === $("people").dataset.key) return;
   $("people").dataset.key = key;
   const tag = ([name, slot, ok, host]) => { const e = make("span", `${host ? "👑 " : ok ? "✓ " : ""}${name}${slot < 0 ? "（観戦）" : coop(match.mode) || match.mode === 8 ? "" : `（${TEAM[kindOf(teamOf(slot))]}）`}`); if (ok || host) e.className = "ok"; return e; };
-  if (match?.duo) {                                              // 2人組：組ごとにならべる。押すと、その組へ移る
-    const groups = new Map(), seated = match.people.filter((p) => p[1] >= 0); for (const p of seated) { const g = p[1] >> 1; groups.set(g, [...(groups.get(g) || []), p]); } const mine_ = me.slot >> 1;
-    const card = (g, list, text) => { const b = make("button", "", () => { Sound.play("click"); post("pair", { n: g }); }, g === mine_ || list.length > 1); b.className = g === mine_ ? "pair mine" : "pair"; b.append(...list.map(tag), make("small", text)); return b; };
-    $("people").replaceChildren(...[...groups].map(([g, list]) => card(g, list, g === mine_ ? (list.length > 1 ? "あなたの組" : "あなたの組（あと1人はCPU）") : list.length > 1 ? "2人そろった" : "押すと、この人と組む")), ...(groups.get(mine_)?.length > 1 ? [card(-1, [], "べつの組を作る")] : []), ...match.people.filter((p) => p[1] < 0).map(tag)); return;
+  if (match?.duo) {                                              // 2人組・3人組：組ごとにならべる。押すと、その組へ移る
+    const size = teamSize(match.duo), room_ = (g) => Math.min(size, Stage.solo - g * size), groups = new Map(), seated = match.people.filter((p) => p[1] >= 0); for (const p of seated) { const g = Math.floor(p[1] / size); groups.set(g, [...(groups.get(g) || []), p]); } const mine_ = me.slot < 0 ? -1 : Math.floor(me.slot / size);
+    const card = (g, list, text) => { const b = make("button", "", () => { Sound.play("click"); post("pair", { n: g }); }, g === mine_ || list.length >= room_(g) || me.slot < 0); b.className = g === mine_ ? "pair mine" : "pair"; b.append(...list.map(tag), make("small", text)); return b; };
+    $("people").replaceChildren(...[...groups].map(([g, list]) => card(g, list, g === mine_ ? (list.length >= room_(g) ? "あなたの組" : `あなたの組（あと${room_(g) - list.length}人はCPU）`) : list.length >= room_(g) ? `${list.length}人そろった` : "押すと、この組に入る")), ...(groups.get(mine_)?.length > 1 ? [card(-1, [], "べつの組を作る")] : []), ...match.people.filter((p) => p[1] < 0).map(tag)); return;
   }
   $("people").replaceChildren(...(match?.people || []).map(tag));
 }
@@ -3007,18 +3011,29 @@ const itemPool = pool(() => { const root = new THREE.Group(), gun = new THREE.Gr
 // もやもやのかべ
 const haze_ = (() => { const cv = document.createElement("canvas"); cv.width = 256; cv.height = 128; const g = cv.getContext("2d"), q = g.createLinearGradient(0, 0, 0, 128); q.addColorStop(0, "#ffffff00"); q.addColorStop(0.55, "#e3f3ff80"); q.addColorStop(1, "#a9d3f2e0"); g.fillStyle = q; g.fillRect(0, 0, 256, 128); for (let i = 0; i < 30; i++) { g.fillStyle = "#ffffff40"; g.beginPath(); g.ellipse(i * 47 % 256, 40 + i * 31 % 88, 22, 7, 0, 0, 7); g.fill(); } const tex = new THREE.CanvasTexture(cv); tex.wrapS = THREE.RepeatWrapping; tex.repeat.x = 160; const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 120, 1, true).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false, fog: false })); m.visible = false; m.frustumCulled = false; m.renderOrder = 3; scene.add(m); return m; })();
 const fallen = new Map(), boxDone = new Set(), clearLoot = () => { fallen.clear(); boxDone.clear(); };   // 落ちている物（番号ごと）と、あいた宝箱
-const mateNo = () => pairs && Stage.solo && me?.slot >= 0 ? me.slot ^ 1 : -1;
+const matesNo = () => { if (!team3 || !Stage.solo || !(me?.slot >= 0)) return []; const g = me.slot - me.slot % team3; return Array.from({ length: Math.min(team3, Stage.solo - g) }, (_, i) => g + i).filter((i) => i !== me.slot); }, isMate = (i) => matesNo().includes(i);
 // 地図に映るか：自分の色の床の上か、建物の中（屋上は別）にいると、敵の地図には映らない
 const covered = (i, c) => { const b = Stage.indoors(c[0], c[1]); return !!(b && c[14] < b.house.floors * Stage.FLOOR - 6) || c[4] > 0 || (c[14] - ground(c[0], c[1]) < 8 && ownedBy(floorAt(c[0], c[1])) === teamOf(i)); };
 // 空からの箱（もちもようの風船つき）と、おばけの だいふく
 const giftBox = mergeBits([boxBit(58, 40, 58, 0, 20, 0, "#ffc62e"), boxBit(62, 12, 62, 0, 42, 0, "#fff6da"), boxBit(12, 50, 64, 0, 25, 0, "#ff5f8f"), boxBit(64, 50, 12, 0, 25, 0, "#ff5f8f"), boxBit(30, 10, 10, 0, 53, 0, "#ff5f8f")]);
 const giftPool = pool(() => { const root = new THREE.Group(), box = new THREE.Mesh(giftBox, chestMat), fly = new THREE.Group(), beam = new THREE.Mesh(beamGeo, glow("#ffc62e")); for (const [sx, c, y] of [[74, "#ffffff", 190], [52, "#ff9dbb", 194]]) { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), lambert(c)); m.material.side = THREE.DoubleSide; m.scale.set(sx, sx === 74 ? 66 : 70, 74); m.position.y = y - 40; fly.add(m); } for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 112, 5), lambert("#8a5c38")); m.position.set(x * 40, 102, z * 40); m.rotation.set(z * 0.2, 0, -x * 0.2); fly.add(m); } beam.scale.set(1.6, 1500, 1.6); beam.material.side = THREE.DoubleSide; beam.material.fog = false; root.add(box, fly, beam); Object.assign(root.userData, { box, fly, beam }); return root; });
 const sweetPool = pool(() => { const root = new THREE.Group(), ball = new THREE.Mesh(sphere, lambert("#ffd3e4")), dot = new THREE.Mesh(sphere, lambert("#ff7fae")), beam = new THREE.Mesh(beamGeo, glow("#ff9dcb")); ball.scale.set(24, 19, 24); ball.position.y = 34; dot.scale.setScalar(7); dot.position.y = 53; beam.scale.set(1.3, 900, 1.3); beam.material.side = THREE.DoubleSide; beam.material.fog = false; beam.material.opacity = 0.4; root.add(ball, dot, beam); return root; });
+// ジャンプマスター：飛びおりる前は、だれが決めるかとボタンを出す。落ちている間は、はなれるボタン
+let jumpKey_ = "";
+const squadKey = () => { const q = snap?.solo?.bags?.[me.slot]; if (q?.j === undefined || q.j < 0) return; gear({ op: q.j === me.slot ? "give" : "take" }); };
+function drawJump(s, bag, pals, sky, dead) {
+  const boss = bag?.j, left = pals.filter(([, q]) => q[27] === 1 && !q[3]), on = team3 && !dead && ((sky === 1 && boss >= 0 && left.length > 0) || (sky === 2 && bag?.f !== undefined)); $("jump").hidden = !on; if (!on) { jumpKey_ = ""; return; }
+  const key = JSON.stringify([sky, boss, bag.f, left.map((q) => [q[0], nameOf(q[0])]), byTouch()]); if (key === jumpKey_) return; jumpKey_ = key;
+  const press = (text, k, m) => { const b = make("button", text, () => {}); b.onclick = null; if (k) b.append(make("kbd", k)); b.addEventListener("pointerdown", (e) => { e.stopPropagation(); e.preventDefault(); Sound.play("click"); gear(m); }); return b; }, row = (...list) => { const d = document.createElement("div"); d.append(...list); return d; };
+  if (sky === 2) { $("jump").replaceChildren(row(make("span", `👑 ${nameOf(bag.f)} といっしょに飛んでいる`), press("はなれる", "G", { op: "alone" }))); return; }
+  const lead = boss === me.slot, men = left.some(([i]) => snap.chars[i][7]), chip = (i) => { const e = make("span", `${i === boss ? "👑 " : ""}${nameOf(i)}`); if (i === boss) e.className = "boss"; return e; };
+  $("jump").replaceChildren(row(...[me.slot, ...left.map((q) => q[0])].sort((a, b) => a - b).map((i) => lead && i !== me.slot && byTouch() ? press(`${nameOf(i)}に ゆずる`, "", { op: "give", to: i }) : chip(i))), row(...(lead && !byTouch() ? [press("ゆずる", "F", { op: "give" })] : !lead && !snap.chars[boss]?.[7] ? [press("マスターを代わる", "F", { op: "take" })] : []), press("ひとりで飛ぶ", "G", { op: "alone" })));
+}
 let soloUp = 0, ringNow = null, eyeOn = -1, myPlace = 0, fogT = 0;
 const soloOn = (s) => !!Stage.solo && !!s?.solo && s.state === "play";
 // やられたあとに見る人。クリックで次の人
 function watchWho(s, step = 0) {
-  const n = s.chars.length, live = (i) => i >= 0 && s.chars[i] && !s.chars[i][3]; if (!step && eyeOn < 0 && live(mateNo())) return eyeOn = mateNo(); if (!step && live(eyeOn)) return eyeOn;
+  const n = s.chars.length, live = (i) => i >= 0 && s.chars[i] && !s.chars[i][3]; if (!step && !(eyeOn >= 0 && isMate(eyeOn) && live(eyeOn))) { const pal = matesNo().find(live); if (pal !== undefined && (eyeOn < 0 || !live(eyeOn))) return eyeOn = pal; } if (!step && live(eyeOn)) return eyeOn;
   for (let k = 1; k <= n; k++) { const i = (Math.max(0, eyeOn) + k) % n; if (live(i)) return eyeOn = i; } return Math.max(0, me.slot);
 }
 addEventListener("pointerdown", (e) => { if (soloOn(snap) && me.slot >= 0 && snap.chars[me.slot][3] && !e.target.closest?.("button")) watchWho(snap, 1); });
@@ -3046,16 +3061,18 @@ function drawSolo(s, dt, time, mine, a) {
   if (haze_.visible && ringNow) { haze_.position.set(X(ringNow[0]), -40, Z(ringNow[1])); haze_.scale.set(Math.max(2, ringNow[2]), 620, Math.max(2, ringNow[2])); haze_.material.map.offset.x = time * 0.02; }
   const c = s.chars[mine], out = on && ringNow && Math.hypot(c[0] - v.z[0], c[1] - v.z[1]) > v.z[2], dead = on && me.slot >= 0 && !!s.chars[me.slot][3];
   fogT += ((out ? 1 : 0) - fogT) * Math.min(1, dt * 5); $("fogin").style.opacity = fogT * (0.8 + Math.sin(time * 5) * 0.15);
-  $("spect").hidden = $("leave").hidden = !dead; $("take").hidden = true; if (!on) { myPlace = 0; eyeOn = -1; $("bag").hidden = $("mate").hidden = $("peek").hidden = true; document.body.classList.remove("ghosting", "downed"); return; }
+  $("spect").hidden = $("leave").hidden = !dead; $("take").hidden = true; if (!on) { myPlace = 0; eyeOn = -1; $("bag").hidden = $("mates").hidden = $("jump").hidden = $("peek").hidden = true; document.body.classList.remove("ghosting", "downed"); return; }
   { const p = Stage.plotOf(c[0], c[1]), area = p && Stage.current.areas[p[3]]; if (p && !dead && (areaT -= dt) < 0) { areaT = 0.5; const name = area.name; if (name !== areaNow) { areaNow = name; const row = make("div", `${name} ${"★".repeat(area.star)}${c[27] ? "" : area.star === 3 ? " いい物がとても出やすい" : area.star === 2 ? " いい物が出やすい" : ""}`); row.className = "big"; notice(row); } } }
   const sky = c[27] || 0, mine_ = v.bags?.[me.slot]; if (dead || sky || haunt_ || c[28] === 1) { $("bag").hidden = true; if (packOpen) bagPanel(false); } else drawBag(mine_); drawPack(dead ? null : mine_); drawUse(dead ? null : mine_);
   $("ttake").hidden = dead || !!haunt_; const clock = `${Math.floor(v.t / 60)}:${String(v.t % 60).padStart(2, "0")}`;
   $("top").textContent = sky === 2 ? `高さ ${Math.max(0, Math.round((a.z - ground(a.x, a.y)) / 10))}` : haunt_ ? `おばけ あと ${haunt_[0]}秒` : `のこり ${v.n}人${v.g ? `（${v.g}組）` : ""}`; $("dscore").hidden = false; { const [p, q, r] = $("dscore").children; p.textContent = r.textContent = ""; q.textContent = v.ship ? `飛行船がぬけるまで ${Math.max(0, Math.ceil((1 - v.ship[5]) * v.ship[6]))}秒` : v.last && !v.m && v.t > 900 ? "もやもやが島をおおった！" : v.m ? `もやもやがせまってくる！ ${clock}` : `もやもやが動くまで ${clock}`; }
   if (dead) { a.tag.visible = false; a.bar(false); myPlace ||= (v.g || v.n) + 1; $("spect").firstChild.textContent = `${myPlace}位！`; $("spect").lastChild.textContent = `${nameOf(mine)} を見ています　${byTouch() ? "さわると次の人" : "クリックで次の人・Enter でぬける"}`; $("msg").textContent = ""; }
-  document.body.classList.toggle("downed", c[28] === 1 && !dead); const pal = mateNo() >= 0 ? s.chars[mateNo()] : null; $("carry").hidden = !(out || c.bare || sky || haunt_ || c[28] === 1 || (pal?.[28] === 1 && !pal[3])) || dead; if (sky && !dead) { const touch_ = document.body.classList.contains("touching"); $("carry").textContent = sky === 1 ? `${touch_ ? "ジャンプボタン" : "スペース"}で飛びおりる！　${touch_ ? "" : "Eで地図"}` : a.z - ground(a.x, a.y) > 1300 ? "前を見ると遠くまで飛べる・下を見ると急降下" : "着地するぞ！"; } else if (haunt_) $("carry").textContent = `光る だいふくを集めると、空からもどれる！ ${haunt_[1].filter((q) => q[2]).length}／${haunt_[1].length}`; else if (c[28] === 1) $("carry").textContent = c[30] > 0 ? `助けてもらっている… ${Math.round(c[30] * 100)}%` : `ダウン！ なかまが来るまで、はってにげよう（あと ${c[29]}秒）`; else if (pal?.[28] === 1 && !pal[3]) { const d = Math.round(Math.hypot(pal[0] - c[0], pal[1] - c[1]) / 10); $("carry").textContent = d < 6 ? `助けている… ${Math.round(pal[30] * 100)}%` : `なかまがダウン！ そばへ行くと助けられる（${d}m）`; } else if (out) $("carry").textContent = "もやもやの中！ 地図の白い円へ急ごう"; else if (c.bare) $("carry").textContent = "武器がない！ 光っている宝箱をさがそう";
+  document.body.classList.toggle("downed", c[28] === 1 && !dead); const pals = matesNo().map((i) => [i, s.chars[i]]).filter((q) => q[1]), away = (q) => Math.hypot(q[0] - c[0], q[1] - c[1]), pal = pals.map((q) => q[1]).filter((q) => q[28] === 1 && !q[3]).sort((a, b) => away(a) - away(b))[0]; drawJump(s, mine_, pals, sky, dead); $("carry").hidden = !(out || c.bare || sky || haunt_ || c[28] === 1 || (pal?.[28] === 1 && !pal[3])) || dead; if (sky && !dead) { const touch_ = document.body.classList.contains("touching"); $("carry").textContent = sky === 1 ? (!$("jump").hidden && mine_.j !== me.slot ? touch_ ? "ジャンプマスターを待とう" : "ジャンプマスターが飛ぶと、いっしょに飛びおりる　Eで地図" : `${touch_ ? "ジャンプボタン" : "スペース"}で${$("jump").hidden ? "" : "みんなと"}飛びおりる！　${touch_ ? "" : "Eで地図"}`) : mine_?.f !== undefined ? "地面の近くで、自由に動ける" : a.z - ground(a.x, a.y) > 1300 ? (touch_ ? "前を見ると遠くへ・下で急降下" : "前を見ると遠くまで飛べる・下を見ると急降下") : "着地するぞ！"; } else if (haunt_) $("carry").textContent = `光る だいふくを集めると、空からもどれる！ ${haunt_[1].filter((q) => q[2]).length}／${haunt_[1].length}`; else if (c[28] === 1) $("carry").textContent = c[30] > 0 ? `助けてもらっている… ${Math.round(c[30] * 100)}%` : `ダウン！ なかまが来るまで、はってにげよう（あと ${c[29]}秒）`; else if (pal?.[28] === 1 && !pal[3]) { const d = Math.round(Math.hypot(pal[0] - c[0], pal[1] - c[1]) / 10); $("carry").textContent = d < 6 ? `助けている… ${Math.round(pal[30] * 100)}%` : `なかまがダウン！ そばへ行くと助けられる（${d}m）`; } else if (out) $("carry").textContent = "もやもやの中！ 地図の白い円へ急ごう"; else if (c.bare) $("carry").textContent = "武器がない！ 光っている宝箱をさがそう";
   $("cross").style.visibility = c.bare ? "hidden" : ""; $("wname").textContent = c.bare ? `${TEAM[kindOf(teamOf(mine))]}・武器なし` : $("wname").textContent; if (c.bare) { $("sname").textContent = "サブ武器なし"; $("kit").hidden = $("tank").hidden = $("dry").hidden = true; }
   $("carry").style.bottom = $("kit").hidden || haunt_ ? "" : "118px";   // サブ武器の丸と重ならないように
-  $("mate").hidden = !pal; if (pal) { const gone = !!pal[3], low = pal[28] === 1 && !gone, [b, bar, t] = $("mate").children; $("mate").className = low ? "help" : ""; b.textContent = `なかま ${nameOf(mateNo())}`; bar.firstChild.style.width = `${gone ? 0 : low ? pal[30] * 100 : Math.min(100, pal[11] / pal[18] * 100)}%`; t.textContent = gone ? "やられた" : low ? `ダウン！ あと ${pal[29]}秒` : `HP ${pal[11]}${pal[26] ? `＋${pal[26]}` : ""}　${Math.round(Math.hypot(pal[0] - c[0], pal[1] - c[1]) / 10)}m`; }
+  $("mates").hidden = !pals.length || (sky === 1 && !dead); [...$("mates").children].forEach((box, n) => {   // なかまのHP
+    box.hidden = !pals[n]; if (!pals[n]) return; const [i, q] = pals[n], gone = !!q[3], low = q[28] === 1 && !gone, [b, bar, t] = box.children; box.className = low ? "help" : gone ? "gone" : ""; b.textContent = nameOf(i); bar.firstChild.style.width = `${gone ? 0 : low ? q[30] * 100 : Math.min(100, q[11] / q[18] * 100)}%`; t.textContent = gone ? "やられた" : low ? `ダウン！ あと ${q[29]}秒` : `HP ${q[11]}${q[26] ? `＋${q[26]}` : ""}　${Math.round(away(q) / 10)}m`;
+  });
   $("peek").hidden = dead || !!sky || !!haunt_; if (!$("peek").hidden) { const safe = covered(mine, c), box = $("map").getBoundingClientRect(); $("peek").className = safe ? "safe" : ""; $("peek").textContent = (byTouch() ? "" : "敵の地図に") + (safe ? "映っていない" : "映っている"); $("peek").style.cssText = innerHeight <= 480 ? `top:${Math.round(box.top)}px;right:${Math.round(innerWidth - box.left + 6)}px` : `top:${Math.round(box.bottom + 5)}px;right:${Math.round(innerWidth - box.right)}px`; }
   if (!dead && !haunt_ && c[28] !== 1 && (mine_?.w.length || 0) >= 5) { let best = null, top = 38; for (const o of fallen.values()) { if (o[4] > 99) continue; const d = Math.hypot(o[1] - c[0], o[2] - c[1]); if (d < top && Math.abs(o[3] - c[14]) < 50) { top = d; best = o; } } if (best) { $("take").hidden = false; $("take").replaceChildren(make("kbd", "F"), ` 今の武器と取りかえる：${ARMS[best[4]].name}＋${SUBS[best[5]].name}`); } }
 }
@@ -3089,7 +3106,7 @@ function soloMap(g, z, s, mine) {
     const edge = (x, y, pad) => big_ ? [x_(x), y_(y)] : [Math.max(pad, Math.min(240 - pad, x_(x))), Math.max(pad, Math.min(MAPH - pad, y_(y)))];   // 小さい地図の外にある物は、はしに出す
     for (const [, x, y, , open] of v.gifts || []) if (!open) { const [a, b] = edge(x, y, 7), q = (big_ ? 3 : 5.5); g.fillStyle = "#1d2340"; g.fillRect(a - q - u, b - q - u, (q + u) * 2, (q + u) * 2); g.fillStyle = "#ffc62e"; g.fillRect(a - q, b - q, q * 2, q * 2); g.fillStyle = "#ff5f8f"; g.fillRect(a - q / 4, b - q, q / 2, q * 2); g.fillRect(a - q, b - q / 4, q * 2, q / 2); }
     if (me_[28] === 2) for (const [x, y, got] of v.bags?.[me.slot]?.g?.[1] || []) if (!got) spot(...edge(x, y, 6), 5 * u, "#ff9dcb");
-    const pal = mateNo() >= 0 && mateNo() !== mine ? s.chars[mateNo()] : null; if (pal && !pal[3]) spot(...edge(pal[0], pal[1], 6), 5 * u, pal[28] === 1 ? "#ff5f6d" : "#6fe08a");
+    for (const i of matesNo()) { const pal = s.chars[i]; if (i !== mine && pal && !pal[3]) spot(...edge(pal[0], pal[1], 6), 5 * u, pal[28] === 1 ? "#ff5f6d" : "#6fe08a"); }
   }
   if (big_) { g.font = "800 6.5px sans-serif"; g.textAlign = "center"; g.lineJoin = "round"; for (const a of Stage.current.areas) { const t = a.name, w = g.measureText(t).width / 2 + 2, x = Math.max(w, Math.min(240 - w, a.i * Stage.PLOT * k)), y = Math.max(7, a.j * Stage.PLOT * k); g.lineWidth = 2; g.strokeStyle = "#1d2340"; g.strokeText(t, x, y); g.fillStyle = "#fff"; g.fillText(t, x, y); const star = "★".repeat(a.star) + (a.mark ? ` ${a.mark.name}` : ""); g.font = "800 5px sans-serif"; g.strokeText(star, x, y + 6.5); g.fillStyle = ["", "#dfe6ea", "#ffe58a", "#ffc62e"][a.star]; g.fillText(star, x, y + 6.5); g.font = "800 6.5px sans-serif"; } }
   if (me_[3]) return; const x = x_(me_[0]), y = y_(me_[1]); g.fillStyle = "#ff5f6d66"; g.beginPath(); g.moveTo(x, y); g.arc(x, y, big_ ? 13 : 30, yaw - 0.5, yaw + 0.5); g.closePath(); g.fill();
@@ -3182,7 +3199,7 @@ addEventListener("pointerup", (e) => {
   if (at?.closest?.("#pack .wear") && h.i !== undefined) { if (h.k >= 50) gear({ op: "use", i: h.i, k: h.k }); else if (h.k >= 24) gear({ op: "on", i: h.i, k: h.k }); return; }
   if (at?.closest?.("#pack .pouch")) { if (h.on !== undefined) gear({ op: "off", n: h.on, k: h.k }); else if (h.body !== undefined) gear({ op: "off", b: h.body }); }
 });
-addEventListener("keydown", (e) => { if (e.repeat || !Stage.solo || !fighting()) return; if (e.code === "KeyM") bagPanel(!packOpen); else if (e.code === "KeyH") gear({ op: "heal" }); else if (e.code === "KeyE" && packOpen) bagPanel(false); });
+addEventListener("keydown", (e) => { if (e.repeat || !Stage.solo || !fighting()) return; if (snap?.chars[me.slot]?.[27]) { if (e.code === "KeyF") squadKey(); if (e.code === "KeyG") gear({ op: "alone" }); } if (e.code === "KeyM") bagPanel(!packOpen); else if (e.code === "KeyH") gear({ op: "heal" }); else if (e.code === "KeyE" && packOpen) bagPanel(false); });
 document.addEventListener("keydown", (e) => { if (e.code === "Escape" && packOpen) bagPanel(false); });
 $("heal").addEventListener("pointerdown", (e) => { e.stopPropagation(); e.target.closest("span") === $("heal").lastChild ? bagPanel(true) : gear({ op: "heal" }); });
 // 画面の右下：今もっている回復アイテムと、使っているときのゲージ
@@ -3254,7 +3271,7 @@ const tagAt = new THREE.Vector3();
 function drawTags(on, dt) {
   if (on && tagsOf !== Stage.current) makeTags();
   if (!on && !areaTags.some((t) => t.visible)) return;
-  const high = innerHeight <= 480 ? 66 : innerWidth <= 560 ? 68 : Math.max(76, innerHeight * 0.12), k = 2 * Math.tan(camera.fov * Math.PI / 360) * high / innerHeight, kept = [];
+  const high = innerHeight <= 480 ? 66 : innerWidth <= 560 ? 68 : Math.max(76, innerHeight * 0.12), k = 2 * Math.tan(camera.fov * Math.PI / 360) * high / innerHeight, kept = [], self_ = actors[me?.slot]; if (on && self_?.fly) { tagAt.set(X(self_.x), self_.z + 25, Z(self_.y)).project(camera); kept.push([(tagAt.x + 1) / 2 * innerWidth, (1 - tagAt.y) / 2 * innerHeight]); }   // 自分のすがたにも重ねない
   for (const t of [...areaTags].sort((a, b) => a.position.distanceToSquared(camera.position) - b.position.distanceToSquared(camera.position))) {
     tagAt.copy(t.position).project(camera); const x = (tagAt.x + 1) / 2 * innerWidth, y = (1 - tagAt.y) / 2 * innerHeight, near = t.position.distanceTo(camera.position) < 420, show = on && !near && tagAt.z < 1 && Math.abs(tagAt.x) < 1.2 && Math.abs(tagAt.y) < 1.2 && !kept.some(([a, b]) => Math.abs(a - x) < high * 2.1 && Math.abs(b - y) < high * 0.95);
     if (show) kept.push([x, y]); const u = t.material; if (!t.visible) u.opacity = 0; u.opacity = Math.max(0, Math.min(1, u.opacity + (show ? 4 : -4) * dt)); t.visible = show || u.opacity > 0; t.scale.set(k * 512 / 176, k, 1);
@@ -3271,11 +3288,11 @@ function drawSky(s, a, sky, dt, time) {
 function landMark(x, z, y, color, mine) { burst(x, y, color, mine ? 26 : 12, 6, 260, z); burst(x, y, "#ffffff", 8, 4, 180, z); const m = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 40), glow(color)); m.rotation.x = -Math.PI / 2; m.position.set(x, z + 4, y); add(m, 0.5, (e) => { const k = e.life / e.max; m.scale.setScalar(150 * (1 - k) + 10); m.material.opacity = k * 0.8; }); if (mine) { shake = 0.35; Sound.play("boom", 0.6); } }
 // 結果：勝った人を映しながら、順位をならべる
 function soloFinal(dt, result, time) {
-  const list = result[4], win = result[3], mine = list.find((q) => q[0] === me.slot), pair_ = list.filter((q) => q[1] === 1).length > 1, left = (i) => list.find((q) => q[0] === i)?.[3] || (i === me.slot ? "あなた" : cpuName(i));
+  const list = result[4], win = result[3], mine = list.find((q) => q[0] === me.slot), many_ = list.filter((q) => q[1] === 1).length, pair_ = many_ > 1, left = (i) => list.find((q) => q[0] === i)?.[3] || (i === me.slot ? "あなた" : cpuName(i));
   if (finalT < 0) {
     finalT = 0; const good = mine && mine[1] === 1; flashWhite(0.7); Sound.play("boom"); Sound.play(good ? "win" : "lose"); const box = $("rank").firstElementChild, face = make("i", ""); face.append(Object.assign(make("img", ""), { src: portrait(win, snap.chars[win]?.[8] || 0), alt: "" }));
     const rows = list.slice(0, 10); if (mine && !rows.includes(mine)) rows.push(mine);
-    box.replaceChildren(make("h2", pair_ ? (good ? "最後の2人！ 大勝利！！" : "最後の2人は…") : good ? "最後の1人！ 大勝利！！" : "最後の1人は…"), face, make("strong", pair_ ? list.filter((q) => q[1] === 1).map((q) => left(q[0])).join(" と ") : left(win)), Object.assign(document.createElement("ol"), {}), make("p", ""), make("small", "クリックか Enter でとじる"));
+    box.replaceChildren(make("h2", pair_ ? (good ? `最後の${many_}人！ 大勝利！！` : `最後の${many_}人は…`) : good ? "最後の1人！ 大勝利！！" : "最後の1人は…"), face, make("strong", pair_ ? list.filter((q) => q[1] === 1).map((q) => left(q[0])).join(" と ") : left(win)), Object.assign(document.createElement("ol"), {}), make("p", ""), make("small", "クリックか Enter でとじる"));
     box.querySelector("ol").append(...rows.map((q) => { const e = document.createElement("li"); if (q === mine) e.className = "me"; e.append(make("b", `${q[1]}位`), make("span", left(q[0])), make("em", `たおした ${q[2]}`)); return e; }));
     slam(box, 1.6, 420);
   }
@@ -3640,7 +3657,7 @@ function apply(dt, time) {
     a.stains.forEach((m, n) => { m.visible = (1 - health) * 7 >= n + 1; });
     a.sayT -= dt; a.speech.visible = a.sayT > 0;
     a.tag.visible = i === me.slot ? !playing : !dive && !(foeOf && a.behind);
-    a.tag.userData.set(s.state === "demo" ? cpuName(i) : i === me.slot ? "▼あなた" : c[28] === 1 ? (i === mateNo() ? "助けて！" : "ダウン") : nameOf(i), c[28] === 1 ? "#ff5f6d" : COLOR[a.team]);
+    a.tag.userData.set(s.state === "demo" ? cpuName(i) : i === me.slot ? "▼あなた" : c[28] === 1 ? (isMate(i) ? "助けて！" : "ダウン") : nameOf(i), c[28] === 1 ? "#ff5f6d" : COLOR[a.team]);
   });
 
   updateShots(s, time); hearSelf(s, dt, playing);
