@@ -6,7 +6,7 @@ const defs = {
 const base = require("./docs/stage.js"), Stage = base.want ? base.build(base.want) : base;   // want＝メガバトルとして作る（arena.js が決める）
 const MEGA = !!Stage.mega, SOLO = Stage.solo || 0, SIDE = SOLO ? SOLO / 2 : MEGA ? 10 : 4;                // SIDE＝1チームの人数
 const Up = require("./upgrades.js");
-const makeBrain = require("./brain.js");
+const makeBrain = require("./brain.js"), makeTactics = require("./tactics.js");
 const makeTower = require("./tower.js"), makeDango = require("./dango.js"), makeKoshi = require("./koshi.js"), makeSurvive = require("./survive.js");
 const { W, H, BALL, ARMS, SUBS, LOB, arm, solve, ground, inWall, inPond, blocked, support } = Stage;
 const CELL = SOLO ? 16 : 8, HALF_ = CELL / 2, EACH = CELL * CELL / 64, LOOSE = SOLO ? 3 : 0, COLS = W / CELL, ROWS = H / CELL;
@@ -167,7 +167,7 @@ function start(n, demo = false, goal = "") {
   if (demo && !goal) goal = ["", "dango", "koshi"][Math.random() * 3 | 0];
   if (n < 0) n = (Stage.index + 1 + (Math.random() * (Stage.battle - 1) | 0)) % Stage.battle;
   if (SOLO && !demo) solo.duo = room.duo;
-  prepare(n);
+  prepare(n); tactics.reset(); for (const c of slots) if (c.mind) c.mind.aim = c.mind.sour = null;
   if (!demo) result = null;                                    // デモの間は、前の試合の結果を残す
   time = MATCH; state = demo ? "demo" : "play";
   if (!demo) for (const p of clients.values()) p.ready = false;
@@ -391,7 +391,7 @@ function damage(c, amount, team, who) {
   if (c.roll > 0) amount *= ROLL.guard;
   amount *= (c.b.guard || 1) * (c.back > 0 ? BACK.guard : 1) * (who ? who.b.attack * Math.max(awake(who, "attack"), who.back > 0 ? BACK.attack : 1) : 1);
   c.hp -= SOLO && team ? solo.shield(c, amount) : amount;     // アーマーがあれば、先にアーマーがへる（もやもやは防げない）
-  spark(c, team, who); c.hurtBy = who; c.hurtAt = tick;
+  spark(c, team, who); c.hurtBy = who; c.hurtAt = tick; if (who && team !== c.team && !c.player) tactics.hit(c, who);
   if (tower.on) tower.struck(c, who);
   if (c.hp <= 0 && SOLO && !gameOver && solo.knock(c, who)) return true;   // 2人組：まだ助けられる
   if (SOLO && c.hp <= 0 && c.knock) who = c.knock.by || who;      // たおした数は、ダウンさせた人に入る
@@ -589,8 +589,8 @@ function toss(c, pitch) {
   if (c.throwAt > 0 || c.bare || c.dive || c.roll > 0 || c.air || (!free && c.tea < cost)) return false;
   if (!free) c.tea -= cost;
   c.throwAt = 0.7; c.tosses = ((c.tosses || 0) + 1) % 10; add(c, "sub", 1);
-  const flat = Math.cos(pitch) * LOB.v;
-  shots.push({ id: shotId++, sub: c.kit, x: c.x, y: c.y, z: c.z + 20, vx: Math.cos(c.aim) * flat, vy: Math.sin(c.aim) * flat, vz: Math.sin(pitch) * LOB.v, g: LOB.g, aim: c.aim,
+  const ball = Stage.lobOf(c.kit), flat = Math.cos(pitch) * ball.v;   // とびうつり玉だけ、遠くまで飛ぶ
+  shots.push({ id: shotId++, sub: c.kit, x: c.x, y: c.y, z: c.z + 20, vx: Math.cos(c.aim) * flat, vy: Math.sin(c.aim) * flat, vz: Math.sin(pitch) * ball.v, g: ball.g, aim: c.aim,
     dmg: 0, t: 0, size: 9, team: c.team, by: c, who: c });
   return true;
 }
@@ -939,7 +939,7 @@ function look(c, m, f, s, range) {
     const front = Math.abs(turnTo(c.aim, Math.atan2(o.y - c.y, o.x - c.x))) < 1.15;
     if (!front && d > 95 && m.foe !== o && !(c.hurtBy === o && tick - c.hurtAt < 25)) continue;   // うしろは、撃たれるまで気づかない
     if (!sees(c, o)) continue;
-    m.foes++; brain.note(m, o);
+    m.foes++; brain.note(m, o); if (s > 0.35) tactics.watch(c, o);   // 相手のくせも、見ておぼえる
     let v = d * (o.knock ? 3 : 1) * (o.safe > 0 ? 2.5 : 1) * (m.foe === o ? 0.75 : 1);
     if (s > 0.4) v *= mix(0.55, 1, clamp(o.hp / 100, 0, 1)) * (o.hold ? 0.7 : 1) * (slots.some((q) => q !== c && q.team === c.team && q.mind?.foe === o) ? 0.85 : 1);   // 弱った相手、なかまがねらう相手から
     if (v < top) { top = v; foe = o; }
@@ -949,7 +949,7 @@ function look(c, m, f, s, range) {
   m.foe = foe;
   if (foe) { m.last = { x: foe.x, y: foe.y }; m.lost = 2.4 * f.bold + 0.4; }
   // にげるか、つづけるか
-  const hp = c.hp / fullHp(c), timid = 1.35 - f.bold;
+  const hp = c.hp / fullHp(c), timid = c.plain ? 1.35 - f.bold : 1.5 - 1.15 * f.bold;
   const danger = hp < mix(0.12, 0.42, s) * timid || (s > 0.35 && foe && !c.awake && ((foe.awake && f.bold < 0.85) || m.foes > m.pals + 2) && hp < 0.95 * timid);
   if (!m.flee && danger && c.roll <= 0) { m.flee = true; m.fled = 0; }
   if (m.flee && ((hp > 0.85 && c.tea > 60) || m.fled > 7)) m.flee = false;
@@ -981,6 +981,7 @@ function findWall(c) {                                          // 登れそう�
   return best;
 }
 const brain = makeBrain({ Stage, rand, clamp, blocked: (...a) => blocked(...a), ownerAt: (x, y) => ownerAt(x, y), armOf: (c) => armOf(c), fullHp: (c) => fullHp(c), sight: (a, b) => sees(a, b), shots: () => shots, slots, marks: () => SOLO && solo.on ? solo.marks() : [], now: () => tick });
+const tactics = makeTactics({ Stage, slots, rand, clamp, armOf: (c) => armOf(c), fullHp: (c) => fullHp(c), now: () => tick, ground: (x, y) => ground(x, y), ownerAt: (x, y) => ownerAt(x, y), solo: () => SOLO, painting: () => !SOLO && !dango.on && !koshi.on, canGo: (c, x, y) => { const r = route(x, y, c); if (steps(r, navAt(c.x, c.y)) < 0) return false; c.mind.way = r; return true; } });
 function cpu(c) {
   const lv = levelOf(c), f = Stage.FOLKS[c.folk], m = c.mind ||= { react: 0, miss: 0, missTo: 0, missT: 0, side: Math.random() < 0.5 ? 1 : -1, sideT: 0, pause: rand(0, 0.7), lost: 0, hide: 0, joy: 0, foe: null, last: null, spot: null, spotT: 0, flee: false, fled: 0, sx: 0, sy: 0, shy: rand(0, 1), foes: 0, pals: 0, burst: 0, n: slots.indexOf(c) };
   const s = clamp(lv.skill + c.knack, 0, 1);
@@ -1004,8 +1005,14 @@ function cpu(c) {
   // ---- どこへ行くか
   c.think -= DT;
   let bring = null, job = false;
+  // 作戦（tactics.js）：だんごを運ぶ・みこしに乗る・円へ走るなど、ルールの仕事があるときは、そちらが先
+  const free = !c.plain && s > 0.2 && !tower.on && !m.busy && !c.bare && !c.air && c.roll <= 0 && !m.flee && !c.resting && !(SOLO && (!solo.on || solo.risky(c) || c.path || c.order || c.ride || solo.mates(c).some((o) => o.knock && !(o.dead > 0))));
+  if (m.aim && !c.goal) { tactics.end(c, m, true); m.had = false; }   // たおされた作戦は、しばらくえらばない
+  const aim = free ? tactics.plan(c, m, f, s, foe) : null; if (!free && m.aim) tactics.end(c, m, false);
+  if (aim) { if (aim.fresh || !c.goal) { c.goal = { x: aim.x, y: aim.y }; c.route = m.way || route(aim.x, aim.y, c); m.way = null; } c.think = Math.max(c.think, 0.5); c.wall = null; } else if (m.had) c.think = 0;
+  m.had = !!aim;
   if (tower.on) { if (c.think <= 0 || !c.goal) { const p = tower.errand(c) || [c.x, c.y]; c.goal = { x: p[0], y: p[1] }; c.route = route(p[0], p[1]); c.think = tower.hurry ? 0.4 : 1.2; } }
-  if (SOLO && solo.on && (c.think <= 0 || !c.goal || Math.hypot(c.goal.x - c.x, c.goal.y - c.y) < 34)) {
+  if (!aim && SOLO && solo.on && (c.think <= 0 || !c.goal || Math.hypot(c.goal.x - c.x, c.goal.y - c.y) < 34)) {
     const p = hop(c, solo.errand(c)); c.goal = { x: p[0], y: p[1] }; c.route = route(p[0], p[1], c); c.think = c.bare ? rand(4, 6) : rand(5, 9);
     if (!c.bare && !foe && !c.wall && !solo.risky(c) && c.onFloor && c.tea > 60 && a.kind !== 4 && Math.random() < 0.15) c.wall = findWall(c);
   }
@@ -1020,16 +1027,17 @@ function cpu(c) {
     let rank = 0; for (const o of slots) if (o !== c && o.team === c.team && (o.player ? o.i < c.i : Stage.FOLKS[o.folk].push > f.push)) rank++;
     if (rank < PUSH || (koshi.danger(c.team) > 0.3 && rank < PUSH + 4) || (rank === PUSH && !slots.some((o) => o !== c && o.team === c.team && koshi.rides(o)))) { c.goal = { x: koshi.x, y: koshi.y }; bring = c.route = toKoshi(); c.think = 1; job = true; }
   }
-  if (!tower.on && !SOLO && !bring && !foe && f.pal > m.shy && !m.flee) {             // なかま思い：近くのなかまについて行く
+  m.busy = !!bring || job;
+  if (!aim && !tower.on && !SOLO && !bring && !foe && f.pal > m.shy && !m.flee) {             // なかま思い：近くのなかまについて行く
     if (c.think <= 0 || !c.goal) {
       let pal = null, best = MEGA ? 900 : 1100;
       for (const o of slots) if (o !== c && o.team === c.team && o.dead <= 0 && !o.air && !Stage.atHome(o.team, o.x, o.y)) { const d = Math.hypot(o.x - c.x, o.y - c.y) * (o.player ? 0.6 : 1); if (d < best) { best = d; pal = o; } }
       if (pal) { c.goal = { x: pal.x, y: pal.y }; c.route = route(pal.x, pal.y); c.think = rand(1.5, 2.5); }
     }
   }
-  if (!bring && !foe && m.last && m.lost > 0 && !m.flee && f.bold > 0.5 && Math.hypot(m.last.x - c.x, m.last.y - c.y) > 40) { if (!m.hunt) { m.hunt = true; c.goal = m.last; c.route = route(m.last.x, m.last.y, c); c.think = 2; } }   // 見失った所を、見に行く
+  if (!aim && !bring && !foe && m.last && m.lost > 0 && !m.flee && f.bold > 0.5 && Math.hypot(m.last.x - c.x, m.last.y - c.y) > 40) { if (!m.hunt) { m.hunt = true; c.goal = m.last; c.route = route(m.last.x, m.last.y, c); c.think = 2; } }   // 見失った所を、見に行く
   else if (m.hunt && !foe) { m.hunt = false; if (!bring) c.think = 0; }
-  if (!tower.on && !SOLO && !bring && (c.think <= 0 || !c.goal || Math.hypot(c.goal.x - c.x, c.goal.y - c.y) < 34)) {
+  if (!aim && !tower.on && !SOLO && !bring && (c.think <= 0 || !c.goal || Math.hypot(c.goal.x - c.x, c.goal.y - c.y) < 34)) {
     c.think = rand(5, 9); c.goal = pickGoal(c, f, s); c.route = route(c.goal.x, c.goal.y);
     if (!foe && !c.wall && c.onFloor && c.tea > 60 && a.kind !== 4 && Math.random() < mix(0.12, 0.5, s) * (a.kind === 2 ? 1.6 : 1)) c.wall = findWall(c);   // 高い所からねらえるストローは、よく登る
     if (!foe && Math.random() < (1 - s) * 0.45 * f.lazy) m.pause = rand(0.3, 1.1);   // 次はどこへ行こうかな、と立ちどまる
@@ -1045,7 +1053,7 @@ function cpu(c) {
   if (c.tea > (foe ? 45 : 80)) c.resting = false;
   const on = under(c) === c.team;
   // 敵を知っているときは、少し先を予想して、いちばんいい動きをえらぶ（brain.js）。よわいCPUは、あまり先を考えない
-  const plan = !c.simple && c.roll <= 0 && !c.air && !c.climb && !(ride && job) && s > 0.2 && !(SOLO && solo.on && c.path) && (SOLO || ((foe || m.flee || c.resting) && !(bring && (c.hold || !foe || foeD > range * 0.7)))) ? brain.think(c, m, s, f.bold, c.goal ? [c.goal.x, c.goal.y] : null, !!bring || (SOLO && solo.on && solo.risky(c))) : null;
+  const plan = !c.simple && c.roll <= 0 && !c.air && !c.climb && !(ride && job) && s > 0.2 && !(SOLO && solo.on && c.path) && (SOLO || ((foe || m.flee || c.resting) && !(bring && (c.hold || !foe || foeD > range * 0.7)))) ? brain.think(c, m, s, f.bold, c.goal ? [c.goal.x, c.goal.y] : null, !!bring || !!aim || (SOLO && solo.on && solo.risky(c))) : null;
   const back = plan ? plan.rest : m.flee || c.resting;
 
   // ---- どう動くか
@@ -1056,7 +1064,9 @@ function cpu(c) {
   else if (ride && job && !(m.flee && c.hp < 25)) {            // 乗ったら、おりずに守る
     const mx = koshi.x + Math.cos(c.i * 2) * 20 - c.x, my = koshi.y + Math.sin(c.i * 2) * 20 - c.y, d = Math.hypot(mx, my);
     if (d > 8) { dx = mx / d * 0.5; dy = my / d * 0.5; }
-  } else if (plan && (plan.rest || !foe || c.hp < fullHp(c) * 0.3)) {   // 休む・かくれる・にげる。元気に撃ち合う間の足さばきは、下の foe の所
+  } else if (aim?.here && !foe && !plan?.rest) { still = true; swim = on && aim.k === "ambush";   // 着いた。もぐって待ちぶせるか、高い所から見わたす
+  } else if (aim?.k === "flank" && foe && !plan?.rest) { toward(aim.x, aim.y); swim = on && foeD > range && ownerAt(c.x + dx * 45, c.y + dy * 45) === c.team;   // なかまが正面にいる間に、横へ回る
+  } else if (plan && (plan.rest || (!foe && !aim) || c.hp < fullHp(c) * 0.3)) {   // 休む・かくれる・にげる。元気に撃ち合う間の足さばきは、下の foe の所
     const d = Math.hypot(plan.x - c.x, plan.y - c.y); if (plan.still || d < 12) still = plan.rest; else toward(plan.x, plan.y);
     swim = on && (plan.rest || (!!foe && foeD > range + 25 && ownerAt(c.x + dx * 45, c.y + dy * 45) === c.team));
     if (foe && c.onFloor && foeD < range && Math.random() < DT * f.hop * mix(0.3, 1.3, s)) c.jump = true;
@@ -1068,7 +1078,7 @@ function cpu(c) {
     if (m.hide > 0 && on && foeD > range * 0.6) { swim = still = true; }   // 待ちぶせ：もぐったまま、近くに来るまで待つ
     else {
       toward(foe.x, foe.y); const ux = dx, uy = dy;
-      const best = near ? (a.kind === 1 ? 20 : range * 0.6) : range * mix(0.55, 0.85, 1 - f.bold), go = clamp((foeD - best) / 70, s > 0.3 ? -1 : -0.2, 1);
+      const best = c.plain ? (near ? (a.kind === 1 ? 20 : range * 0.6) : range * mix(0.55, 0.85, 1 - f.bold)) : near ? (a.kind === 1 ? 20 : range * 0.6) : tactics.gap(c, foe, range * mix(0.55, 0.85, 1 - f.bold)), go = clamp((foeD - best) / 70, s > 0.3 ? -1 : -0.2, 1);
       if ((m.sideT -= DT) <= 0) { m.sideT = rand(0.35, 1.2); m.side = Math.random() < 0.65 ? -m.side : m.side; }
       const str = near && foeD > 110 ? 0.3 : mix(0.15, 1, s) * (a.kind === 2 ? 0.7 : 1);
       dx = ux * go - uy * m.side * str; dy = uy * go + ux * m.side * str;
@@ -1096,8 +1106,11 @@ function cpu(c) {
   let want = c.aim, far = 140, tz = null;
   if (foe) {
     const t = ball && s > 0.3 ? foeD / ball.v * Math.min(1, s * 1.3) : 0, x = foe.x + (foe.vx || 0) * t, y = foe.y + (foe.vy || 0) * t;
-    want = Math.atan2(y - c.y, x - c.x) + m.miss; far = foeD; tz = foe.z + 14;
-  } else if (plan?.watch && plan.watch.d < 480 && (SOLO || back)) want = Math.atan2(plan.watch.y - c.y, plan.watch.x - c.x) + m.miss;   // 見えなくても、いそうな方を見はる
+    const lean = c.plain || s < 0.35 || !t ? 0 : tactics.lean(c, foe) * Math.min(16, t * 45) / Math.max(60, foeD);   // いつもよける方へ、少し先回り
+    want = Math.atan2(y - c.y, x - c.x) + m.miss + lean; far = foeD; tz = foe.z + 14;
+  } else if (aim?.here && aim.look && !(plan?.watch?.d < 300)) want = Math.atan2(aim.look.y - c.y, aim.look.x - c.x) + Math.sin(time * 1.3 + c.i) * 0.12;   // 通り道を見はる
+  else if (aim?.here) want = c.aim + 0.03 * m.side;            // 高い所から、ぐるっと見わたす
+  else if (plan?.watch && plan.watch.d < 480 && (SOLO || back)) want = Math.atan2(plan.watch.y - c.y, plan.watch.x - c.x) + m.miss;   // 見えなくても、いそうな方を見はる
   else if (still) want = c.aim + Math.sin(time * 1.7 + c.i) * 0.08;                                  // きょろきょろする
   else {
     if ((m.spotT -= DT) <= 0) {                               // 行く手のまわりで、まだ塗れていない所を見つけて塗る
@@ -1118,7 +1131,7 @@ function cpu(c) {
   // ---- うごく
   if (!still && !stairs && (dx || dy) && blocked(c.x + dx * 26, c.y + dy * 26, c.z, 13)) { if (Math.random() < 0.06) c.jump = true; if (c.onFloor && !c.jump) [dx, dy] = m.side > 0 ? [-dy, dx] : [dy, -dx]; }
   if (m.n % 24 === 0) {                               // 動きたいのに進めていなければ、道をかえる
-    if (!still && !ride && !c.air && Math.hypot(c.x - m.sx, c.y - m.sy) < 14 && (dx || dy)) { m.side *= -1; c.jump = true; if (!bring && !foe) c.think = 0; }
+    if (!still && !ride && !c.air && Math.hypot(c.x - m.sx, c.y - m.sy) < 14 && (dx || dy)) { if (aim) tactics.end(c, m, true); m.side *= -1; c.jump = true; if (!bring && !foe) c.think = 0; }
     m.sx = c.x; m.sy = c.y;
   }
   // うつかどうか
@@ -1140,11 +1153,11 @@ function cpu(c) {
   weapon(c, held, moving);
 }
 function cpuSub(c, foe, foeD, lv) {
-  const k = c.kit, now = (n) => Math.random() < DT * n * lv.fire, near = (d) => toss(c, solve(d, -18, LOB));
+  const k = c.kit, now = (n) => Math.random() < DT * n * lv.fire, near = (d) => toss(c, solve(d, -18, Stage.lobOf(k)));
   if (k === 3) { if (c.hp < fullHp(c) * 0.7 && now(0.8)) near(30); }
   else if (k === 7) { if (foe && foeD > 70 && now(0.4)) near(45); }
   else if (k === 9) { if (c.fizz <= 0 && now(0.15)) near(70); }
-  else if (k === 5) { if (!foe && now(0.1)) near(200); }
+  else if (k === 5) { if (!foe && now(0.1)) near(rand(250, 800)); }
   else if (k === 2 || k === 4 || k === 6) { if (now(foe ? 0.3 : 0.08)) near(foe ? Math.min(foeD, 180) : 90); }
   else if (foe && foeD > 90 && foeD < 230 && now(k ? 1 : 0.12)) toss(c, solve(foeD, foe.z - c.z - 18, LOB));
 }
@@ -1222,7 +1235,8 @@ function update() {
     s.x += s.vx * DT; s.y += s.vy * DT; s.z += s.vz * DT + s.g * drop * (DT - drop / 2);   // コマの間の落ち方も正しく足して、ねらった所に落とす
     if (s.sub !== 5) { const p = parrier(s.team, (px + s.x) / 2, (py + s.y) / 2, (pz + s.z) / 2, s.vx, s.vy) || parrier(s.team, s.x, s.y, s.z, s.vx, s.vy); if (p) { fling(s, p); return true; } }
     const mx = (px + s.x) / 2, my = (py + s.y) / 2, mz = (pz + s.z) / 2;   // 速い弾がうすい壁や人をすりぬけないように、とちゅうも調べる
-    if (!Stage.beyond(mx, my) && blocked(mx, my, mz)) { s.x = mx; s.y = my; s.z = mz; }
+    if (s.sub === 5) { for (const q of [0.25, 0.5, 0.75]) { const u = px + (s.x - px) * q, v = py + (s.y - py) * q, w = pz + (s.z - pz) * q; if (!Stage.beyond(u, v) && (blocked(u, v, w) || (s.vz < 0 && Stage.onFloor(u, v) && w <= ground(u, v)))) { s.x = u; s.y = v; s.z = w; break; } } }   // とびうつり玉は特に速いので、もっと細かく
+    else if (!Stage.beyond(mx, my) && blocked(mx, my, mz)) { s.x = mx; s.y = my; s.z = mz; }
     const hit = (o, r) => hits(o, s.x, s.y, s.z, r) || hits(o, mx, my, mz, r);
     if (s.z < -500) return false;                              // 床のない所では、ずっと下まで落ちて見えなくなる
     const floor = ground(s.x, s.y), side = Stage.current.plats.length > 0 && s.z < floor - 10 && Stage.step(s.x, s.y) - Stage.step(px, py) > 24;   // side＝段の横に当たった
@@ -2464,7 +2478,7 @@ module.exports = ({ Stage, rand, clamp, blocked, ownerAt, armOf, fullHp, sight, 
   // goal＝行きたい向き [x, y]。返すのは { x, y, rest, still, watch } か null（敵のことを知らないとき）
   function think(c, m, s, bold, goal, must) {
     if (m.plan && now() - m.planAt < STEP) return m.plan; m.planAt = now(); const foes = recall(c, m); if (!foes.length || c.bare) return m.plan = null;
-    const w = c.wits || W, hp = clamp(c.hp / fullHp(c), 0, 1), weak = 1 - hp, tea = clamp(c.tea / 100, 0, 1), need = Math.max(weak, 1 - tea * 1.6), mine = armOf(c).range, fear = 1.35 - bold * 0.7, loud = (1 - s) * 0.3; if (!m.taste || now() > m.tasteAt) { m.taste = Array.from({ length: DIRS * FAR.length + 1 }, () => rand(-1, 1)); m.tasteAt = now() + 40; }   // 考えのかたより。へたなほど大きい
+    const w = c.wits || W, hp = clamp(c.hp / fullHp(c), 0, 1), weak = 1 - hp, tea = clamp(c.tea / 100, 0, 1), need = Math.max(weak, 1 - tea * 1.6), mine = armOf(c).range, fear = 1.5 - bold, loud = (1 - s) * 0.3; if (!m.taste || now() > m.tasteAt) { m.taste = Array.from({ length: DIRS * FAR.length + 1 }, () => rand(-1, 1)); m.tasteAt = now() + 40; }   // 考えのかたより。へたなほど大きい
     const pals = slots.filter((o) => o !== c && o.team === c.team && !(o.dead > 0) && !o.knock && !o.sky && Math.hypot(o.x - c.x, o.y - c.y) < 420), many = Math.max(0, foes.length - 1 - pals.length), main = foes[0];
     const hot = []; for (const q of shots()) if (q.team !== c.team && Math.abs(q.x - c.x) < 260 && Math.abs(q.y - c.y) < 260 && (c.x - q.x) * q.vx + (c.y - q.y) * q.vy > 0) { const v = Math.hypot(q.vx, q.vy) || 1; hot.push([q.x, q.y, q.vx / v, q.vy / v]); if (hot.length > 5) break; }
     const danger = marks(); let best = null, top = -Infinity;
@@ -2488,6 +2502,73 @@ module.exports = ({ Stage, rand, clamp, blocked, ownerAt, armOf, fullHp, sight, 
     return m.plan = best;
   }
   return { think, note, W };
+};
+
+},
+"./tactics.js": function (module, require) {
+// CPUの作戦。「いま何をしたいか」を1つ決めて、しばらく続ける。うまくいかなければ、しばらくその作戦はえらばない
+//   chase 弱った敵を追う / join なかまの所へ助けに行く / high 高い所をとる / ambush 通り道で待ちぶせる / flank なかまが正面で撃つ間に、横へ回る / free 塗る・さがす（ふだんの動き）
+// それと、相手のくせ：よく通る所・よけるときの向き・得意な距離。見たり撃たれたりした分だけをおぼえて、チームで教え合う。試合ごとに忘れる
+const LOVE = {                                                 // 性格ごとの、すきな作戦
+  "あばれんぼう": { chase: 0.75, join: 0.1 }, "ぬりぬり職人": { free: 0.55 }, "待ちぶせ名人": { ambush: 0.85, flank: 0.2 }, "遠くから一発": { high: 0.8, ambush: 0.1 }, "守りのかなめ": { high: 0.3, join: 0.45, ambush: 0.15 },
+  "なかま思い": { join: 0.85, flank: 0.1 }, "のんびりや": { free: 0.5, high: 0.15 }, "エース": { chase: 0.35, high: 0.25, flank: 0.35 }, "うら取り": { flank: 0.75, ambush: 0.3 }, "おちょうしもの": { chase: 0.55, high: 0.3 },
+};
+const LAST = { chase: 6, join: 7, high: 15, ambush: 17, flank: 5, free: 3.5 }, WAIT = { high: [3.5, 7], ambush: [5, 9] };   // つづける秒数・着いてから待つ秒数
+const CELL = 150, AGAIN = 8, SOUR = 22;                        // くせを数える升・同じ所に「また来た」と数えるまでの秒・失敗した作戦をえらばない秒
+
+module.exports = ({ Stage, slots, rand, clamp, armOf, fullHp, now, ground, canGo, ownerAt, solo, painting }) => {
+  const sec = () => now() / 30, known = new Map(), dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), alive = (o) => !(o.dead > 0) && o.hp > 0 && !o.sky && !o.knock;
+  const pals = (c, r) => slots.filter((o) => o !== c && o.team === c.team && alive(o) && dist(c, o) < r);
+  // ---- 相手のくせ
+  const file = (team, foe) => { let t = known.get(team); if (!t) known.set(team, t = new Map()); let q = t.get(foe); if (!q) t.set(foe, q = { cells: new Map(), side: 0, n: 0, far: 0, hits: 0 }); return q; };
+  function watch(c, foe) {                                     // 見えている間、少しずつおぼえる
+    if (foe.thing || foe.foe || foe.core) return; const q = file(c.team, foe), key = Math.floor(foe.x / CELL) + "," + Math.floor(foe.y / CELL), t = sec(); let v = q.cells.get(key); if (!v) q.cells.set(key, v = { n: 0, at: -99, x: foe.x, y: foe.y });
+    if (t - v.at > AGAIN) v.n++; v.at = t; v.x += (foe.x - v.x) * 0.1; v.y += (foe.y - v.y) * 0.1;
+    const d = dist(c, foe); if (d > 30 && d < 380) { const k = (-(foe.y - c.y) * (foe.vx || 0) + (foe.x - c.x) * (foe.vy || 0)) / d; if (Math.abs(k) > 50) { q.n++; q.side += (Math.sign(k) - q.side) * 0.04; } }
+  }
+  function hit(c, by) { if (!by || by === c || by.thing || by.foe || by.team === c.team || by.x === undefined) return; const q = file(c.team, by), d = dist(c, by); q.hits++; q.far += (d - q.far) * (q.hits < 5 ? 1 / q.hits : 0.15); }
+  const habit = (c, foe) => known.get(c.team)?.get(foe);
+  // いつもよける方へ、少しだけ先回りしてねらう（−1〜1）
+  const lean = (c, foe) => { const q = habit(c, foe); return q && q.n > 45 && Math.abs(q.side) > 0.3 && Math.hypot(foe.vx || 0, foe.vy || 0) < 60 ? q.side * 0.6 : 0; };
+  // 相手の得意な距離を知っていれば、そこを外して戦う。知らなければ best のまま
+  function gap(c, foe, best) { const q = habit(c, foe), range = armOf(c).range; if (!q || q.hits < 4) return best; return range > q.far + 60 && best < q.far + 30 ? Math.min(best * 1.2, range * 0.85) : best; }   // 長くとどくなら、相手がとどきにくい所まで少し下がる
+  function spotOf(c) {                                         // 敵が何度も通る所
+    let best = null, top = 0; for (const [foe, q] of known.get(c.team) || []) if (alive(foe)) for (const v of q.cells.values()) { const d = dist(c, v); if (v.n < (solo() ? 2 : 3) || d > 900 || d < 60) continue; const k = Math.min(v.n, 6) - d / 400; if (k > top) { top = k; best = { x: v.x, y: v.y, n: v.n, foe }; } } return best;
+  }
+  // ---- 作戦をえらぶ
+  const open = (x, y) => !Stage.outside(x, y, 20) && Stage.onFloor(x, y) && !Stage.inWall(x, y, 18) && !Stage.inPond(x, y) && !Stage.atHome(1, x, y, 20) && !Stage.atHome(2, x, y, 20);
+  const around = (c, o, a, b, like, tries = 10) => { let best = null, top = -Infinity; for (let k = 0; k < tries; k++) { const t = rand(0, 6.283), r = rand(a, b), x = o.x + Math.cos(t) * r, y = o.y + Math.sin(t) * r; if (!open(x, y)) continue; const v = like(x, y); if (v > top) { top = v; best = { x, y }; } } return best; };
+  function options(c, m, f, foe) {
+    const list = [], hp = c.hp / fullHp(c), love = LOVE[f.kind] || {}, kind = armOf(c).kind, t = sec(), add = (k, v, o) => { if (v > 0) list.push({ k, v: v + (love[k] || 0) - ((m.sour?.[k] || 0) > t ? 0.6 : 0) + rand(0, 0.25), ...o }); };
+    add("free", 0.3, {});
+    let prey = null; for (const [o, q] of m.mem || []) if (!o.thing && alive(o) && o.hp < 65 && now() - q.t < 110 && dist(c, q) < 600 && (!prey || o.hp < prey.o.hp)) prey = { o, x: q.x, y: q.y };
+    if (prey && hp > 0.35) add("chase", 0.4 + (65 - prey.o.hp) / 100, { x: prey.x, y: prey.y, foe: prey.o });
+    if (foe && !foe.thing) { const pal = pals(c, 800).find((o) => (o.mind?.foe === foe && o.mind.aim?.k !== "flank") || (o.player && dist(o, foe) < 380)); const eyed = foe.player ? c.hurtBy === foe && now() - c.hurtAt < 60 : foe.mind?.foe === c; if (pal && !eyed && hp > 0.6) { const a = Math.atan2(foe.y - pal.y, foe.x - pal.x), d = dist(c, foe); if (d > 80 && d < 520) for (const s of [m.side, -m.side]) { const b = a + s * 1.9, r = Math.min(armOf(c).range * 0.6, 150), x = foe.x + Math.cos(b) * r, y = foe.y + Math.sin(b) * r; if (open(x, y)) { add("flank", 0.5, { x, y, foe, pal }); break; } } } return list; }
+    const help = pals(c, solo() ? 1800 : 1100).filter((o) => o.player || o.mind?.foe).map((o) => [o, (o.hp / fullHp(o) < 0.5 ? 0.3 : 0) + (o.mind?.foe ? 0.2 : 0) + (o.player ? 0.1 : 0) - dist(c, o) / 2500]).sort((a, b) => b[1] - a[1])[0];
+    if (help && hp > 0.45 && dist(c, help[0]) > 170) add("join", 0.35 + help[1], { pal: help[0], x: help[0].x + rand(-60, 60), y: help[0].y + rand(-60, 60) });
+    if (c.onFloor && kind !== 1) { const z = c.z, q = around(c, c, 120, 620, (x, y) => ground(x, y) - Math.hypot(x - c.x, y - c.y) / 12); if (q && ground(q.x, q.y) > z + 38) add("high", 0.2 + (kind === 2 ? 0.3 : kind === 3 ? 0.15 : 0), { ...q, wait: true }); }
+    const way = spotOf(c); if (way || love.ambush) { const o = way || (m.last ? m.last : null); if (o) { const r = Math.min(armOf(c).range * 0.75, 170), q = around(c, o, r * 0.55, r, (x, y) => (ownerAt(x, y) === c.team ? 1 : 0) - Math.hypot(x - c.x, y - c.y) / 900 + (Stage.inWall(x, y, 60) ? 0.5 : 0)); const calm = painting() && pals(c, 1e5).some((p) => p.mind?.aim?.k === "ambush" || p.mind?.aim?.k === "high"); if (q && !(painting() && !way) && !calm) add("ambush", (way ? 0.3 + Math.min(way.n, 6) * 0.06 : 0.1), { ...q, wait: true, look: { x: o.x, y: o.y }, learned: !!way }); } }
+    return list;
+  }
+  const end = (c, m, bad) => { const a = m.aim; if (!a) return; if (bad) (m.sour ||= {})[a.k] = sec() + SOUR; m.aim = null; };
+  // いまの作戦。{ k, x, y, here＝着いて待っている, fresh＝いま決めたところ } か null（ふだんの動き）
+  function plan(c, m, f, s, foe) {
+    const t = sec(); let a = m.aim;
+    if (a) {
+      a.fresh = false; if (a.k === "free" && foe) return m.aim = null; if (c.hp < a.hp - 55) return end(c, m, true), null; if (t > a.until) return end(c, m, false), null;
+      if (a.k === "chase") { const q = m.mem?.get(a.foe); if (!alive(a.foe) || !q) return end(c, m, false), null; if (foe === a.foe && Math.hypot(q.x - a.x, q.y - a.y) > 90) { a.x = q.x; a.y = q.y; a.fresh = true; } }
+      if (a.k === "join") { if (!alive(a.pal) || dist(c, a.pal) < 130) return end(c, m, false), null; if (Math.hypot(a.pal.x - a.x, a.pal.y - a.y) > 220) { a.x = a.pal.x; a.y = a.pal.y; a.fresh = true; } }
+      if (a.k === "flank" && ((c.hurtBy === a.foe && now() - c.hurtAt < 8) || !alive(a.foe) || foe !== a.foe || dist(c, a) < 45)) return end(c, m, false), null;
+      if (foe && a.k !== "flank" && a.k !== "chase") { if (a.k !== "join") end(c, m, false); return m.aim; }   // 敵が来たら、待つのをやめて戦う
+      if (a.wait && !a.here && dist(c, a) < 36) { a.here = true; a.until = t + rand(...WAIT[a.k]) * (painting() ? 0.55 : 1); }
+    } else if (!(m.aimT > t)) {
+      m.aimT = t + (foe ? rand(0.2, 0.45) : rand(0.4, 0.9)); const list = options(c, m, f, foe), best = list.reduce((p, q) => q.v > p.v ? q : p); if (foe && best.k === "free") return null;
+      if (best.x !== undefined && !canGo(c, best.x, best.y)) { (m.sour ||= {})[best.k] = t + 4; return null; }
+      a = m.aim = { ...best, hp: c.hp, at: t, until: t + LAST[best.k] * rand(0.85, 1.2), fresh: true }; if (module.exports.log) module.exports.log(c, a);
+    }
+    return a && a.k !== "free" ? a : null;
+  }
+  return { plan, end, watch, hit, lean, gap, habit, reset: () => known.clear() };
 };
 
 },
@@ -2661,8 +2742,8 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
     if ((callT -= DT) > 0) return; callT = 0.5;
     for (const c of slots) {
       if (human(c) || !up(c) || c.sky || !mates(c).some((o) => human(o) && alive(o) && !o.sky)) continue; const mine = told.get(c.team) || { t: 0, box: new Set() }; told.set(c.team, mine); if (mine.t > now()) continue;
-      const foe = c.mind?.foe, box = T.drops.find((o) => !o.open && !mine.box.has(o.id) && safeAt(o) && dist(c, o) < 2600), q = foe && foe.hp > 0 && !(foe.dead > 0) ? { o: foe, k: 1 } : box ? { o: box, k: 3 } : null; if (!q) continue;
-      if (q.k === 3) mine.box.add(q.o.id); mine.t = now() + CALL; x.notes.push([c.team, { type: "ping", who: who(c), x: Math.round(q.o.x), y: Math.round(q.o.y), z: Math.round(q.k === 3 ? q.o.to ?? q.o.z : q.o.z), k: q.k, w: -1 }]);
+      const foe = c.mind?.foe, box = T.drops.find((o) => !o.open && !mine.box.has(o.id) && safeAt(o) && dist(c, o) < 2600), aim = c.mind?.aim, k = aim && !aim.said ? { high: 5, flank: 6, ambush: 7, join: 8 }[aim.k] : 0, q = k ? { o: { x: aim.x, y: aim.y, z: ground(aim.x, aim.y) }, k } : foe && foe.hp > 0 && !(foe.dead > 0) ? { o: foe, k: 1 } : box ? { o: box, k: 3 } : null; if (!q) continue;
+      if (k) aim.said = true; if (q.k === 3) mine.box.add(q.o.id); mine.t = now() + CALL; x.notes.push([c.team, { type: "ping", who: who(c), x: Math.round(q.o.x), y: Math.round(q.o.y), z: Math.round(q.k === 3 ? q.o.to ?? q.o.z : q.o.z), k: q.k, w: -1 }]);
     }
   }
   x.tick = () => {
@@ -3139,7 +3220,7 @@ const build = (kind) => {
     { name: "ねばねばトラップ", price: 1200, about: "床にしかける。敵がふむと爆発し、しばらく足がおそくなる", cost: 40, life: 30, max: 2, near: 36, hp: 40 },
     { name: "かいふくポット", price: 1500, about: "置いた近くにいる味方と自分のHPが回復する", cost: 55, life: 7, max: 1, near: 80, hp: 70 },
     { name: "くるくるシャワー", price: 1500, about: "置くと、まわりを塗り続ける。近い敵には少しダメージ", cost: 55, life: 8, max: 1, near: 78, hp: 70 },
-    { name: "とびうつり玉", price: 2500, about: "投げて落ちた場所に、一瞬で移動する", cost: 60, life: 0, max: 1, near: 0 },
+    { name: "とびうつり玉", price: 2500, about: "遠くまで飛ぶ。落ちた場所に、一瞬で移動する", cost: 60, life: 0, max: 1, near: 0, ball: { v: 1061, g: 1125 } },
     { name: "はじけるコーン", price: 1500, about: "置くとポンポンはじけて、まわりにポップコーンをまきちらす。広く塗れる", cost: 45, life: 1.8, max: 2, near: 90, hp: 60 },
     { name: "せんべいバリア", price: 2000, about: "大きなせんべいの壁を立てて、敵の弾をふせぐ。味方の弾は通る。撃たれ続けるとわれる", cost: 50, life: 8, max: 1, near: 44, hp: 260 },
     { name: "すいこみもち", price: 2500, about: "近くの敵を引きよせてから、小さく爆発する", cost: 60, life: 1.7, max: 1, near: 100, hp: 50 },
@@ -3196,7 +3277,7 @@ const build = (kind) => {
   ], today = (t = Date.now()) => Math.floor((t + 9 * 3600e3) / 86400e3), questsOf = (day) => { const out = []; QUESTS.forEach((list, n) => { let i = (day * 7 + n * 3 + Math.floor(day / list.length)) % list.length; while (out.some((q) => q[0] === list[i][0])) i = (i + 1) % list.length; out.push(list[i]); }); return out; };   // 同じ種類は、1日に2つ出さない
   const Stage = { QUESTS, today, questsOf,
     Big, EXTRAS, USES, itemOf, itemName, fits,
-    FOLKS, mega, solo, PLOT, AREAS, coastOf: (off, n) => coastOf(Stage.current.coast, off, n), shore: (x, y) => shoreOf(Stage.current.coast, x, y), SUBS, LOB: { v: 500, g: 1125 },               // LOB＝サブを投げる速さと重力
+    FOLKS, mega, solo, PLOT, AREAS, coastOf: (off, n) => coastOf(Stage.current.coast, off, n), shore: (x, y) => shoreOf(Stage.current.coast, x, y), SUBS, LOB: { v: 500, g: 1125 }, lobOf: (k) => SUBS[k]?.ball || Stage.LOB,               // LOB＝サブを投げる速さと重力
     W, H, PAD, list, battle: list.filter((s) => !s.tower).length,   // battle＝対戦で使うステージの数（はじめの方にならんでいる）
     index: 0, current: list[0],
     set(i) { Stage.index = i; Stage.current = list[i]; sortWalls(); },

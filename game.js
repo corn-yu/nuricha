@@ -3,7 +3,7 @@
 const base = require("./docs/stage.js"), Stage = base.want ? base.build(base.want) : base;   // want＝メガバトルとして作る（arena.js が決める）
 const MEGA = !!Stage.mega, SOLO = Stage.solo || 0, SIDE = SOLO ? SOLO / 2 : MEGA ? 10 : 4;                // SIDE＝1チームの人数
 const Up = require("./upgrades.js");
-const makeBrain = require("./brain.js");
+const makeBrain = require("./brain.js"), makeTactics = require("./tactics.js");
 const makeTower = require("./tower.js"), makeDango = require("./dango.js"), makeKoshi = require("./koshi.js"), makeSurvive = require("./survive.js");
 const { W, H, BALL, ARMS, SUBS, LOB, arm, solve, ground, inWall, inPond, blocked, support } = Stage;
 const CELL = SOLO ? 16 : 8, HALF_ = CELL / 2, EACH = CELL * CELL / 64, LOOSE = SOLO ? 3 : 0, COLS = W / CELL, ROWS = H / CELL;
@@ -164,7 +164,7 @@ function start(n, demo = false, goal = "") {
   if (demo && !goal) goal = ["", "dango", "koshi"][Math.random() * 3 | 0];
   if (n < 0) n = (Stage.index + 1 + (Math.random() * (Stage.battle - 1) | 0)) % Stage.battle;
   if (SOLO && !demo) solo.duo = room.duo;
-  prepare(n);
+  prepare(n); tactics.reset(); for (const c of slots) if (c.mind) c.mind.aim = c.mind.sour = null;
   if (!demo) result = null;                                    // デモの間は、前の試合の結果を残す
   time = MATCH; state = demo ? "demo" : "play";
   if (!demo) for (const p of clients.values()) p.ready = false;
@@ -388,7 +388,7 @@ function damage(c, amount, team, who) {
   if (c.roll > 0) amount *= ROLL.guard;
   amount *= (c.b.guard || 1) * (c.back > 0 ? BACK.guard : 1) * (who ? who.b.attack * Math.max(awake(who, "attack"), who.back > 0 ? BACK.attack : 1) : 1);
   c.hp -= SOLO && team ? solo.shield(c, amount) : amount;     // アーマーがあれば、先にアーマーがへる（もやもやは防げない）
-  spark(c, team, who); c.hurtBy = who; c.hurtAt = tick;
+  spark(c, team, who); c.hurtBy = who; c.hurtAt = tick; if (who && team !== c.team && !c.player) tactics.hit(c, who);
   if (tower.on) tower.struck(c, who);
   if (c.hp <= 0 && SOLO && !gameOver && solo.knock(c, who)) return true;   // 2人組：まだ助けられる
   if (SOLO && c.hp <= 0 && c.knock) who = c.knock.by || who;      // たおした数は、ダウンさせた人に入る
@@ -586,8 +586,8 @@ function toss(c, pitch) {
   if (c.throwAt > 0 || c.bare || c.dive || c.roll > 0 || c.air || (!free && c.tea < cost)) return false;
   if (!free) c.tea -= cost;
   c.throwAt = 0.7; c.tosses = ((c.tosses || 0) + 1) % 10; add(c, "sub", 1);
-  const flat = Math.cos(pitch) * LOB.v;
-  shots.push({ id: shotId++, sub: c.kit, x: c.x, y: c.y, z: c.z + 20, vx: Math.cos(c.aim) * flat, vy: Math.sin(c.aim) * flat, vz: Math.sin(pitch) * LOB.v, g: LOB.g, aim: c.aim,
+  const ball = Stage.lobOf(c.kit), flat = Math.cos(pitch) * ball.v;   // とびうつり玉だけ、遠くまで飛ぶ
+  shots.push({ id: shotId++, sub: c.kit, x: c.x, y: c.y, z: c.z + 20, vx: Math.cos(c.aim) * flat, vy: Math.sin(c.aim) * flat, vz: Math.sin(pitch) * ball.v, g: ball.g, aim: c.aim,
     dmg: 0, t: 0, size: 9, team: c.team, by: c, who: c });
   return true;
 }
@@ -936,7 +936,7 @@ function look(c, m, f, s, range) {
     const front = Math.abs(turnTo(c.aim, Math.atan2(o.y - c.y, o.x - c.x))) < 1.15;
     if (!front && d > 95 && m.foe !== o && !(c.hurtBy === o && tick - c.hurtAt < 25)) continue;   // うしろは、撃たれるまで気づかない
     if (!sees(c, o)) continue;
-    m.foes++; brain.note(m, o);
+    m.foes++; brain.note(m, o); if (s > 0.35) tactics.watch(c, o);   // 相手のくせも、見ておぼえる
     let v = d * (o.knock ? 3 : 1) * (o.safe > 0 ? 2.5 : 1) * (m.foe === o ? 0.75 : 1);
     if (s > 0.4) v *= mix(0.55, 1, clamp(o.hp / 100, 0, 1)) * (o.hold ? 0.7 : 1) * (slots.some((q) => q !== c && q.team === c.team && q.mind?.foe === o) ? 0.85 : 1);   // 弱った相手、なかまがねらう相手から
     if (v < top) { top = v; foe = o; }
@@ -946,7 +946,7 @@ function look(c, m, f, s, range) {
   m.foe = foe;
   if (foe) { m.last = { x: foe.x, y: foe.y }; m.lost = 2.4 * f.bold + 0.4; }
   // にげるか、つづけるか
-  const hp = c.hp / fullHp(c), timid = 1.35 - f.bold;
+  const hp = c.hp / fullHp(c), timid = c.plain ? 1.35 - f.bold : 1.5 - 1.15 * f.bold;
   const danger = hp < mix(0.12, 0.42, s) * timid || (s > 0.35 && foe && !c.awake && ((foe.awake && f.bold < 0.85) || m.foes > m.pals + 2) && hp < 0.95 * timid);
   if (!m.flee && danger && c.roll <= 0) { m.flee = true; m.fled = 0; }
   if (m.flee && ((hp > 0.85 && c.tea > 60) || m.fled > 7)) m.flee = false;
@@ -978,6 +978,7 @@ function findWall(c) {                                          // 登れそう�
   return best;
 }
 const brain = makeBrain({ Stage, rand, clamp, blocked: (...a) => blocked(...a), ownerAt: (x, y) => ownerAt(x, y), armOf: (c) => armOf(c), fullHp: (c) => fullHp(c), sight: (a, b) => sees(a, b), shots: () => shots, slots, marks: () => SOLO && solo.on ? solo.marks() : [], now: () => tick });
+const tactics = makeTactics({ Stage, slots, rand, clamp, armOf: (c) => armOf(c), fullHp: (c) => fullHp(c), now: () => tick, ground: (x, y) => ground(x, y), ownerAt: (x, y) => ownerAt(x, y), solo: () => SOLO, painting: () => !SOLO && !dango.on && !koshi.on, canGo: (c, x, y) => { const r = route(x, y, c); if (steps(r, navAt(c.x, c.y)) < 0) return false; c.mind.way = r; return true; } });
 function cpu(c) {
   const lv = levelOf(c), f = Stage.FOLKS[c.folk], m = c.mind ||= { react: 0, miss: 0, missTo: 0, missT: 0, side: Math.random() < 0.5 ? 1 : -1, sideT: 0, pause: rand(0, 0.7), lost: 0, hide: 0, joy: 0, foe: null, last: null, spot: null, spotT: 0, flee: false, fled: 0, sx: 0, sy: 0, shy: rand(0, 1), foes: 0, pals: 0, burst: 0, n: slots.indexOf(c) };
   const s = clamp(lv.skill + c.knack, 0, 1);
@@ -1001,8 +1002,14 @@ function cpu(c) {
   // ---- どこへ行くか
   c.think -= DT;
   let bring = null, job = false;
+  // 作戦（tactics.js）：だんごを運ぶ・みこしに乗る・円へ走るなど、ルールの仕事があるときは、そちらが先
+  const free = !c.plain && s > 0.2 && !tower.on && !m.busy && !c.bare && !c.air && c.roll <= 0 && !m.flee && !c.resting && !(SOLO && (!solo.on || solo.risky(c) || c.path || c.order || c.ride || solo.mates(c).some((o) => o.knock && !(o.dead > 0))));
+  if (m.aim && !c.goal) { tactics.end(c, m, true); m.had = false; }   // たおされた作戦は、しばらくえらばない
+  const aim = free ? tactics.plan(c, m, f, s, foe) : null; if (!free && m.aim) tactics.end(c, m, false);
+  if (aim) { if (aim.fresh || !c.goal) { c.goal = { x: aim.x, y: aim.y }; c.route = m.way || route(aim.x, aim.y, c); m.way = null; } c.think = Math.max(c.think, 0.5); c.wall = null; } else if (m.had) c.think = 0;
+  m.had = !!aim;
   if (tower.on) { if (c.think <= 0 || !c.goal) { const p = tower.errand(c) || [c.x, c.y]; c.goal = { x: p[0], y: p[1] }; c.route = route(p[0], p[1]); c.think = tower.hurry ? 0.4 : 1.2; } }
-  if (SOLO && solo.on && (c.think <= 0 || !c.goal || Math.hypot(c.goal.x - c.x, c.goal.y - c.y) < 34)) {
+  if (!aim && SOLO && solo.on && (c.think <= 0 || !c.goal || Math.hypot(c.goal.x - c.x, c.goal.y - c.y) < 34)) {
     const p = hop(c, solo.errand(c)); c.goal = { x: p[0], y: p[1] }; c.route = route(p[0], p[1], c); c.think = c.bare ? rand(4, 6) : rand(5, 9);
     if (!c.bare && !foe && !c.wall && !solo.risky(c) && c.onFloor && c.tea > 60 && a.kind !== 4 && Math.random() < 0.15) c.wall = findWall(c);
   }
@@ -1017,16 +1024,17 @@ function cpu(c) {
     let rank = 0; for (const o of slots) if (o !== c && o.team === c.team && (o.player ? o.i < c.i : Stage.FOLKS[o.folk].push > f.push)) rank++;
     if (rank < PUSH || (koshi.danger(c.team) > 0.3 && rank < PUSH + 4) || (rank === PUSH && !slots.some((o) => o !== c && o.team === c.team && koshi.rides(o)))) { c.goal = { x: koshi.x, y: koshi.y }; bring = c.route = toKoshi(); c.think = 1; job = true; }
   }
-  if (!tower.on && !SOLO && !bring && !foe && f.pal > m.shy && !m.flee) {             // なかま思い：近くのなかまについて行く
+  m.busy = !!bring || job;
+  if (!aim && !tower.on && !SOLO && !bring && !foe && f.pal > m.shy && !m.flee) {             // なかま思い：近くのなかまについて行く
     if (c.think <= 0 || !c.goal) {
       let pal = null, best = MEGA ? 900 : 1100;
       for (const o of slots) if (o !== c && o.team === c.team && o.dead <= 0 && !o.air && !Stage.atHome(o.team, o.x, o.y)) { const d = Math.hypot(o.x - c.x, o.y - c.y) * (o.player ? 0.6 : 1); if (d < best) { best = d; pal = o; } }
       if (pal) { c.goal = { x: pal.x, y: pal.y }; c.route = route(pal.x, pal.y); c.think = rand(1.5, 2.5); }
     }
   }
-  if (!bring && !foe && m.last && m.lost > 0 && !m.flee && f.bold > 0.5 && Math.hypot(m.last.x - c.x, m.last.y - c.y) > 40) { if (!m.hunt) { m.hunt = true; c.goal = m.last; c.route = route(m.last.x, m.last.y, c); c.think = 2; } }   // 見失った所を、見に行く
+  if (!aim && !bring && !foe && m.last && m.lost > 0 && !m.flee && f.bold > 0.5 && Math.hypot(m.last.x - c.x, m.last.y - c.y) > 40) { if (!m.hunt) { m.hunt = true; c.goal = m.last; c.route = route(m.last.x, m.last.y, c); c.think = 2; } }   // 見失った所を、見に行く
   else if (m.hunt && !foe) { m.hunt = false; if (!bring) c.think = 0; }
-  if (!tower.on && !SOLO && !bring && (c.think <= 0 || !c.goal || Math.hypot(c.goal.x - c.x, c.goal.y - c.y) < 34)) {
+  if (!aim && !tower.on && !SOLO && !bring && (c.think <= 0 || !c.goal || Math.hypot(c.goal.x - c.x, c.goal.y - c.y) < 34)) {
     c.think = rand(5, 9); c.goal = pickGoal(c, f, s); c.route = route(c.goal.x, c.goal.y);
     if (!foe && !c.wall && c.onFloor && c.tea > 60 && a.kind !== 4 && Math.random() < mix(0.12, 0.5, s) * (a.kind === 2 ? 1.6 : 1)) c.wall = findWall(c);   // 高い所からねらえるストローは、よく登る
     if (!foe && Math.random() < (1 - s) * 0.45 * f.lazy) m.pause = rand(0.3, 1.1);   // 次はどこへ行こうかな、と立ちどまる
@@ -1042,7 +1050,7 @@ function cpu(c) {
   if (c.tea > (foe ? 45 : 80)) c.resting = false;
   const on = under(c) === c.team;
   // 敵を知っているときは、少し先を予想して、いちばんいい動きをえらぶ（brain.js）。よわいCPUは、あまり先を考えない
-  const plan = !c.simple && c.roll <= 0 && !c.air && !c.climb && !(ride && job) && s > 0.2 && !(SOLO && solo.on && c.path) && (SOLO || ((foe || m.flee || c.resting) && !(bring && (c.hold || !foe || foeD > range * 0.7)))) ? brain.think(c, m, s, f.bold, c.goal ? [c.goal.x, c.goal.y] : null, !!bring || (SOLO && solo.on && solo.risky(c))) : null;
+  const plan = !c.simple && c.roll <= 0 && !c.air && !c.climb && !(ride && job) && s > 0.2 && !(SOLO && solo.on && c.path) && (SOLO || ((foe || m.flee || c.resting) && !(bring && (c.hold || !foe || foeD > range * 0.7)))) ? brain.think(c, m, s, f.bold, c.goal ? [c.goal.x, c.goal.y] : null, !!bring || !!aim || (SOLO && solo.on && solo.risky(c))) : null;
   const back = plan ? plan.rest : m.flee || c.resting;
 
   // ---- どう動くか
@@ -1053,7 +1061,9 @@ function cpu(c) {
   else if (ride && job && !(m.flee && c.hp < 25)) {            // 乗ったら、おりずに守る
     const mx = koshi.x + Math.cos(c.i * 2) * 20 - c.x, my = koshi.y + Math.sin(c.i * 2) * 20 - c.y, d = Math.hypot(mx, my);
     if (d > 8) { dx = mx / d * 0.5; dy = my / d * 0.5; }
-  } else if (plan && (plan.rest || !foe || c.hp < fullHp(c) * 0.3)) {   // 休む・かくれる・にげる。元気に撃ち合う間の足さばきは、下の foe の所
+  } else if (aim?.here && !foe && !plan?.rest) { still = true; swim = on && aim.k === "ambush";   // 着いた。もぐって待ちぶせるか、高い所から見わたす
+  } else if (aim?.k === "flank" && foe && !plan?.rest) { toward(aim.x, aim.y); swim = on && foeD > range && ownerAt(c.x + dx * 45, c.y + dy * 45) === c.team;   // なかまが正面にいる間に、横へ回る
+  } else if (plan && (plan.rest || (!foe && !aim) || c.hp < fullHp(c) * 0.3)) {   // 休む・かくれる・にげる。元気に撃ち合う間の足さばきは、下の foe の所
     const d = Math.hypot(plan.x - c.x, plan.y - c.y); if (plan.still || d < 12) still = plan.rest; else toward(plan.x, plan.y);
     swim = on && (plan.rest || (!!foe && foeD > range + 25 && ownerAt(c.x + dx * 45, c.y + dy * 45) === c.team));
     if (foe && c.onFloor && foeD < range && Math.random() < DT * f.hop * mix(0.3, 1.3, s)) c.jump = true;
@@ -1065,7 +1075,7 @@ function cpu(c) {
     if (m.hide > 0 && on && foeD > range * 0.6) { swim = still = true; }   // 待ちぶせ：もぐったまま、近くに来るまで待つ
     else {
       toward(foe.x, foe.y); const ux = dx, uy = dy;
-      const best = near ? (a.kind === 1 ? 20 : range * 0.6) : range * mix(0.55, 0.85, 1 - f.bold), go = clamp((foeD - best) / 70, s > 0.3 ? -1 : -0.2, 1);
+      const best = c.plain ? (near ? (a.kind === 1 ? 20 : range * 0.6) : range * mix(0.55, 0.85, 1 - f.bold)) : near ? (a.kind === 1 ? 20 : range * 0.6) : tactics.gap(c, foe, range * mix(0.55, 0.85, 1 - f.bold)), go = clamp((foeD - best) / 70, s > 0.3 ? -1 : -0.2, 1);
       if ((m.sideT -= DT) <= 0) { m.sideT = rand(0.35, 1.2); m.side = Math.random() < 0.65 ? -m.side : m.side; }
       const str = near && foeD > 110 ? 0.3 : mix(0.15, 1, s) * (a.kind === 2 ? 0.7 : 1);
       dx = ux * go - uy * m.side * str; dy = uy * go + ux * m.side * str;
@@ -1093,8 +1103,11 @@ function cpu(c) {
   let want = c.aim, far = 140, tz = null;
   if (foe) {
     const t = ball && s > 0.3 ? foeD / ball.v * Math.min(1, s * 1.3) : 0, x = foe.x + (foe.vx || 0) * t, y = foe.y + (foe.vy || 0) * t;
-    want = Math.atan2(y - c.y, x - c.x) + m.miss; far = foeD; tz = foe.z + 14;
-  } else if (plan?.watch && plan.watch.d < 480 && (SOLO || back)) want = Math.atan2(plan.watch.y - c.y, plan.watch.x - c.x) + m.miss;   // 見えなくても、いそうな方を見はる
+    const lean = c.plain || s < 0.35 || !t ? 0 : tactics.lean(c, foe) * Math.min(16, t * 45) / Math.max(60, foeD);   // いつもよける方へ、少し先回り
+    want = Math.atan2(y - c.y, x - c.x) + m.miss + lean; far = foeD; tz = foe.z + 14;
+  } else if (aim?.here && aim.look && !(plan?.watch?.d < 300)) want = Math.atan2(aim.look.y - c.y, aim.look.x - c.x) + Math.sin(time * 1.3 + c.i) * 0.12;   // 通り道を見はる
+  else if (aim?.here) want = c.aim + 0.03 * m.side;            // 高い所から、ぐるっと見わたす
+  else if (plan?.watch && plan.watch.d < 480 && (SOLO || back)) want = Math.atan2(plan.watch.y - c.y, plan.watch.x - c.x) + m.miss;   // 見えなくても、いそうな方を見はる
   else if (still) want = c.aim + Math.sin(time * 1.7 + c.i) * 0.08;                                  // きょろきょろする
   else {
     if ((m.spotT -= DT) <= 0) {                               // 行く手のまわりで、まだ塗れていない所を見つけて塗る
@@ -1115,7 +1128,7 @@ function cpu(c) {
   // ---- うごく
   if (!still && !stairs && (dx || dy) && blocked(c.x + dx * 26, c.y + dy * 26, c.z, 13)) { if (Math.random() < 0.06) c.jump = true; if (c.onFloor && !c.jump) [dx, dy] = m.side > 0 ? [-dy, dx] : [dy, -dx]; }
   if (m.n % 24 === 0) {                               // 動きたいのに進めていなければ、道をかえる
-    if (!still && !ride && !c.air && Math.hypot(c.x - m.sx, c.y - m.sy) < 14 && (dx || dy)) { m.side *= -1; c.jump = true; if (!bring && !foe) c.think = 0; }
+    if (!still && !ride && !c.air && Math.hypot(c.x - m.sx, c.y - m.sy) < 14 && (dx || dy)) { if (aim) tactics.end(c, m, true); m.side *= -1; c.jump = true; if (!bring && !foe) c.think = 0; }
     m.sx = c.x; m.sy = c.y;
   }
   // うつかどうか
@@ -1137,11 +1150,11 @@ function cpu(c) {
   weapon(c, held, moving);
 }
 function cpuSub(c, foe, foeD, lv) {
-  const k = c.kit, now = (n) => Math.random() < DT * n * lv.fire, near = (d) => toss(c, solve(d, -18, LOB));
+  const k = c.kit, now = (n) => Math.random() < DT * n * lv.fire, near = (d) => toss(c, solve(d, -18, Stage.lobOf(k)));
   if (k === 3) { if (c.hp < fullHp(c) * 0.7 && now(0.8)) near(30); }
   else if (k === 7) { if (foe && foeD > 70 && now(0.4)) near(45); }
   else if (k === 9) { if (c.fizz <= 0 && now(0.15)) near(70); }
-  else if (k === 5) { if (!foe && now(0.1)) near(200); }
+  else if (k === 5) { if (!foe && now(0.1)) near(rand(250, 800)); }
   else if (k === 2 || k === 4 || k === 6) { if (now(foe ? 0.3 : 0.08)) near(foe ? Math.min(foeD, 180) : 90); }
   else if (foe && foeD > 90 && foeD < 230 && now(k ? 1 : 0.12)) toss(c, solve(foeD, foe.z - c.z - 18, LOB));
 }
@@ -1219,7 +1232,8 @@ function update() {
     s.x += s.vx * DT; s.y += s.vy * DT; s.z += s.vz * DT + s.g * drop * (DT - drop / 2);   // コマの間の落ち方も正しく足して、ねらった所に落とす
     if (s.sub !== 5) { const p = parrier(s.team, (px + s.x) / 2, (py + s.y) / 2, (pz + s.z) / 2, s.vx, s.vy) || parrier(s.team, s.x, s.y, s.z, s.vx, s.vy); if (p) { fling(s, p); return true; } }
     const mx = (px + s.x) / 2, my = (py + s.y) / 2, mz = (pz + s.z) / 2;   // 速い弾がうすい壁や人をすりぬけないように、とちゅうも調べる
-    if (!Stage.beyond(mx, my) && blocked(mx, my, mz)) { s.x = mx; s.y = my; s.z = mz; }
+    if (s.sub === 5) { for (const q of [0.25, 0.5, 0.75]) { const u = px + (s.x - px) * q, v = py + (s.y - py) * q, w = pz + (s.z - pz) * q; if (!Stage.beyond(u, v) && (blocked(u, v, w) || (s.vz < 0 && Stage.onFloor(u, v) && w <= ground(u, v)))) { s.x = u; s.y = v; s.z = w; break; } } }   // とびうつり玉は特に速いので、もっと細かく
+    else if (!Stage.beyond(mx, my) && blocked(mx, my, mz)) { s.x = mx; s.y = my; s.z = mz; }
     const hit = (o, r) => hits(o, s.x, s.y, s.z, r) || hits(o, mx, my, mz, r);
     if (s.z < -500) return false;                              // 床のない所では、ずっと下まで落ちて見えなくなる
     const floor = ground(s.x, s.y), side = Stage.current.plats.length > 0 && s.z < floor - 10 && Stage.step(s.x, s.y) - Stage.step(px, py) > 24;   // side＝段の横に当たった

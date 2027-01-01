@@ -2668,7 +2668,7 @@ function aimPitch() {
   const p = camera.position.clone().addScaledVector(dir, scoped ? 14 : eyeBack);  // カメラと自分の間は飛ばす
   aimHit = false;
   const list = targets(), solid = (x, y) => (p.y < ground(x, y) && Stage.onFloor(x, y)) || Stage.blocked(x, y, p.y);
-  for (let i = 0; i < 150; i++) {
+  for (let i = 0, far = c[19] === 5 ? 200 : 150; i < far; i++) {   // とびうつり玉を持っていると、もっと遠くまでねらえる
     const x = p.x + W / 2, y = p.z + H / 2;
     if (Stage.beyond(x, y) || p.y < -60) break;
     if (list.some(([q, wide, tall]) => Math.hypot(p.x - q.x, p.z - q.z) < wide && p.y > q.y && p.y < q.y + tall)) { aimHit = true; break; }
@@ -2680,7 +2680,7 @@ function aimPitch() {
   }
   aimAt.copy(p);
   const d = Math.hypot(p.x + W / 2 - c[0], p.z + H / 2 - c[1]);
-  lob = Stage.solve(d, p.y - c[14] - 20, Stage.LOB);
+  lob = Stage.solve(d, p.y - c[14] - 20, Stage.lobOf(c[19] || 0));
   return Stage.solve(d, p.y - c[14] - 18, Stage.arm(c[8], teamOf(me.slot)).ball);
 }
 // 向きを送りなおす時か。turn は最後に送った向きとのずれ、gap は送ってからの時間（ミリ秒）。
@@ -3151,7 +3151,7 @@ function funText(s, c) {
   return car ? `${ride} で大福カーに乗る` : "";
 }
 // ---- 合図ピン
-const PINGS = [["ここへ行こう！", "#6fe08a"], ["敵がいる！", "#ff5f6d"], ["がある", "#ffc62e"], ["宝箱がある", "#ffc62e"], ["大福カーがある", "#ff9dcb"]];
+const PINGS = [["ここへ行こう！", "#6fe08a"], ["敵がいる！", "#ff5f6d"], ["がある", "#ffc62e"], ["宝箱がある", "#ffc62e"], ["大福カーがある", "#ff9dcb"], ["高い所をとるよ！", "#7fd4ff"], ["横から回りこむよ！", "#c9a6ff"], ["ここで待ちぶせるよ！", "#c9a6ff"], ["助けに行くよ！", "#6fe08a"]];   // 5〜8は、CPUのなかまが作戦を知らせる合図
 function aimedAt() {                                            // 見ている先。敵・物・宝箱・車のそばなら、それを指す
   const s = snap, v = s.solo, dir = camera.getWorldDirection(new THREE.Vector3()), p = camera.position.clone().addScaledVector(dir, eyeBack), from = p.clone(); let hit = null;
   for (let i = 0, d = 0; i < 900 && d < 16000; i++) { const step = Math.max(8, Math.min(60, (p.y - 300) * 0.12)); p.addScaledVector(dir, step); d += step; const x = p.x + W / 2, y = p.z + H / 2; if (Stage.beyond(x, y) || p.y < -60) break; if (p.y < ground(x, y) || (p.y < 1400 && Stage.blocked(x, y, p.y))) { hit = { x, y, z: Math.max(p.y, ground(x, y)), d }; break; } }

@@ -167,8 +167,8 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
     if ((callT -= DT) > 0) return; callT = 0.5;
     for (const c of slots) {
       if (human(c) || !up(c) || c.sky || !mates(c).some((o) => human(o) && alive(o) && !o.sky)) continue; const mine = told.get(c.team) || { t: 0, box: new Set() }; told.set(c.team, mine); if (mine.t > now()) continue;
-      const foe = c.mind?.foe, box = T.drops.find((o) => !o.open && !mine.box.has(o.id) && safeAt(o) && dist(c, o) < 2600), q = foe && foe.hp > 0 && !(foe.dead > 0) ? { o: foe, k: 1 } : box ? { o: box, k: 3 } : null; if (!q) continue;
-      if (q.k === 3) mine.box.add(q.o.id); mine.t = now() + CALL; x.notes.push([c.team, { type: "ping", who: who(c), x: Math.round(q.o.x), y: Math.round(q.o.y), z: Math.round(q.k === 3 ? q.o.to ?? q.o.z : q.o.z), k: q.k, w: -1 }]);
+      const foe = c.mind?.foe, box = T.drops.find((o) => !o.open && !mine.box.has(o.id) && safeAt(o) && dist(c, o) < 2600), aim = c.mind?.aim, k = aim && !aim.said ? { high: 5, flank: 6, ambush: 7, join: 8 }[aim.k] : 0, q = k ? { o: { x: aim.x, y: aim.y, z: ground(aim.x, aim.y) }, k } : foe && foe.hp > 0 && !(foe.dead > 0) ? { o: foe, k: 1 } : box ? { o: box, k: 3 } : null; if (!q) continue;
+      if (k) aim.said = true; if (q.k === 3) mine.box.add(q.o.id); mine.t = now() + CALL; x.notes.push([c.team, { type: "ping", who: who(c), x: Math.round(q.o.x), y: Math.round(q.o.y), z: Math.round(q.k === 3 ? q.o.to ?? q.o.z : q.o.z), k: q.k, w: -1 }]);
     }
   }
   x.tick = () => {

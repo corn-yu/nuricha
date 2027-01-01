@@ -22,7 +22,7 @@ module.exports = ({ Stage, rand, clamp, blocked, ownerAt, armOf, fullHp, sight, 
   // goal＝行きたい向き [x, y]。返すのは { x, y, rest, still, watch } か null（敵のことを知らないとき）
   function think(c, m, s, bold, goal, must) {
     if (m.plan && now() - m.planAt < STEP) return m.plan; m.planAt = now(); const foes = recall(c, m); if (!foes.length || c.bare) return m.plan = null;
-    const w = c.wits || W, hp = clamp(c.hp / fullHp(c), 0, 1), weak = 1 - hp, tea = clamp(c.tea / 100, 0, 1), need = Math.max(weak, 1 - tea * 1.6), mine = armOf(c).range, fear = 1.35 - bold * 0.7, loud = (1 - s) * 0.3; if (!m.taste || now() > m.tasteAt) { m.taste = Array.from({ length: DIRS * FAR.length + 1 }, () => rand(-1, 1)); m.tasteAt = now() + 40; }   // 考えのかたより。へたなほど大きい
+    const w = c.wits || W, hp = clamp(c.hp / fullHp(c), 0, 1), weak = 1 - hp, tea = clamp(c.tea / 100, 0, 1), need = Math.max(weak, 1 - tea * 1.6), mine = armOf(c).range, fear = 1.5 - bold, loud = (1 - s) * 0.3; if (!m.taste || now() > m.tasteAt) { m.taste = Array.from({ length: DIRS * FAR.length + 1 }, () => rand(-1, 1)); m.tasteAt = now() + 40; }   // 考えのかたより。へたなほど大きい
     const pals = slots.filter((o) => o !== c && o.team === c.team && !(o.dead > 0) && !o.knock && !o.sky && Math.hypot(o.x - c.x, o.y - c.y) < 420), many = Math.max(0, foes.length - 1 - pals.length), main = foes[0];
     const hot = []; for (const q of shots()) if (q.team !== c.team && Math.abs(q.x - c.x) < 260 && Math.abs(q.y - c.y) < 260 && (c.x - q.x) * q.vx + (c.y - q.y) * q.vy > 0) { const v = Math.hypot(q.vx, q.vy) || 1; hot.push([q.x, q.y, q.vx / v, q.vy / v]); if (hot.length > 5) break; }
     const danger = marks(); let best = null, top = -Infinity;
