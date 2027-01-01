@@ -191,7 +191,7 @@ const build = (kind) => {
   // エリア：[名前, 草の色, もようの色, 置く数（木 モミの木 岩）, 割合（丘 高台 池）, 2つ目の名前, 花の色]
   const AREAS = [["もちもち草原", "#a5cb82", "#b3d592", [4, 0, 1], [0.24, 0.06, 0.08], "だんご草原", "#ffffff"], ["しらたま雪原", "#eef4f7", "#dce9ef", [0, 7, 2], [0.26, 0.08, 0.05], "かきごおり高原", "#bcd6e4"], ["コーンの野原", "#d8c978", "#cbbb68", [2, 0, 1], [0.2, 0.05, 0.07], "ポップコーンの丘", "#ff9f5a"], ["きなこ砂丘", "#e6d3a0", "#dbc68f", [1, 0, 4], [0.34, 0.07, 0.03], "はちみつ砂丘", "#8fb56a"], ["よもぎの森", "#86b56e", "#78a661", [12, 0, 1], [0.1, 0.05, 0.08], "まっちゃの森", "#f2e36b"], ["せんべい岩山", "#b9b7a3", "#aba994", [1, 2, 7], [0.3, 0.18, 0.02], "おこし岩山", "#d98f5f"], ["みつまめ湖", "#9fcb98", "#8fbf8c", [5, 0, 1], [0.06, 0.04, 0.42], "ラムネ湖", "#ff9fc0"]];
   // 地域の★（いい物の出やすさ 1〜3）。UPS_＝くじの上のせ、TALLS＝何階かある建物の割合。★2と★3には、目立つ場所（MARKS）が1つずつある
-  const UPS_ = [0, 0, 0.06, 0.14], TALLS = [0, 0.05, 0.08, 0.12], MARKS = { castle: "もち城", works: "おもち工場", shrine: "コーン神社" };
+  const UPS_ = [0, 0, 0.06, 0.14], TALLS = [0, 0.05, 0.08, 0.12], MARKS = { castle: "もち城", works: "おもち工場", shrine: "コーン神社" }, SITES = { arena: "もち大闘技場", fort: "水上とりで", steps: "だんだん工場" };   // SITES＝区画4つ（2×2）を使う、ステージみたいに大きな場所。★1の地域の目印
   const HUTS = 0.1;                               // 小屋のある区画・何階かある建物のある区画の割合
   // 何階かある建物。A×B の大きさで、1つの階の高さは FLOOR。階段は左右に交互にあり、屋上まで行ける。[x, y] は左上のかど
   const A_ = 300, B_ = 270, FLOOR = 132, SLAB = 12, DOOR = 104;
@@ -222,6 +222,18 @@ const build = (kind) => {
       chests([[200, 200], [632, 200], [200, 620], [632, 620]]); bits.gusts.push([ox + 626, oy + 375, 2 * FLOOR + 190]);
     }
   }
+  // 大きな場所の、4分の1。u, v は外のかどから真ん中（832, 832）へ向かってはかり、qx, qy が 1 なら裏返す。となりの区画の段と、ぴったりつながる
+  // plats [u, v, 幅, 奥行き, 高さ]、ramps [u, v, 幅, 奥行き, はじめの高さ, 終わりの高さ, 0＝u の向き 1＝v の向き]。坂は、高さの1.5倍より長くする（CPUも歩ける）
+  const SITE = {
+    arena: { plats: [[430, 430, 402, 402, 80], [692, 692, 140, 140, 150], [120, 120, 170, 170, 120], [560, 470, 70, 46, 122], [470, 560, 46, 70, 122], [330, 560, 54, 110, 44], [560, 330, 110, 54, 44]], ramps: [[300, 740, 130, 92, 0, 80, 0], [740, 300, 92, 130, 0, 80, 1], [580, 770, 112, 62, 80, 150, 0], [770, 580, 62, 112, 80, 150, 1], [290, 160, 190, 90, 120, 0, 0]], chests: [[205, 205], [480, 480], [725, 725], [360, 300]], gusts: [[250, 430, 260]] },
+    fort: { plats: [[190, 760, 430, 72, 70], [760, 190, 72, 430, 70], [620, 620, 212, 212, 110], [470, 470, 100, 100, 170], [700, 640, 60, 40, 150]], ramps: [[70, 760, 120, 72, 0, 70, 0], [760, 70, 72, 120, 0, 70, 1], [550, 770, 70, 62, 70, 110, 0], [770, 550, 62, 70, 70, 110, 1]], ponds: [[290, 290, 165], [520, 250, 90], [250, 520, 90]], chests: [[530, 410], [725, 725], [420, 796], [150, 560]], gusts: [[430, 610, 330]] },
+    steps: { plats: [[250, 250, 582, 582, 45], [430, 430, 402, 402, 90], [610, 610, 222, 222, 140], [290, 560, 60, 60, 92], [480, 700, 54, 54, 134], [700, 480, 54, 54, 134], [560, 290, 60, 60, 92]], ramps: [[170, 320, 80, 120, 0, 45, 0], [320, 170, 120, 80, 0, 45, 1], [480, 355, 120, 75, 45, 90, 1], [355, 480, 75, 120, 45, 90, 0], [530, 620, 80, 60, 90, 140, 0], [620, 530, 60, 80, 90, 140, 1]], chests: [[330, 330], [500, 620], [725, 725], [180, 180]], gusts: [[140, 600, 300]] },
+  };
+  function site(bits, kind, qx, qy, ox, oy) {
+    const q = SITE[kind], at = (u, w, back) => back ? PLOT - u - w : u, put = ([u, v, w, h, ...rest]) => [ox + at(u, w, qx), oy + at(v, h, qy), w, h, ...rest];
+    for (const o of q.plats) bits.plats.push(put(o)); for (const o of q.ramps) { const p = put(o); if (o[6] ? qy : qx) [p[4], p[5]] = [p[5], p[4]]; bits.ramps.push(p); }
+    for (const [u, v, r] of q.ponds || []) bits.ponds.push([ox + at(u, 0, qx), oy + at(v, 0, qy), r]); for (const [u, v] of q.chests) bits.chests.push([ox + at(u, 0, qx), oy + at(v, 0, qy)]); for (const [u, v, up] of q.gusts) bits.gusts.push([ox + at(u, 0, qx), oy + at(v, 0, qy), up]);
+  }
   // 建物の中の道（CPU 用）：入り口から、その階の宝箱まで
   const houseWay = ({ x, y, flip }, f) => { const at = (a, b) => [x + (flip ? A_ - a : a), y + b], list = [at(150, 300), at(150, 241)]; for (let i = 0; i < f; i++) { const s = i % 2 ? 256 : 44, in_ = i % 2 ? 200 : 100; list.push(at(s, 241), at(s, 27), at(in_, 27), at(150, i + 1 < f ? 241 : 105)); } if (!f) list.push(at(150, 105)); return list; };
   const houseExit = ({ x, y, flip, floors }, z) => { const at = (a, b, j) => [x + (flip ? A_ - a : a), y + b, j], f = Math.round(z / FLOOR); return f >= floors ? [at(150, 340)] : [at(150, 180), at(92, 212), at(92, 330, true)]; };
@@ -242,6 +254,10 @@ const build = (kind) => {
       let best = -1, top = Infinity; for (let j = Math.max(1, Math.floor(q.j) - 5); j < Math.min(ny - 1, q.j + 5); j++) for (let i = Math.max(1, Math.floor(q.i) - 5); i < Math.min(nx - 1, q.i + 5); i++) { const d = Math.hypot(i + 0.5 - q.i, j + 0.5 - q.j), k = j * nx + i; if (d < top && inside(i, j) > 1100 && !st.marks[k] && !(i === nx >> 1 && j === ny >> 1) && st.areas[areaAt(i, j)] === q) { top = d; best = k; } }
       if (best >= 0) { st.marks[best] = Object.keys(MARKS)[n % 3]; q.mark = { k: best, name: MARKS[st.marks[best]], x: best % nx * PLOT + PLOT / 2, y: (best / nx | 0) * PLOT + PLOT / 2 }; }
     });
+    st.areas.filter((q) => q.star === 1).slice(0, 3).forEach((q, n) => {   // ★1の地域には、ステージみたいに大きな場所。4つの区画がぜんぶ空いている、海から遠い所
+      let best = -1, top = Infinity; for (let j = 1; j < ny - 2; j++) for (let i = 1; i < nx - 2; i++) { const d = Math.hypot(i + 1 - q.i, j + 1 - q.j), four = [[i, j], [i + 1, j], [i, j + 1], [i + 1, j + 1]]; if (d < top && d < 5 && st.areas[areaAt(i, j)] === q && four.every(([a, b]) => inside(a, b) > 900 && !st.marks[b * nx + a] && !(a === nx >> 1 && b === ny >> 1))) { top = d; best = j * nx + i; } }
+      if (best >= 0) { const kind = Object.keys(SITES)[(n + first) % 3], i = best % nx, j = best / nx | 0; for (let c = 0; c < 4; c++) st.marks[best + (c & 1) + (c >> 1) * nx] = kind + c; q.mark = { k: best, name: SITES[kind], x: (i + 1) * PLOT, y: (j + 1) * PLOT }; }
+    });
     st.make = (k) => {                                         // k 番目の区画。[左, 上, 種類, エリア, あるもの]
       const i = k % nx, j = k / nx | 0; seed = Math.imul(k + 1, 0x9E3779B1) ^ Math.imul(first + 77, 0x85EBCA6B);
       const ox = i * PLOT, oy = j * PLOT, land = shoreOf(coast, ox + PLOT / 2, oy + PLOT / 2), area = areaAt(i, j), [, , , [trees, pines, rocks], [hill, mesa, lake]] = AREAS[st.areas[area].no];
@@ -249,7 +265,8 @@ const build = (kind) => {
       const clear = (x, y, a, b, gap) => x >= 62 && y >= 62 && x + a <= PLOT - 62 && y + b <= PLOT - 62 && !used.some(([c, d, e, f]) => x < c + e + gap && x + a > c - gap && y < d + f + gap && y + b > d - gap);
       const put = (a, b, gap, top, look) => { for (let k = 0; k < 8; k++) { const x = of(62, PLOT - 62 - a), y = of(62, PLOT - 62 - b); if (!clear(x, y, a, b, gap)) continue; used.push([x, y, a, b]); if (look) bits.walls.push([ox + x, oy + y, a, b, top, look]); return [x, y]; } return null; };
       const chest = (x, y) => bits.chests.push([ox + x, oy + y]);
-      if (mark) { kind = mark; landmark(bits, mark, ox, oy); }
+      if (mark && SITES[mark.slice(0, -1)]) { kind = mark.slice(0, -1); const c = +mark.at(-1); site(bits, kind, c & 1, c >> 1, ox, oy); }
+      else if (mark) { kind = mark; landmark(bits, mark, ox, oy); }
       else if (land > 640) {
         const r = dice(), mid = i === nx >> 1 && j === ny >> 1; kind = "wild";
         if (r < HUTS && !mid) {                                 // 小屋。まわりに宝箱が3つ

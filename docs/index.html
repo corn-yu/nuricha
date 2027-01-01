@@ -81,7 +81,7 @@
   #map { width: 210px; height: 140px; border: 3px solid var(--ink); border-radius: 8px; background: #e6e2d6; }
   #mapbox { position: absolute; right: 10px; top: 10px; } #mapkey { position: absolute; right: 5px; bottom: 9px; font: 800 13px/20px inherit; font-family: inherit; min-width: 20px; text-align: center; border-radius: 6px; background: #fff; border: 2px solid var(--ink); } body.touching #map { pointer-events: auto; } body.touching #mapkey { display: none; }
   #bigmap { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 6; padding: 8px 8px 4px; background: #1d2340e8; border-radius: 16px; color: #fff; text-align: center; } #bigmap[hidden] { display: none; } #bigmap canvas { display: block; width: min(76vw, 114vh); aspect-ratio: 3 / 2; border-radius: 10px; background: #0d1128; } #bigmap p { margin: 4px 0; font-size: 14px; }
-  #bigmap span:last-child, body.touching #bigmap span:first-child { display: none; } body.touching #bigmap { pointer-events: auto; } body.touching #bigmap span:last-child { display: inline; }
+  #bigmap p span:last-child, body.touching #bigmap p span:first-child { display: none; } #bigmap .pin { display: none; position: absolute; left: 0; top: 0; width: 26px; height: 26px; margin: -13px; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px #1d2340, inset 0 0 0 2px #1d2340; pointer-events: none; } #bigmap .pin::after { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: #6fe08a; } body:not(.touching) #bigmap.solo .pin { display: block; } body.touching #bigmap { pointer-events: auto; } body.touching #bigmap p span:last-child { display: inline; } body.touching #bigmap p { padding: 9px; }
   #msg { position: absolute; top: 34%; width: 100%; text-align: center; font-size: 34px; text-shadow: 0 0 8px #fff, 0 0 8px #fff; }
   #feed { position: absolute; left: 14px; top: 14px; font-size: 13px; line-height: 1.8; }
   #feed div { background: #1d2340b8; color: #fff; border-radius: 8px; padding: 0 10px; margin-bottom: 4px; width: fit-content; }
@@ -257,7 +257,7 @@
   <div id="tower" hidden><b id="tfloor"></b> <span id="tlives"></span><div id="tgoal"></div><div class="bar"><i id="tbar" style="background:#9b5fd0"></i></div></div>
   <div id="event" hidden></div>
   <div id="mapbox"><canvas id="map" width="240" height="160"></canvas><kbd id="mapkey">E</kbd></div>
-  <div id="bigmap" hidden><canvas width="1200" height="800"></canvas><p><span>E でとじる　・　溶けるのは Shift か C</span><span>さわるととじる</span></p></div>
+  <div id="bigmap" hidden><canvas width="1200" height="800"></canvas><i class="pin"></i><p><span>E でとじる　・　溶けるのは Shift か C</span><span>さわるととじる</span></p></div>
   <div id="cross"></div>
   <div id="tank" hidden><i></i></div>
   <div id="kit" hidden><div><img alt=""></div><b></b></div>
@@ -2569,6 +2569,10 @@ let dried = false;                                             // エネルギ�
 let freeAt = 0;                                                // 固定が外れてからの時間（少しの間なら、お知らせは出さない）
 if (matchMedia("(pointer: coarse)").matches) document.body.classList.add("touching");   // 指で使う機械では、はじめからボタンを出す
 const byTouch = () => document.body.classList.contains("touching");   // 指で遊んでいるか
+// 大きい地図の上の、ピンをさす丸（サバイバル）。マウスが固定されている間は動いた分だけ、固定されていなければその場所へ動かす
+const mapAim = { x: 0.5, y: 0.5 }, pinning = () => !$("bigmap").hidden && Stage.solo;
+const aimMap = (x, y) => { mapAim.x = Math.max(0, Math.min(1, x)); mapAim.y = Math.max(0, Math.min(1, y)); const c = $("bigmap").querySelector("canvas"); $("bigmap").querySelector(".pin").style.transform = `translate(${c.offsetLeft + mapAim.x * c.offsetWidth}px, ${c.offsetTop + mapAim.y * c.offsetHeight}px)`; };
+const onMap = (e) => { const b = $("bigmap").querySelector("canvas").getBoundingClientRect(); return [(e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height]; };
 const canvas = $("view"), FOV = 62, slow = () => camera.fov / FOV;
 const movie = () => !!snap && snap.state === "play" && me.slot >= 0 && (snap.intro || 0) - (performance.now() - snapAt) / 1000 > 0;   // 開始のムービーの間は、視点を動かせない
 const tilt = (d) => { look = Math.max(-1.1, Math.min(0.7, look + d)); };
@@ -2579,8 +2583,8 @@ canvas.addEventListener("pointerdown", (e) => {
     lock();
     dragging = true;
     if (e.button === 2) { fire = true; sendInput(); }
-    if (e.button === 0 && held) subKey = true;
-    if (e.button === 1) { e.preventDefault(); if (held && Stage.solo && fighting()) sendPing(); }   // まん中ボタン：合図
+    if (e.button === 0 && pinning()) pinMap(); else if (e.button === 0 && held) subKey = true;
+    if (e.button === 1) { e.preventDefault(); if (pinning()) pinMap(); else if (held && Stage.solo && fighting()) sendPing(); }   // まん中ボタン：合図
   } else {
     document.body.classList.add("touching");
     stick.set(e.pointerId, { sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, last: e.clientX, lastY: e.clientY, left: e.clientX < innerWidth / 2 });
@@ -2589,6 +2593,7 @@ canvas.addEventListener("pointerdown", (e) => {
 addEventListener("pointermove", (e) => {
   if (e.pointerType === "mouse") {
     edge = locked() || packOpen || !fighting() ? 0 : e.clientX < 4 ? -1 : e.clientX > innerWidth - 5 ? 1 : 0;
+    if (pinning()) { if (locked()) { const b = $("bigmap").querySelector("canvas"); aimMap(mapAim.x + e.movementX / b.offsetWidth, mapAim.y + e.movementY / b.offsetHeight); } else aimMap(...onMap(e)); edge = 0; return; }   // 地図をひらいている間は、向きではなく、ピンをさす丸が動く
     if (!packOpen && !movie() && (locked() || dragging || fighting())) { yaw += e.movementX * 0.004 * slow(); tilt(-e.movementY * 0.003 * slow()); }
     return;
   }
@@ -3037,6 +3042,7 @@ PLACES.island = {
     grassland(g, st, st.plots.some((q) => q[2] === "shore" || q[2] === "sea")); const P = Stage.PLOT;
     for (const [px, py, kind, , b] of st.plots) {
       if (kind === "castle" || kind === "works" || kind === "shrine") { const [base_, line] = { castle: ["#ecd9c6", "#d9bfa8"], works: ["#c3c8c9", "#a9b0b2"], shrine: ["#d8d2c2", "#bdb6a4"] }[kind]; g.fillStyle = base_; g.beginPath(); g.roundRect(px + 62, py + 62, P - 124, P - 124, 40); g.fill(); g.strokeStyle = line; g.lineWidth = 3; for (let i = 1; i < 12; i++) { const q = 62 + i * (P - 124) / 12; g.beginPath(); g.moveTo(px + q, py + 66); g.lineTo(px + q, py + P - 66); g.moveTo(px + 66, py + q); g.lineTo(px + P - 66, py + q); g.stroke(); } }   // 目立つ場所は、石だたみ
+      if (kind === "arena" || kind === "fort" || kind === "steps") { const [base_, line] = { arena: ["#f3d3dc", "#dfb3c0"], fort: ["#cfd9d2", "#aebcb3"], steps: ["#e6d3a6", "#cdb67f"] }[kind]; g.fillStyle = base_; g.fillRect(px, py, P, P); g.strokeStyle = line; g.lineWidth = 4; for (let i = 0; i < 8; i++) { const q = (i + 0.5) * P / 8; g.beginPath(); g.moveTo(px + q, py); g.lineTo(px + q, py + P); g.moveTo(px, py + q); g.lineTo(px + P, py + q); g.stroke(); } }   // 大きな場所（区画4つ）の床
       if (kind === "hut") { const [x, y, w, h] = b.walls[0]; g.fillStyle = "#c9ae7c"; for (let i = 0; i < 9; i++) { const a = i * 0.7; g.beginPath(); g.ellipse(x + w / 2 + Math.cos(a) * w * 0.42, y + h / 2 + Math.sin(a) * h * 0.42, 92, 78, a, 0, 7); g.fill(); } }   // 小屋のまわりは、ふみかためた土
       for (const [x, y, r] of b.ponds) { g.fillStyle = "#dcc993"; for (let i = 0; i < 12; i++) { const a = i * 0.524; g.beginPath(); g.arc(x + Math.cos(a) * r * 0.8, y + Math.sin(a) * r * 0.8, r * 0.2 + 24 + i * 7 % 15, 0, 7); g.fill(); } }
       for (const [x, y, w, h, , look] of b.walls) if (look === "rock") { g.fillStyle = "#8b877a50"; g.beginPath(); g.ellipse(x + w / 2, y + h / 2, w * 0.72, h * 0.72, 0, 0, 7); g.fill(); }
@@ -3179,6 +3185,11 @@ function drawTeach(s, c, b, sky, off, dt) {
   if (lessonT > 0 && (lessonT -= dt) <= 0) box.hidden = true; if ((lessonGap -= dt) > 0) return;
   const next = LESSONS.find((l) => (learned.get(l[0]) || 0) < 2 && l[3](q)); if (!next) { lessonGap = 0.5; return; }
   lesson = next; lessonT = 15; const [key, text] = next[byTouch() ? 2 : 1]; box.className = ""; box.children[0].textContent = key; box.children[1].textContent = text; box.hidden = false; box.style.animation = "none"; box.offsetWidth; box.style.animation = "";
+}
+function pinMap() {                                            // 地図の上でえらんだ所に、合図のピンをさす
+  if (!snap?.solo || me.slot < 0 || snap.chars[me.slot][3] || snap.chars[me.slot][28] === 2) return;
+  const x = Math.round(mapAim.x * W), y = Math.round(mapAim.y * H); if (Stage.shore(x, y) < 0) { cheer("海の上には、ピンをさせないよ", teamOf(me.slot)); return; }
+  gear({ op: "ping", x, y, k: 0 });
 }
 function sendPing() { if (!snap?.solo || me.slot < 0 || snap.chars[me.slot][3] || snap.chars[me.slot][28] === 2) return; const q = aimedAt(); if (q) gear({ op: "ping", x: Math.round(q.x), y: Math.round(q.y), z: Math.round(q.z), k: q.k, ...(q.w !== undefined ? { w: q.w } : {}) }); }
 const pingWords = (m) => m.k === 2 && m.w >= 0 ? `${m.w < 100 ? Stage.arm(m.w, teamOf(me.slot)).name : Stage.itemName(m.w - 100)}がある` : PINGS[m.k][0];
@@ -3534,9 +3545,9 @@ function drawMap(g, z, s, mine) {
     const x = Math.max(14, Math.min(226, o[0] * k)), y = o[1] * k < 12 ? o[1] * k + 9 : o[1] * k - 5; g.strokeText(nameOf(i), x, y); g.fillText(nameOf(i), x, y);
   });
 }
-const bigMap = (on) => { if (on === !$("bigmap").hidden) return; $("bigmap").hidden = !on; mapAt = 0; Sound.play("click"); };
+const bigMap = (on) => { if (on === !$("bigmap").hidden) return; $("bigmap").hidden = !on; $("bigmap").classList.toggle("solo", !!Stage.solo); if (on) { const [a, b] = $("bigmap").querySelectorAll("p span"); a.textContent = Stage.solo ? "左クリックでピンをさす　・　E でとじる" : "E でとじる　・　溶けるのは Shift か C"; b.textContent = Stage.solo ? "地図をさわるとピン　・　ここでとじる" : "さわるととじる"; const c = snap?.chars[me.slot]; if (c) aimMap(c[0] / W, c[1] / H); } mapAt = 0; Sound.play("click"); };
 addEventListener("keydown", (e) => { if (e.code === "KeyE" && !e.repeat && fighting()) bigMap($("bigmap").hidden); });
-$("map").addEventListener("pointerdown", (e) => { e.stopPropagation(); if (fighting()) bigMap(true); }); $("bigmap").addEventListener("pointerdown", (e) => { e.stopPropagation(); bigMap(false); });
+$("map").addEventListener("pointerdown", (e) => { e.stopPropagation(); if (fighting()) bigMap(true); }); $("bigmap").addEventListener("pointerdown", (e) => { e.stopPropagation(); if (pinning() && e.target.tagName === "CANVAS") { aimMap(...onMap(e)); pinMap(); } else bigMap(false); });
 let last = performance.now(), slowness = 16;
 // 重いパソコンやスマホでは、画面の細かさを少しずつ下げてなめらかさを守る
 function lighten(ms) {
