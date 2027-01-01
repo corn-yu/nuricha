@@ -1781,8 +1781,10 @@ function connect() {
       if (m.walls) wallGrid(m.walls); inkAll();
     } else if (m.type === "reset") {
       offer = null;
-      run = 0; resize(+m.mega > 1 ? m.mega : !!m.mega); soot(m.tower ? 3 - m.tower : 0); buildStage(m.stage); floorOwner = Stage.solo ? new Stage.Big(W / CELL, H / CELL) : new Uint8Array(W * H / CELL / CELL); packOpen && bagPanel(false); look = -0.35; killer = ""; $("feed").textContent = "";
+      run = 0; resize(+m.mega > 1 ? m.mega : !!m.mega); soot(m.tower ? 3 - m.tower : 0); buildStage(m.stage); floorOwner = Stage.solo ? new Stage.Big(W / CELL, H / CELL) : new Uint8Array(W * H / CELL / CELL); packOpen && bagPanel(false); clearLoot(); look = -0.35; killer = ""; $("feed").textContent = "";
       if (me.slot >= 0) yaw = Stage.solo ? 0 : me.slot < HALF ? 0 : Math.PI; ringNow = null; eyeOn = -1; myPlace = 0;
+    } else if (m.type === "loot") {                              // サバイバル：落ちている物とあいた宝箱の、変わった分
+      if (m.all) clearLoot(); for (const id of m.gone) fallen.delete(id); for (const q of m.items) fallen.set(q[0], q); for (const no of m.open) boxDone.add(no);
     } else if (m.type === "paint") {
       clean = null;
       for (const [x, y, r, t] of m.ops) { if (Stage.solo) stain(x, y, r, t); else { ictx.fillStyle = COLOR[t]; ictx.beginPath(); ictx.arc(x, y, r, 0, 7); ictx.fill(); touch(x, y, r); } ownFloor(x, y, r, t); }
@@ -2952,6 +2954,7 @@ const chestPool = pool(() => { const root = new THREE.Group(), lid = new THREE.M
 const itemPool = pool(() => { const root = new THREE.Group(), gun = new THREE.Group(), ring = new THREE.Mesh(new THREE.RingGeometry(20, 25, 32), glow("#ffffff")), beam = new THREE.Mesh(beamGeo, glow("#ffffff")); ring.rotation.x = -Math.PI / 2; ring.position.y = 2; gun.position.y = 26; gun.scale.setScalar(1.25); beam.scale.set(0.7, 90, 0.7); beam.material.side = THREE.DoubleSide; root.add(gun, ring, beam); Object.assign(root.userData, { gun, beam, ring, no: -1 }); return root; });
 // もやもやのかべ
 const haze_ = (() => { const cv = document.createElement("canvas"); cv.width = 256; cv.height = 128; const g = cv.getContext("2d"), q = g.createLinearGradient(0, 0, 0, 128); q.addColorStop(0, "#ffffff00"); q.addColorStop(0.55, "#e3f3ff80"); q.addColorStop(1, "#a9d3f2e0"); g.fillStyle = q; g.fillRect(0, 0, 256, 128); for (let i = 0; i < 30; i++) { g.fillStyle = "#ffffff40"; g.beginPath(); g.ellipse(i * 47 % 256, 40 + i * 31 % 88, 22, 7, 0, 0, 7); g.fill(); } const tex = new THREE.CanvasTexture(cv); tex.wrapS = THREE.RepeatWrapping; tex.repeat.x = 160; const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 120, 1, true).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false, fog: false })); m.visible = false; m.frustumCulled = false; m.renderOrder = 3; scene.add(m); return m; })();
+const fallen = new Map(), boxDone = new Set(), clearLoot = () => { fallen.clear(); boxDone.clear(); };   // 落ちている物（番号ごと）と、あいた宝箱
 let soloUp = 0, ringNow = null, eyeOn = -1, myPlace = 0, fogT = 0;
 const soloOn = (s) => !!Stage.solo && !!s?.solo && s.state === "play";
 // やられたあとに見る人。クリックで次の人
@@ -2976,8 +2979,8 @@ function drawSolo(s, dt, time, mine, a) {
   const on = soloOn(s), v = s.solo, eye = camera.position; haze_.visible = !!ringNow && Stage.solo > 0 && (on || s.state === "result");
   keepLand(dt, time);
   const near = (x, y, far) => Math.hypot(X(x) - eye.x, Z(y) - eye.z) < far, list = on ? skyK < 0.3 ? lotsNear(eye.x, eye.z, 2300).flatMap((p) => p.chests) : [] : [];
-  chestPool(list.filter(([x, y]) => near(x, y, 1700)), (o, [x, y, i, z]) => { const open = v.open.includes(i), u = o.userData; o.position.set(X(x), z, Z(y)); u.beam.scale.y = z > 20 || Stage.indoors(x, y) ? 70 : 190; u.lid.rotation.x = open ? -1.9 : -0.03 * Math.max(0, Math.sin(time * 5 + i)); u.beam.visible = !open; u.beam.material.opacity = 0.16 + 0.06 * Math.sin(time * 3 + i); });
-  itemPool(on ? v.items.filter(([, x, y]) => near(x, y, 1500)) : [], (o, [id, x, y, z, w]) => { const u = o.userData; o.position.set(X(x), z, Z(y)); if (u.no !== w) { u.no = w; u.gun.clear(); u.gun.add(...(w < 100 ? gunModel(w, 1) : [itemSprite(w - 100)])); u.beam.material.color.set(w < 100 ? "#ffffff" : tierOf(w - 100)); u.ring.material.color.copy(u.beam.material.color); } u.gun.rotation.y = time * 1.4 + id; u.gun.position.y = 26 + Math.sin(time * 2.4 + id) * 4; u.beam.material.opacity = 0.18; });
+  chestPool(list.filter(([x, y]) => near(x, y, 1700)), (o, [x, y, i, z]) => { const open = boxDone.has(i), u = o.userData; o.position.set(X(x), z, Z(y)); u.beam.scale.y = z > 20 || Stage.indoors(x, y) ? 70 : 190; u.lid.rotation.x = open ? -1.9 : -0.03 * Math.max(0, Math.sin(time * 5 + i)); u.beam.visible = !open; u.beam.material.opacity = 0.16 + 0.06 * Math.sin(time * 3 + i); });
+  itemPool(on ? [...fallen.values()].filter(([, x, y]) => near(x, y, 1500)) : [], (o, [id, x, y, z, w]) => { const u = o.userData; o.position.set(X(x), z, Z(y)); if (u.no !== w) { u.no = w; u.gun.clear(); u.gun.add(...(w < 100 ? gunModel(w, 1) : [itemSprite(w - 100)])); u.beam.material.color.set(w < 100 ? "#ffffff" : tierOf(w - 100)); u.ring.material.color.copy(u.beam.material.color); } u.gun.rotation.y = time * 1.4 + id; u.gun.position.y = 26 + Math.sin(time * 2.4 + id) * 4; u.beam.material.opacity = 0.18; });
   if (on) { const z = v.z; ringNow ||= z.slice(0, 3); for (let i = 0; i < 3; i++) ringNow[i] += (z[i] - ringNow[i]) * Math.min(1, dt * 6); } else if (s.state !== "result") ringNow = null;
   if (haze_.visible && ringNow) { haze_.position.set(X(ringNow[0]), -40, Z(ringNow[1])); haze_.scale.set(Math.max(2, ringNow[2]), 620, Math.max(2, ringNow[2])); haze_.material.map.offset.x = time * 0.02; }
   const c = s.chars[mine], out = on && ringNow && Math.hypot(c[0] - v.z[0], c[1] - v.z[1]) > v.z[2], dead = on && me.slot >= 0 && !!s.chars[me.slot][3];
@@ -2990,7 +2993,7 @@ function drawSolo(s, dt, time, mine, a) {
   if (dead) { a.tag.visible = false; a.bar(false); myPlace ||= v.n + 1; $("spect").firstChild.textContent = `${myPlace}位！`; $("spect").lastChild.textContent = `${nameOf(mine)} を見ています　クリックで次の人・Enter でぬける`; $("msg").textContent = ""; }
   $("carry").hidden = !(out || c.bare || sky) || dead; if (sky && !dead) { const touch_ = document.body.classList.contains("touching"); $("carry").textContent = sky === 1 ? `${touch_ ? "ジャンプボタン" : "スペース"}で飛びおりる！　${touch_ ? "" : "Eで地図"}` : a.z - ground(a.x, a.y) > 1300 ? "前を見ると遠くまで飛べる・下を見ると急降下" : "着地するぞ！"; } else if (out) $("carry").textContent = "もやもやの中！ 地図の白い円へ急ごう"; else if (c.bare) $("carry").textContent = "武器がない！ 光っている宝箱をさがそう";
   $("cross").style.visibility = c.bare ? "hidden" : ""; $("wname").textContent = c.bare ? `${TEAM[kindOf(teamOf(mine))]}・武器なし` : $("wname").textContent; if (c.bare) { $("sname").textContent = "サブ武器なし"; $("kit").hidden = $("tank").hidden = $("dry").hidden = true; }
-  if (!dead && (mine_?.w.length || 0) >= 5) { let best = null, top = 38; for (const o of v.items) { if (o[4] > 99) continue; const d = Math.hypot(o[1] - c[0], o[2] - c[1]); if (d < top && Math.abs(o[3] - c[14]) < 50) { top = d; best = o; } } if (best) { $("take").hidden = false; $("take").replaceChildren(make("kbd", "F"), ` 今の武器と取りかえる：${ARMS[best[4]].name}＋${SUBS[best[5]].name}`); } }
+  if (!dead && (mine_?.w.length || 0) >= 5) { let best = null, top = 38; for (const o of fallen.values()) { if (o[4] > 99) continue; const d = Math.hypot(o[1] - c[0], o[2] - c[1]); if (d < top && Math.abs(o[3] - c[14]) < 50) { top = d; best = o; } } if (best) { $("take").hidden = false; $("take").replaceChildren(make("kbd", "F"), ` 今の武器と取りかえる：${ARMS[best[4]].name}＋${SUBS[best[5]].name}`); } }
 }
 // もちもの：5つの枠。中身が変わったときだけ作りなおす
 let bagNow = "";
@@ -3010,8 +3013,8 @@ function soloMap(g, z, s, mine) {
   const v = s.solo; if (v) {
     const [x, y, r, nx, ny, nr] = v.z; g.save(); g.beginPath(); g.rect(0, 0, 240, MAPH); g.moveTo(x_(x) + Math.max(0.1, r * k), y_(y)); g.arc(x_(x), y_(y), Math.max(0.1, r * k), 0, 7, true); g.fillStyle = "#d6ecfcb0"; g.fill("evenodd"); g.restore();
     g.lineWidth = 2.4 * u; g.strokeStyle = "#3f8fd0"; g.beginPath(); g.arc(x_(x), y_(y), r * k, 0, 7); g.stroke(); if (nr * k > 0.6) { g.strokeStyle = "#1d2340"; g.lineWidth = 3.4 * u; g.beginPath(); g.arc(x_(nx), y_(ny), nr * k, 0, 7); g.stroke(); g.strokeStyle = "#ffffff"; g.lineWidth = 2 * u; g.stroke(); }
-    if (!big_) { for (const p of lotsNear(X(me_[0]), Z(me_[1]), 3000)) for (const [a, b, i] of p.chests) if (!v.open.includes(i)) { g.fillStyle = "#1d2340"; g.fillRect(x_(a) - 2.6, y_(b) - 2.6, 5.2, 5.2); g.fillStyle = "#ffc83d"; g.fillRect(x_(a) - 1.8, y_(b) - 1.8, 3.6, 3.6); }
-      for (const [, a, b] of v.items) { g.fillStyle = "#ffffff"; g.beginPath(); g.arc(x_(a), y_(b), 2, 0, 7); g.fill(); } }
+    if (!big_) { for (const p of lotsNear(X(me_[0]), Z(me_[1]), 3000)) for (const [a, b, i] of p.chests) if (!boxDone.has(i)) { g.fillStyle = "#1d2340"; g.fillRect(x_(a) - 2.6, y_(b) - 2.6, 5.2, 5.2); g.fillStyle = "#ffc83d"; g.fillRect(x_(a) - 1.8, y_(b) - 1.8, 3.6, 3.6); }
+      for (const [, a, b] of fallen.values()) { g.fillStyle = "#ffffff"; g.beginPath(); g.arc(x_(a), y_(b), 2, 0, 7); g.fill(); } }
     if (v.ship) { const [x0, y0, x1, y1, , q] = v.ship, sx = x0 + (x1 - x0) * q, sy = y0 + (y1 - y0) * q; for (const [w, color] of [[4, "#1d2340"], [2.2, "#fff27a"]]) { g.strokeStyle = color; g.lineWidth = w * u; g.setLineDash([6 * u, 4 * u]); g.beginPath(); g.moveTo(x_(x0), y_(y0)); g.lineTo(x_(x1), y_(y1)); g.stroke(); } g.setLineDash([]); g.fillStyle = "#ff8fc0"; g.strokeStyle = "#1d2340"; g.lineWidth = 1.4 * u; g.beginPath(); g.ellipse(x_(sx), y_(sy), 9 * u, 5 * u, Math.atan2(y1 - y0, x1 - x0), 0, 7); g.fill(); g.stroke(); }   // 飛行船の道
     if (nr && Math.hypot(me_[0] - nx, me_[1] - ny) > nr) { g.strokeStyle = "#ffffff"; g.lineWidth = 1.6 * u; g.setLineDash([4 * u, 3 * u]); const d = Math.hypot(me_[0] - nx, me_[1] - ny), q = 1 - nr / d; g.beginPath(); g.moveTo(x_(me_[0]), y_(me_[1])); g.lineTo(x_(me_[0] + (nx - me_[0]) * q), y_(me_[1] + (ny - me_[1]) * q)); g.stroke(); g.setLineDash([]); }   // 次の円への、いちばん近い道
   }

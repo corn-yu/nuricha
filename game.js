@@ -1294,6 +1294,7 @@ function step() {
   tick++; remember();
   if (tick % 2) return;                       // 配信は1秒に15回
   if (fx.some((e) => e[0] === "wipe")) { broadcast({ type: "fx", events: fx.filter((e) => e[0] === "wipe") }); fx = fx.filter((e) => e[0] !== "wipe"); }
+  const news = solo.on && solo.news(); if (news) broadcast({ type: "loot", ...news });
   if (ops.length || wops.length) { broadcast({ type: "paint", ops, ...(wops.length ? { walls: wops } : {}) }); ops = []; wops = []; }
   if (fx.length) { broadcast({ type: "fx", events: fx }); fx = []; }
   broadcast(snapshot());
@@ -1326,6 +1327,7 @@ const runs = (a) => { let s = ""; for (let i = 0; i < a.length;) { let n = i + 1
 function hello(client) {
   client.send(JSON.stringify({ type: "hello", slot: client.slot, stage: Stage.index, mega: SOLO || MEGA, tower: tower.on ? tower.side : 0 }));
   if (!SOLO || stained) client.send(JSON.stringify({ type: "grid", grid: SOLO ? owner.tiles.flatMap((t, i) => t ? [[i, runs(t)]] : []) : letters(owner), walls: SOLO ? inkedWalls() : wallOwner.some((v) => v) ? letters(wallOwner) : "" }));
+  const fell = SOLO && solo.all(); if (fell) client.send(JSON.stringify({ type: "loot", ...fell }));
 }
 
 // 対戦の設定と、立てた人（host）。立てた人がぬけたら、次に長くいる人が代わる

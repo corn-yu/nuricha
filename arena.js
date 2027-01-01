@@ -1297,6 +1297,7 @@ function step() {
   tick++; remember();
   if (tick % 2) return;                       // 配信は1秒に15回
   if (fx.some((e) => e[0] === "wipe")) { broadcast({ type: "fx", events: fx.filter((e) => e[0] === "wipe") }); fx = fx.filter((e) => e[0] !== "wipe"); }
+  const news = solo.on && solo.news(); if (news) broadcast({ type: "loot", ...news });
   if (ops.length || wops.length) { broadcast({ type: "paint", ops, ...(wops.length ? { walls: wops } : {}) }); ops = []; wops = []; }
   if (fx.length) { broadcast({ type: "fx", events: fx }); fx = []; }
   broadcast(snapshot());
@@ -1329,6 +1330,7 @@ const runs = (a) => { let s = ""; for (let i = 0; i < a.length;) { let n = i + 1
 function hello(client) {
   client.send(JSON.stringify({ type: "hello", slot: client.slot, stage: Stage.index, mega: SOLO || MEGA, tower: tower.on ? tower.side : 0 }));
   if (!SOLO || stained) client.send(JSON.stringify({ type: "grid", grid: SOLO ? owner.tiles.flatMap((t, i) => t ? [[i, runs(t)]] : []) : letters(owner), walls: SOLO ? inkedWalls() : wallOwner.some((v) => v) ? letters(wallOwner) : "" }));
+  const fell = SOLO && solo.all(); if (fell) client.send(JSON.stringify({ type: "loot", ...fell }));
 }
 
 // 対戦の設定と、立てた人（host）。立てた人がぬけたら、次に長くいる人が代わる
@@ -2071,7 +2073,7 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
     // 飛行船の道：島の真ん中あたりを通って、海岸から海岸まで
     const a = rand(0, Math.PI * 2), off = rand(-0.22, 0.22) * Math.min(W, H) / 2, mx = W / 2 - Math.sin(a) * off, my = H / 2 + Math.cos(a) * off, reach = (d) => { let k = 0; while (k < W && Stage.shore(mx + Math.cos(a) * d * (k + 200), my + Math.sin(a) * d * (k + 200)) > 900) k += 200; return k; }, back = reach(-1), fore = reach(1);
     const ship = { x0: mx - Math.cos(a) * back, y0: my - Math.sin(a) * back, x1: mx + Math.cos(a) * fore, y1: my + Math.sin(a) * fore, k: 0, time: 24 + slots.length * 0.3, a };
-    Object.assign(s, { on: true }); T = { x: W / 2, y: H / 2, r: R0, step: 0, t: RINGS[0][0], moving: false, from: null, to: null, items: [], open: [], out: 0, people: slots.some(human), got: new Set(), ship };
+    Object.assign(s, { on: true }); T = { x: W / 2, y: H / 2, r: R0, step: 0, t: RINGS[0][0], moving: false, from: null, to: null, items: [], fresh: new Map(), spots: new Map(), gone: [], opened: [], out: 0, people: slots.some(human), got: new Set(), ship };
     next();
     for (const c of slots) Object.assign(c, { x: ship.x0, y: ship.y0, z: SKY, vx: 0, vy: 0, vz: 0, sky: 1, ready: false, plan: null, path: null, upTo: null, onFloor: false, aim: a, b0: { ...c.b }, bare: true, bag: [], hand: 0, weapon: 0, kit: 0, pouch: [], body: [null, null, null, null, null], using: null, safe: 9, fresh: false, back: 0, place: 0, out: false, run: 0 });
     for (const c of slots) tune(c);
@@ -2122,7 +2124,13 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
   }
 
   // ---- 落ちている物。w が 100 からは、武器ではないアイテム（100＋番号）。n＝こ数、at＝武器についている物、hp＝アーマーののこり
-  function put(x, y, z, o) { T.items.push({ id: id++, x, y, z: support(x, y, z + 6), ...o }); if (T.items.length > 170) T.items.splice(Math.max(0, T.items.findIndex((q) => q.w < 100 || q.w > 123)), 1); }
+  // 画面には、変わった分だけを送る（news）。とちゅうから入った人には、全部を送る（all）
+  const spotOf = (x, y) => Math.floor(y / 128) * 4096 + Math.floor(x / 128);   // 落ちている物を、128四方のますに分けておく（拾うとき、近くだけ見ればよい）
+  function put(x, y, z, o) { const q = { id: id++, x, y, z: support(x, y, z + 6), ...o }; T.items.push(q); T.fresh.set(q.id, q); const k = spotOf(x, y); T.spots.has(k) ? T.spots.get(k).push(q) : T.spots.set(k, [q]); }
+  function gone(o) { const i = T.items.indexOf(o); if (i < 0) return; T.items.splice(i, 1); const k = spotOf(o.x, o.y), l = T.spots.get(k); l.splice(l.indexOf(o), 1); if (!l.length) T.spots.delete(k); T.fresh.delete(o.id); T.gone.push(o.id); }
+  const row = (o) => [o.id, Math.round(o.x), Math.round(o.y), Math.round(o.z), o.w, o.w < 100 ? o.kit : o.n || 1];
+  s.news = () => { if (!s.on || !(T.fresh.size || T.gone.length || T.opened.length)) return null; const m = { items: [...T.fresh.values()].map(row), gone: T.gone, open: T.opened }; T.fresh = new Map(); T.gone = []; T.opened = []; return m; };
+  s.all = () => s.on ? { all: 1, items: T.items.map(row), gone: [], open: [...T.got] } : null;
   function toss(c, o) {                                         // 足もとの近くへ落とす
     for (let k = 0; k < 16; k++) { const a = rand(0, 7), r = rand(44, 74), x = c.x + Math.cos(a) * r, y = c.y + Math.sin(a) * r, z = support(x, y, c.z + 6); if (!Stage.outside(x, y, 16) && !inPond(x, y) && !blocked(x, y, z, 14) && Math.abs(z - support(c.x, c.y, c.z + 6)) < 30) return put(x, y, c.z, o); }
     put(clamp(c.x, 40, W - 40), clamp(c.y, 40, H - 40), c.z, o);
@@ -2194,11 +2202,11 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
       else { const n = c.bag.findIndex((g) => Stage.fits(q.k, g.w, c.team) && !(g.at[same(g.at, q.k)] >= q.k)); if (n >= 0) s.gear(c, { op: "on", i, n }); else c.pouch.splice(i, 1); } }
   }
 
-  const take = (c, o) => { T.items = T.items.filter((q) => q !== o); gain(c, o.w, o.kit, o.at); };
+  const take = (c, o) => { gone(o); gain(c, o.w, o.kit, o.at); };
   s.pick = (c, n) => { if (s.on && !c.sky && c.dead <= 0 && c.bag[n] && n !== c.hand && !(c.roll > 0)) { c.using = null; hold(c, n); fx(["hand", who(c)]); } };
   // CPU は、相手との距離に合った武器に持ちかえる
   const choose = (c) => { const foe = c.mind?.foe; if (!foe || c.bag.length < 2) return; const d = dist(c, foe), fit = (q) => Math.abs((Stage.arm(q.w, c.team).range || 150) - d); let best = c.hand; c.bag.forEach((q, n) => { if (fit(q) < fit(c.bag[best]) - 60) best = n; }); s.pick(c, best); };
-  const nearby = (c, r = REACH) => T.items.filter((o) => Math.abs(o.z - c.z) < 50 && Math.abs(o.x - c.x) < r && dist(c, o) < r && !(o.by === c && o.t > 0)).sort((a, b) => dist(c, a) - dist(c, b));
+  const nearby = (c, r = REACH) => [-r, r].flatMap((b) => [-r, r].map((a) => spotOf(c.x + a, c.y + b))).filter((k, i, all) => all.indexOf(k) === i).flatMap((k) => T.spots.get(k) || []).filter((o) => Math.abs(o.z - c.z) < 50 && Math.abs(o.x - c.x) < r && dist(c, o) < r && !(o.by === c && o.t > 0)).sort((a, b) => dist(c, a) - dist(c, b));
   s.swap = (c) => { if (!s.on || c.dead > 0 || c.sky) return; const o = nearby(c).find((q) => q.w < 100); if (o) take(c, o); };
   s.tick = () => {
     if (T.ship) { const q = T.ship; q.k += DT / q.time; if (q.k > 1.12 && !slots.some((c) => c.sky === 1)) T.ship = null; } else ring();
@@ -2206,12 +2214,12 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
     for (const c of slots) {
       if (c.dead > 0 || c.sky) continue;
       for (const b of boxesNear(c.x, c.y, OPEN)) {
-        if (Math.abs(b.z - c.z) > 45) continue; T.open.push(b.no); T.got.add(b.no); c.hp = Math.max(c.hp, Math.min(top(c), c.hp + CURE)); fx(["chest", Math.round(b.x), Math.round(b.y), who(c), Math.round(b.z)]);
+        if (Math.abs(b.z - c.z) > 45) continue; T.opened.push(b.no); T.got.add(b.no); c.hp = Math.max(c.hp, Math.min(top(c), c.hp + CURE)); fx(["chest", Math.round(b.x), Math.round(b.y), who(c), Math.round(b.z)]);
         let [w, kit] = loot(c); for (let k = 0; k < 8 && c.bag.some((q) => q.w === w); k++) [w, kit] = loot(c);
         if (c.bag.length < BAG) gain(c, w, kit); else toss(c, { w, kit, at: [] });
         const up = b.house && b.n ? 0.05 + b.n * 0.05 : 0; for (let n = b.house && b.n === b.house.floors ? 3 : Math.random() < 0.6 ? 2 : 1; n > 0; n--) toss(c, prize(up));   // 建物の上の階ほど、いい物が出やすい。屋上は3つ
       }
-      for (const o of nearby(c)) { if (o.w < 100) { if (c.bag.length < BAG && !has(c, o.w, o.kit)) take(c, o); } else if (room(c, o)) { const left = stow(c, o); if (left > 0) o.n = left; else T.items = T.items.filter((q) => q !== o); } }
+      for (const o of nearby(c)) { if (o.w < 100) { if (c.bag.length < BAG && !has(c, o.w, o.kit)) take(c, o); } else if (room(c, o)) { const left = stow(c, o); if (left <= 0) gone(o); else if (left !== o.n) { o.n = left; T.fresh.set(o.id, o); } } }
       if (c.using) working(c);
       if (!human(c) && (c.swapT = (c.swapT || 0) - DT) < 0) { c.swapT = 1.5; choose(c); if (!c.using && !c.mind?.foe) { const k = top(c) - c.hp > 30 || (armor(c) && armor(c).hp < 30) ? bestCure(c) : 0; if (k) use(c, k); } else if (c.mind?.foe && dist(c, c.mind.foe) < 260) c.using = null; }
       c.out = Math.hypot(c.x - T.x, c.y - T.y) > T.r;
@@ -2267,7 +2275,7 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
   s.risky = (c) => Math.hypot(c.x - T.x, c.y - T.y) > T.r - 30;
   // 画面に送る分。me＝人のバッグ { h: 手に持つ番号, w: [[武器, サブ, [つけた物]]], p: [[番号, こ数, のこり]], b: 体 [番号, のこり], u: 使っている物 }
   const sack = (c) => ({ h: c.hand, w: c.bag.map((q) => [q.w, q.kit, q.at]), p: c.pouch.map((q) => q.hp !== undefined ? [q.k, q.n, Math.round(q.hp)] : [q.k, q.n]), b: c.body.map((q) => q ? [q.k, ...(q.hp !== undefined ? [Math.round(q.hp)] : [])] : 0), ...(c.using ? { u: [c.using.k, +(c.using.t / USES[c.using.k - 50].time).toFixed(2)] } : {}) });
-  s.view = () => T && s.on ? { z: [T.x, T.y, T.r, T.to.x, T.to.y, T.to.r].map(Math.round), t: Math.ceil(Math.min(T.t, 999)), m: T.moving ? 1 : 0, last: T.step === RINGS.length - 1 ? 1 : 0, n: alive().length, bags: Object.fromEntries(slots.map((c, i) => [i, c]).filter(([, c]) => human(c)).map(([i, c]) => [i, sack(c)])), ...(T.ship ? { ship: [T.ship.x0, T.ship.y0, T.ship.x1, T.ship.y1, SKY].map(Math.round).concat(+T.ship.k.toFixed(4), T.ship.time) } : {}), open: T.open, items: T.items.map((o) => [o.id, Math.round(o.x), Math.round(o.y), Math.round(o.z), o.w, o.w < 100 ? o.kit : o.n || 1]) } : null;
+  s.view = () => T && s.on ? { z: [T.x, T.y, T.r, T.to.x, T.to.y, T.to.r].map(Math.round), t: Math.ceil(Math.min(T.t, 999)), m: T.moving ? 1 : 0, last: T.step === RINGS.length - 1 ? 1 : 0, n: alive().length, bags: Object.fromEntries(slots.map((c, i) => [i, c]).filter(([, c]) => human(c)).map(([i, c]) => [i, sack(c)])), ...(T.ship ? { ship: [T.ship.x0, T.ship.y0, T.ship.x1, T.ship.y1, SKY].map(Math.round).concat(+T.ship.k.toFixed(4), T.ship.time) } : {}) } : null;
   return s;
 };
 
