@@ -1,25 +1,66 @@
-// サバイバル：広い島にバラバラにおりて、武器をさがし、最後の1人をめざす。game.js が使う
-// 宝箱（Stage.current.chests）にさわると、武器とサブ武器が出る。たおされた人は、持っていた武器を落とす
+// サバイバル：空からとびおりて、武器とアイテムをさがし、最後の1人をめざす。game.js が使う
+// 全員が飛行船で島を横切り、好きなところで飛びおりる。宝箱にさわると、武器とアイテムが出る。たおされた人は、持ち物を全部落とす
 // もやもや（安全な円の外）にいると、HPがへっていく。円は少しずつ小さくなる
 // [待つ秒, ちぢむ秒, ちぢんだあとの半径（はじめを1とする）, 円の外で1秒にへるHP]。秒は、島のはしから真ん中まで走る時間を1とする（広い島ほど、ゆっくり）
-const PACE = [[0.45, 0.5, 0.62, 1], [0.3, 0.35, 0.36, 2], [0.2, 0.25, 0.18, 5], [0.12, 0.2, 0.07, 10], [0.1, 0.15, 0, 25]];
-const BAG = 5;                                                 // 持てる武器の数
-const REACH = 38, OPEN = 40, CURE = 40;                          // 武器を拾える・宝箱があく・宝箱でもどるHP
+const PACE = [[0.26, 0.45, 0.6, 1], [0.13, 0.3, 0.34, 2], [0.1, 0.2, 0.17, 5], [0.07, 0.15, 0.06, 10], [0.05, 0.1, 0, 25]];
+const BAG = 5, POUCH = 12;                                     // 持てる武器の数・「いろいろ入れ」のわくの数（武器は入らない）
+const REACH = 38, OPEN = 40, CURE = 25;                          // 物を拾える・宝箱があく・宝箱でもどるHP
+const SKY = 5200;                                              // 飛行船の高さ
+const LEVELS = [0.5, 0.8, 0.95, 1];                            // アイテムが Lv1・2・3・最強になる割合（足していった数）
 
-module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond, support, fx, loot, kill, human }) => {
-  const s = { on: false }; let T = null, id = 1;
-  const alive = () => slots.filter((c) => c.dead <= 0), dist = (c, o) => Math.hypot(c.x - o.x, c.y - o.y), R0 = Math.hypot(W, H) / 2, RINGS = PACE.map(([a, b, ...more]) => [Math.round(a * R0 / 185), Math.round(b * R0 / 185), ...more]);
-  const lots = []; let lotsOf = null;                          // 区画ごとの宝箱の番号（広い島で、全部の宝箱を毎回調べないため）
-  const boxesAt = (c) => { if (lotsOf !== Stage.current) { lotsOf = Stage.current; lots.length = 0; for (const p of Stage.current.plots) lots.push(p[4].chests.map((_, i) => p[4].chests.from + i)); } return lots[clamp(Math.floor(c.y / Stage.PLOT), 0, H / Stage.PLOT - 1) * (W / Stage.PLOT) + clamp(Math.floor(c.x / Stage.PLOT), 0, W / Stage.PLOT - 1)]; };
+module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond, support, fx, loot, kill, human, free, paint }) => {
+  const { EXTRAS, USES } = Stage, s = { on: false }; let T = null, id = 1;
+  const alive = () => slots.filter((c) => c.dead <= 0), dist = (c, o) => Math.hypot(c.x - o.x, c.y - o.y), R0 = Math.hypot(W, H) / 2, RINGS = PACE.map(([a, b, ...more]) => [Math.round(a * R0 / 185), Math.round(b * R0 / 185), ...more]), who = (c) => slots.indexOf(c);
+  // 宝箱：番号は、区画の番号 × 8 ＋ 何こ目か。近くの区画の分だけ調べる
+  const P = Stage.PLOT || 832, NX = Math.round(W / P), NY = Math.round(H / P), plotAt = (i, j) => i < 0 || j < 0 || i >= NX || j >= NY ? null : Stage.plotNo(j * NX + i);
+  const boxesNear = (x, y, far) => { const out = []; for (let j = Math.floor((y - far) / P); j <= Math.floor((y + far) / P); j++) for (let i = Math.floor((x - far) / P); i <= Math.floor((x + far) / P); i++) { const b = plotAt(i, j)?.[4]; if (b) b.chests.forEach((q, n) => { const no = b.chests.from + n; if (!T.got.has(no) && Math.hypot(q[0] - x, q[1] - y) <= far) out.push({ x: q[0], y: q[1], z: q[2] ?? ground(q[0], q[1]), no, n, house: b.house }); }); } return out; };
   const clear = (x, y, r = 30) => !Stage.outside(x, y, r) && !blocked(x, y, ground(x, y), r) && !inPond(x, y);
+
   s.begin = () => {
-    const spots = [...Stage.current.spawns]; for (let i = spots.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [spots[i], spots[j]] = [spots[j], spots[i]]; }
-    Object.assign(s, { on: true }); T = { x: W / 2, y: H / 2, r: R0, step: 0, t: RINGS[0][0], moving: false, from: null, to: null, items: [], open: [], boxes: Stage.current.chests.map(([x, y]) => ({ x, y, z: null })), out: 0, people: slots.some(human), got: new Set() };
+    // 飛行船の道：島の真ん中あたりを通って、海岸から海岸まで
+    const a = rand(0, Math.PI * 2), off = rand(-0.22, 0.22) * Math.min(W, H) / 2, mx = W / 2 - Math.sin(a) * off, my = H / 2 + Math.cos(a) * off, reach = (d) => { let k = 0; while (k < W && Stage.shore(mx + Math.cos(a) * d * (k + 200), my + Math.sin(a) * d * (k + 200)) > 900) k += 200; return k; }, back = reach(-1), fore = reach(1);
+    const ship = { x0: mx - Math.cos(a) * back, y0: my - Math.sin(a) * back, x1: mx + Math.cos(a) * fore, y1: my + Math.sin(a) * fore, k: 0, time: 24 + slots.length * 0.3, a };
+    Object.assign(s, { on: true }); T = { x: W / 2, y: H / 2, r: R0, step: 0, t: RINGS[0][0], moving: false, from: null, to: null, items: [], open: [], out: 0, people: slots.some(human), got: new Set(), ship };
     next();
-    slots.forEach((c, i) => { const [x, y] = spots[i % spots.length]; Object.assign(c, { x: x + (i >= spots.length ? 40 : 0), y, aim: Math.atan2(H / 2 - y, W / 2 - x), bare: true, bag: [], hand: 0, weapon: 0, kit: 0, safe: 4, fresh: false, back: 0, place: 0, out: false, run: 0 }); c.z = ground(c.x, c.y); });
+    for (const c of slots) Object.assign(c, { x: ship.x0, y: ship.y0, z: SKY, vx: 0, vy: 0, vz: 0, sky: 1, ready: false, plan: null, path: null, upTo: null, onFloor: false, aim: a, b0: { ...c.b }, bare: true, bag: [], hand: 0, weapon: 0, kit: 0, pouch: [], body: [null, null, null, null, null], using: null, safe: 9, fresh: false, back: 0, place: 0, out: false, run: 0 });
+    for (const c of slots) tune(c);
   };
-  s.stop = () => { s.on = false; T = null; for (const c of slots) { c.bare = c.out = false; c.bag = []; } };
-  // つぎの円は、今の円の中のどこかになる
+  s.stop = () => { s.on = false; T = null; for (const c of slots) { c.bare = c.out = false; c.bag = []; c.pouch = []; c.body = []; c.using = c.path = null; c.sky = 0; } };
+
+  // ---- 空
+  const shipAt = (k = T.ship.k) => [T.ship.x0 + (T.ship.x1 - T.ship.x0) * k, T.ship.y0 + (T.ship.y1 - T.ship.y0) * k];
+  // CPU がおりる所をえらぶ：道から届く所の、宝箱のそば
+  function choosePlan(c) {
+    const { x0, y0, x1, y1, a } = T.ship, long = Math.hypot(x1 - x0, y1 - y0); let best = null, top = -Infinity;
+    for (let n = 0; n < 14; n++) {
+      const k = rand(0.04, 0.96), side = rand(-1, 1) * 7000, x = x0 + (x1 - x0) * k - Math.sin(a) * side, y = y0 + (y1 - y0) * k + Math.cos(a) * side; if (Stage.shore(x, y) < 900) continue;
+      const list = boxesNear(x, y, 1100); if (!list.length) continue; const b = list[Math.random() * list.length | 0], crowd = slots.filter((o) => o !== c && o.plan && Math.hypot(o.plan.x - b.x, o.plan.y - b.y) < 1500).length, v = Math.min(5, list.length) - crowd * 1.6 + rand(0, 3);
+      if (v > top) { top = v; best = { x: b.house ? b.house.x + 150 + rand(-60, 60) : b.x + rand(-30, 30), y: b.house ? b.house.y + 345 : b.y + 24, k: clamp(k - (Math.abs(side) * 0.6 + 2500) / long, 0.03, 0.97) }; }
+    }
+    return best || { x: null, k: rand(0.05, 0.95) };
+  }
+  s.fly = (c, input) => {
+    if (!T) return; c.safe = Math.max(c.safe, 1.5); let dx = 0, dy = 0, dive = 0, go = false;
+    if (input) { c.aim = input.aim; c.pitch = input.pitch; const l = Math.max(1, Math.hypot(input.dx, input.dy)); dx = input.dx / l; dy = input.dy / l; dive = clamp((-(input.tilt || 0) - 0.45) / 0.75, 0, 1); if (!input.jump) c.ready = true; go = input.jump && c.ready; }
+    else {
+      const q = c.plan ||= choosePlan(c); go = T.ship ? T.ship.k >= q.k : true;
+      if (q.x !== null) { const d = Math.hypot(q.x - c.x, q.y - c.y); if (d > 20) { dx = (q.x - c.x) / d; dy = (q.y - c.y) / d; c.aim = Math.atan2(dy, dx); } if (d < 400) { dx *= d / 400; dy *= d / 400; } dive = clamp(1.25 - d / Math.max(200, c.z - ground(c.x, c.y)), 0, 1); }
+    }
+    if (c.sky === 1) {
+      if (T.ship) [c.x, c.y] = shipAt(); c.z = SKY;
+      if (!T.ship || (T.ship.k > 0.015 && go) || T.ship.k >= 1) { const a = T.ship?.a ?? c.aim; Object.assign(c, { sky: 2, vx: Math.cos(a) * 700, vy: Math.sin(a) * 700, vz: -300 }); if (!T.ship) c.safe = 3; fx(["leap", who(c)]); }
+      return;
+    }
+    const low = c.z - support(c.x, c.y, c.z), far = Math.min(1500 - 950 * dive, 200 + low * 1.9), down = -Math.min(560 + 900 * dive, 250 + low * 1.3);   // 地面が近づくと、ふわっとブレーキ
+    c.vx += (dx * far - c.vx) * 0.1; c.vy += (dy * far - c.vy) * 0.1; c.vz += (down - c.vz) * 0.14;
+    const hit = (x, y) => Stage.outside(x, y, 60) || blocked(x, y, c.z, 13);
+    if (blocked(c.x, c.y, c.z, 13)) free(c);
+    if (!hit(c.x + c.vx * DT, c.y)) c.x += c.vx * DT; else c.vx = 0; if (!hit(c.x, c.y + c.vy * DT)) c.y += c.vy * DT; else c.vy = 0;
+    const base = support(c.x, c.y, c.z); c.z += c.vz * DT;
+    if (c.z <= base) { Object.assign(c, { z: base, vx: 0, vy: 0, vz: 0, sky: 0, onFloor: true, safe: 2, jump: false, goal: null, think: 0 }); if (Math.abs(base - ground(c.x, c.y)) < 6) paint(c.x, c.y, 48, c.team, c); fx(["land", Math.round(c.x), Math.round(c.y), Math.round(base), who(c)]); }
+  };
+
+  // ---- 円。つぎの円は、今の円の中のどこかになる
   function next(n = 0) { const k = R0 * RINGS[T.step][2], a = rand(0, 7), q = Math.sqrt(Math.random()) * Math.max(0, T.r - k) * (T.step ? 1 : 0.35); T.to = { x: clamp(T.x + Math.cos(a) * q, 200, W - 200), y: clamp(T.y + Math.sin(a) * q, 200, H - 200), r: k }; if (n < 40 && Stage.shore(T.to.x, T.to.y) < 700) next(n + 1); }   // 円の真ん中が、海にならないように
   function ring() {
     T.t -= DT * (T.people && !alive().some(human) ? 5 : 1);      // 人がみんなやられたら、早送りにして、見ている人を待たせない
@@ -28,27 +69,100 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
     if (!T.moving) { T.moving = true; T.t = RINGS[T.step][1]; T.from = { x: T.x, y: T.y, r: T.r }; fx(["ring", 1]); }
     else { T.moving = false; if (T.step < RINGS.length - 1) { T.step++; T.t = RINGS[T.step][0]; next(); fx(["ring", 0]); } else T.t = 1e9; }
   }
-  const put = (x, y, w, kit) => { T.items.push({ id: id++, x, y, z: support(x, y, 999), w, kit }); if (T.items.length > 110) T.items.shift(); };
-  function toss(c, w, kit) {                                    // 足もとの近くへ落とす
-    for (let k = 0; k < 14; k++) { const a = rand(0, 7), r = rand(30, 60), x = c.x + Math.cos(a) * r, y = c.y + Math.sin(a) * r; if (clear(x, y, 16) && Math.abs(ground(x, y) - ground(c.x, c.y)) < 30) return put(x, y, w, kit); }
-    put(clamp(c.x, 40, W - 40), clamp(c.y, 40, H - 40), w, kit);
+
+  // ---- 落ちている物。w が 100 からは、武器ではないアイテム（100＋番号）。n＝こ数、at＝武器についている物、hp＝アーマーののこり
+  function put(x, y, z, o) { T.items.push({ id: id++, x, y, z: support(x, y, z + 6), ...o }); if (T.items.length > 170) T.items.splice(Math.max(0, T.items.findIndex((q) => q.w < 100 || q.w > 123)), 1); }
+  function toss(c, o) {                                         // 足もとの近くへ落とす
+    for (let k = 0; k < 16; k++) { const a = rand(0, 7), r = rand(44, 74), x = c.x + Math.cos(a) * r, y = c.y + Math.sin(a) * r, z = support(x, y, c.z + 6); if (!Stage.outside(x, y, 16) && !inPond(x, y) && !blocked(x, y, z, 14) && Math.abs(z - support(c.x, c.y, c.z + 6)) < 30) return put(x, y, c.z, o); }
+    put(clamp(c.x, 40, W - 40), clamp(c.y, 40, H - 40), c.z, o);
   }
-  const hold = (c, n) => { c.hand = n; Object.assign(c, { bare: false, weapon: c.bag[n].w, kit: c.bag[n].kit, held: false, charge: 0, cool: 0.25 }); };   // もちものの n 番目を、手に持つ
+  // アイテムのくじ：武器につける物・体につける物・アーマー・使うアイテム
+  const level = (up) => { const r = Math.min(0.999, Math.random() + up); return LEVELS.findIndex((q) => r < q); };
+  function prize(up = 0) {
+    const r = Math.random(); if (r < 0.36) return { w: 100 + (Math.random() * 6 | 0) * 4 + level(up), n: 1 }; if (r < 0.56) return { w: 100 + (6 + (Math.random() * 4 | 0)) * 4 + level(up), n: 1 };
+    if (r < 0.68) { const v = level(up); return { w: 140 + v, n: 1, hp: EXTRAS[10].armor[v] }; }
+    let q = Math.random() * USES.reduce((a, u) => a + u.odds, 0), k = 0; while ((q -= USES[k].odds) > 0) k++; return { w: 150 + k, n: k ? 1 : 2 };
+  }
+
+  // ---- 武器スロット
+  const gun = (c) => c.bag[c.hand], armor = (c) => c.body?.[4];
+  // 武器と体についている物の効き目を合わせる
+  function tune(c) {
+    const was = c.b.hp, b = { ...(c.b0 || c.b) }; for (const q of [...(c.bare ? [] : gun(c)?.at || []), ...(c.body || []).filter(Boolean).map((o) => o.k)]) { const up = EXTRAS[q >> 2].lv[q % 4]; for (const k in up) b[k] = (b[k] ?? 1) * up[k]; }
+    c.b = b; if (b.hp !== was) c.hp = Math.min(c.hp * b.hp / was, 400);
+  }
+  const hold = (c, n) => { c.hand = n; Object.assign(c, { bare: false, weapon: c.bag[n].w, kit: c.bag[n].kit, held: false, charge: 0, cool: 0.25 }); tune(c); };   // n 番目を、手に持つ
   const has = (c, w, kit) => c.bag.some((q) => q.w === w && q.kit === kit);
-  // ひろう。あきがあれば、もちものに入る。いっぱいなら、今持っている武器と取りかえる
-  function gain(c, w, kit) { if (c.bag.length < BAG) { c.bag.push({ w, kit }); if (c.bare) { hold(c, 0); c.tea = Math.max(c.tea, 60); } } else { const q = c.bag[c.hand]; put(c.x, c.y, q.w, q.kit); c.bag[c.hand] = { w, kit }; hold(c, c.hand); } fx(["arm", slots.indexOf(c), w, kit]); }
-  function take(c, o) { T.items = T.items.filter((q) => q !== o); gain(c, o.w, o.kit); }
-  s.pick = (c, n) => { if (s.on && c.dead <= 0 && c.bag[n] && n !== c.hand && !(c.roll > 0)) { hold(c, n); fx(["hand", slots.indexOf(c)]); } };
+  function gain(c, w, kit, at = []) {                            // あきがあれば入る。いっぱいなら、今持っている武器と取りかえる
+    if (c.bag.length < BAG) { c.bag.push({ w, kit, at }); if (c.bare) { hold(c, 0); c.tea = Math.max(c.tea, 60); } } else { const q = gun(c); toss(c, { ...q }); c.bag[c.hand] = { w, kit, at }; hold(c, c.hand); }
+    fx(["arm", who(c), w, kit]); if (!human(c)) dress(c);
+  }
+  // ---- いろいろ入れ。中身は { k: 番号, n: こ数, hp }。武器は入らない
+  function stow(c, o) {
+    const k = o.w - 100, most = k >= 50 ? USES[k - 50].stack : 1; let n = o.n || 1;
+    for (const q of c.pouch) if (most > 1 && q.k === k && q.n < most) { const m = Math.min(n, most - q.n); q.n += m; n -= m; }
+    while (n > 0 && c.pouch.length < POUCH) { const m = Math.min(n, most); c.pouch.push({ k, n: m, ...(o.hp !== undefined ? { hp: o.hp } : {}) }); n -= m; }
+    const got = (o.n || 1) - n; if (got) { fx(["item", who(c), k]); if (!human(c)) dress(c); } return n;
+  }
+  const room = (c, o) => c.pouch.length < POUCH || (o.w >= 150 && c.pouch.some((q) => q.k === o.w - 100 && q.n < USES[q.k - 50].stack));
+  const same = (list, k) => list.findIndex((q) => q >> 2 === k >> 2);
+  // バッグの操作（画面から）。on＝いろいろ入れの i 番目を、武器 n か体につける / off＝はずす / toss＝すてる / use＝使う / swap＝武器のならびかえ
+  s.gear = (c, m) => {
+    if (!s.on || c.dead > 0 || c.sky) return; const whole = (v, top) => Number.isInteger(v) && v >= 0 && v < top, q = whole(m.i, c.pouch.length) ? c.pouch[m.i] : null; if (q && m.k !== undefined && q.k !== m.k) return;   // 見ている間に中身が変わっていたら、何もしない
+    if (m.op === "on" && q) {
+      if (q.k >= 50) return; if (q.k >= 24) { const n = (q.k >> 2) - 6, old = c.body[n]; c.body[n] = { k: q.k, hp: q.hp }; old ? c.pouch[m.i] = { k: old.k, n: 1, hp: old.hp } : c.pouch.splice(m.i, 1); }
+      else { const g = whole(m.n, c.bag.length) ? c.bag[m.n] : null; if (!g || !Stage.fits(q.k, g.w, c.team)) return; const at = same(g.at, q.k); if (at >= 0) { const old = g.at[at]; g.at[at] = q.k; c.pouch[m.i] = { k: old, n: 1 }; } else { g.at.push(q.k); c.pouch.splice(m.i, 1); } }
+      tune(c); fx(["wear", who(c), q.k]);
+    } else if (m.op === "off") {
+      const g = whole(m.n, c.bag.length) ? c.bag[m.n] : null, at = g ? g.at.indexOf(m.k) : -1, n = whole(m.b, 5) ? c.body[m.b] : null; if (at < 0 && !n) return;
+      const o = n ? { k: n.k, n: 1, hp: n.hp } : { k: m.k, n: 1 }; if (c.pouch.length < POUCH) c.pouch.push(o); else toss(c, { w: 100 + o.k, n: 1, hp: o.hp }); n ? c.body[m.b] = null : g.at.splice(at, 1); tune(c);
+    } else if (m.op === "toss") {
+      if (q) { c.pouch.splice(m.i, 1); toss(c, { w: 100 + q.k, n: q.n, hp: q.hp, by: c, t: 3 }); }
+      else if (whole(m.n, c.bag.length)) { const [g] = c.bag.splice(m.n, 1); toss(c, { ...g, by: c, t: 3 }); if (!c.bag.length) { c.bare = true; c.hand = 0; c.charge = 0; c.held = false; tune(c); } else hold(c, m.n < c.hand ? c.hand - 1 : Math.min(c.hand, c.bag.length - 1)); }
+    } else if (m.op === "swap" && whole(m.n, c.bag.length) && whole(m.to, c.bag.length)) { const mine = gun(c);[c.bag[m.n], c.bag[m.to]] = [c.bag[m.to], c.bag[m.n]]; c.hand = c.bag.indexOf(mine); }
+    else if (m.op === "use" && q) use(c, q.k);
+    else if (m.op === "heal") { const k = bestCure(c); if (k) use(c, k); }
+    else if (m.op === "stop") c.using = null;
+  };
+  // ---- 使うアイテム。使い終わったときに1つへる
+  const top = (c) => 100 * c.b.hp, worth = (c, u) => (u.hp && c.hp < top(c) - 1) || (u.armor && armor(c) && armor(c).hp < EXTRAS[10].armor[armor(c).k % 4]) || (u.tea && (c.tea < 99 || !(c.fizz > 0)));
+  function bestCure(c) { const lost = top(c) - c.hp, got = (k) => c.pouch.some((q) => q.k === k), list = lost > 60 ? [51, 50] : lost > 8 ? [50, 51] : []; return [...list, 53].find((k) => got(k) && worth(c, USES[k - 50])); }
+  function use(c, k) { if (k < 50 || c.using || c.roll > 0 || !c.pouch.some((q) => q.k === k)) return; if (!worth(c, USES[k - 50])) { fx(["full", who(c), k]); return; } c.using = { k, t: 0 }; c.charge = 0; }
+  function working(c) {
+    const u = USES[c.using.k - 50], i = c.pouch.findIndex((q) => q.k === c.using.k); if (i < 0) { c.using = null; return; } if ((c.using.t += DT) < u.time) return;
+    if (--c.pouch[i].n <= 0) c.pouch.splice(i, 1); if (u.hp) c.hp = Math.max(c.hp, Math.min(top(c), c.hp + u.hp)); if (u.tea) { c.tea = 100; c.fizz = u.fizz; } if (u.armor && armor(c)) armor(c).hp = Math.min(EXTRAS[10].armor[armor(c).k % 4], armor(c).hp + u.armor);
+    fx(["used", who(c), c.using.k]); c.using = null;
+  }
+  // アーマー：先にへって、のこりのダメージを返す
+  s.shield = (c, n) => { const a = s.on && armor(c); if (!a || !(a.hp > 0)) return n; const m = Math.min(a.hp, n); a.hp -= m; if (a.hp <= 0) fx(["crack", who(c)]); return n - m; };
+  s.armor = (c) => s.on && armor(c) ? armor(c).hp : 0;
+  // CPU：よい物を自分でつける
+  function dress(c) {
+    for (let i = c.pouch.length - 1; i >= 0; i--) { const q = c.pouch[i]; if (!q || q.k >= 50) continue;
+      if (q.k >= 24) { const old = c.body[(q.k >> 2) - 6]; if (!old || old.k < q.k || (q.k >= 40 && old.hp < q.hp)) s.gear(c, { op: "on", i }); else c.pouch.splice(i, 1); }
+      else { const n = c.bag.findIndex((g) => Stage.fits(q.k, g.w, c.team) && !(g.at[same(g.at, q.k)] >= q.k)); if (n >= 0) s.gear(c, { op: "on", i, n }); else c.pouch.splice(i, 1); } }
+  }
+
+  const take = (c, o) => { T.items = T.items.filter((q) => q !== o); gain(c, o.w, o.kit, o.at); };
+  s.pick = (c, n) => { if (s.on && !c.sky && c.dead <= 0 && c.bag[n] && n !== c.hand && !(c.roll > 0)) { c.using = null; hold(c, n); fx(["hand", who(c)]); } };
   // CPU は、相手との距離に合った武器に持ちかえる
   const choose = (c) => { const foe = c.mind?.foe; if (!foe || c.bag.length < 2) return; const d = dist(c, foe), fit = (q) => Math.abs((Stage.arm(q.w, c.team).range || 150) - d); let best = c.hand; c.bag.forEach((q, n) => { if (fit(q) < fit(c.bag[best]) - 60) best = n; }); s.pick(c, best); };
-  const nearest = (c) => { let best = null, top = REACH; for (const o of T.items) if (Math.abs(o.z - c.z) < 50) { const d = dist(c, o); if (d < top) { top = d; best = o; } } return best; };
-  s.swap = (c) => { if (!s.on || c.dead > 0) return; const o = nearest(c); if (o) take(c, o); };
+  const nearby = (c, r = REACH) => T.items.filter((o) => Math.abs(o.z - c.z) < 50 && Math.abs(o.x - c.x) < r && dist(c, o) < r && !(o.by === c && o.t > 0)).sort((a, b) => dist(c, a) - dist(c, b));
+  s.swap = (c) => { if (!s.on || c.dead > 0 || c.sky) return; const o = nearby(c).find((q) => q.w < 100); if (o) take(c, o); };
   s.tick = () => {
-    ring();
+    if (T.ship) { const q = T.ship; q.k += DT / q.time; if (q.k > 1.12 && !slots.some((c) => c.sky === 1)) T.ship = null; } else ring();
+    for (const o of T.items) if (o.t > 0) o.t -= DT;
     for (const c of slots) {
-      if (c.dead > 0) continue;
-      boxesAt(c).forEach((i) => { const b = T.boxes[i]; if (T.got.has(i) || dist(c, b) > OPEN) return; b.z ??= support(b.x, b.y, 999); if ( Math.abs(b.z - c.z) > 45 || dist(c, b) > OPEN) return; T.open.push(i); T.got.add(i); c.hp = Math.min(100 * c.b.hp, c.hp + CURE); let [w, kit] = loot(c); for (let k = 0; k < 8 && c.bag.some((q) => q.w === w); k++) [w, kit] = loot(c); fx(["chest", Math.round(b.x), Math.round(b.y), slots.indexOf(c)]); if (c.bag.length < BAG) gain(c, w, kit); else toss(c, w, kit); });
-      if (c.bag.length < BAG) { const o = nearest(c); if (o && !has(c, o.w, o.kit)) take(c, o); } if (!human(c) && (c.swapT = (c.swapT || 0) - DT) < 0) { c.swapT = 1.5; choose(c); }
+      if (c.dead > 0 || c.sky) continue;
+      for (const b of boxesNear(c.x, c.y, OPEN)) {
+        if (Math.abs(b.z - c.z) > 45) continue; T.open.push(b.no); T.got.add(b.no); c.hp = Math.max(c.hp, Math.min(top(c), c.hp + CURE)); fx(["chest", Math.round(b.x), Math.round(b.y), who(c), Math.round(b.z)]);
+        let [w, kit] = loot(c); for (let k = 0; k < 8 && c.bag.some((q) => q.w === w); k++) [w, kit] = loot(c);
+        if (c.bag.length < BAG) gain(c, w, kit); else toss(c, { w, kit, at: [] });
+        const up = b.house && b.n ? 0.05 + b.n * 0.05 : 0; for (let n = b.house && b.n === b.house.floors ? 3 : Math.random() < 0.6 ? 2 : 1; n > 0; n--) toss(c, prize(up));   // 建物の上の階ほど、いい物が出やすい。屋上は3つ
+      }
+      for (const o of nearby(c)) { if (o.w < 100) { if (c.bag.length < BAG && !has(c, o.w, o.kit)) take(c, o); } else if (room(c, o)) { const left = stow(c, o); if (left > 0) o.n = left; else T.items = T.items.filter((q) => q !== o); } }
+      if (c.using) working(c);
+      if (!human(c) && (c.swapT = (c.swapT || 0) - DT) < 0) { c.swapT = 1.5; choose(c); if (!c.using && !c.mind?.foe) { const k = top(c) - c.hp > 30 || (armor(c) && armor(c).hp < 30) ? bestCure(c) : 0; if (k) use(c, k); } else if (c.mind?.foe && dist(c, c.mind.foe) < 260) c.using = null; }
       c.out = Math.hypot(c.x - T.x, c.y - T.y) > T.r;
       if (c.out && c.safe <= 0) { c.hp -= RINGS[T.step][3] * DT; if (c.hp <= 0) kill(c); }
     }
@@ -56,32 +170,52 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
     if (T.people && !slots.some(human)) { if ((T.out += DT) > 6) return true; } else T.out = 0;   // 見ている人もいなくなったら、終わる
     return false;
   };
-  s.down = (c) => { if (!s.on) return; c.place = alive().length + 1; for (const q of c.bag) toss(c, q.w, q.kit); c.bag = []; c.bare = true; };
+  s.down = (c) => {
+    if (!s.on) return; c.place = alive().length + 1; for (const q of c.bag) toss(c, q); for (const q of c.pouch) toss(c, { w: 100 + q.k, n: q.n, hp: q.hp }); for (const q of c.body) if (q && !(q.k >= 40 && !(q.hp > 0))) toss(c, { w: 100 + q.k, n: 1, hp: q.hp });
+    c.bag = []; c.pouch = []; c.body = [null, null, null, null, null]; c.using = c.path = null; c.bare = true; c.sky = 0;
+  };
   // 順位。生きている人は1位（人がいなくなって終わった時は、たおした数の多い順）。[枠, 順位, たおした数, 名前]
   s.result = (nameOf) => {
     const left = alive().sort((a, b) => b.did.ko - a.did.ko || b.hp - a.hp); left.forEach((c, i) => { c.place = i + 1; });
-    return [...slots].sort((a, b) => a.place - b.place || b.did.ko - a.did.ko).map((c) => [slots.indexOf(c), c.place, c.did.ko, nameOf(c)]);
+    return [...slots].sort((a, b) => a.place - b.place || b.did.ko - a.did.ko).map((c) => [who(c), c.place, c.did.ko, nameOf(c)]);
   };
-  // CPU の行き先。[x, y]
+
+  // ---- CPU の行き先。[x, y]
   s.errand = (c) => {
+    c.upTo = null;
     const to = T.moving || T.t < 12 + (Math.hypot(c.x - T.to.x, c.y - T.to.y) - T.to.r) / 130 ? T.to : T, safe = (o, k = 0.92) => Math.hypot(o.x - to.x, o.y - to.y) < Math.max(40, to.r * k);
+    const seek = (b) => { if (!b.house || b.w !== undefined) return [b.x, b.y]; c.upTo = b; return Stage.houseWay(b.house, b.n)[0]; };   // 建物の中の宝箱は、まず入り口へ
     if (c.bare) {                                               // まず武器。安全な所の、近い宝箱か落ちている武器
-      let best = null, top = Infinity;
-      T.boxes.forEach((b, i) => { if (T.got.has(i) || !safe(b, 1)) return; const d = dist(c, b) * (1 + (slots.indexOf(c) * 7 + i * 13) % 10 * 0.06); if (d < top) { top = d; best = b; } });
-      for (const o of T.items) if (safe(o, 1) && dist(c, o) < top) { top = dist(c, o); best = o; }
-      if (best) return [best.x, best.y];
+      for (const far of [900, 2000, 3600]) {
+        const list = [...boxesNear(c.x, c.y, far), ...T.items.filter((o) => o.w < 100 && dist(c, o) < far)].filter((o) => safe(o, 1)); if (!list.length) continue;
+        const cost = (b) => dist(c, b) * (1 + (who(c) * 7 + (b.no || 0) * 13) % 10 * 0.06) + (b.house ? b.n * 350 : 0); return seek(list.reduce((a, b) => cost(b) < cost(a) ? b : a));
+      }
     }
     if (!safe(c)) { for (let k = 0; k < 20; k++) { const a = Math.atan2(c.y - to.y, c.x - to.x) + rand(-0.7, 0.7), r = to.r * rand(0.2, 0.8), x = to.x + Math.cos(a) * r, y = to.y + Math.sin(a) * r; if (clear(x, y)) return [x, y]; } }
-    const left = alive();
-    if (T.step < 2 && Math.random() < 0.6) {                    // はじめのうちは、近くの建物をまわって、宝箱をさがす
-      const b = T.boxes.filter((b, i) => dist(c, b) < 1300 && !T.got.has(i) && safe(b)).sort((a, b) => dist(c, a) - dist(c, b))[Math.random() * 3 | 0]; if (b) return [b.x, b.y];
+    if (T.step < 2 && Math.random() < 0.7) {                    // はじめのうちは、近くの建物をまわって、宝箱をさがす
+      const list = boxesNear(c.x, c.y, 1600).filter((b) => safe(b)).sort((a, b) => dist(c, a) + (a.house ? a.n * 250 : 0) - dist(c, b) - (b.house ? b.n * 250 : 0)), b = list[Math.random() * 3 | 0]; if (b) return seek(b);
     }
-    const near_ = Math.random() < [0.05, 0.12, 0.35, 0.8, 1][T.step] ? left.filter((o) => o !== c && safe(o, 1)).sort((a, b) => dist(c, a) - dist(c, b))[0] : null;
+    const left = alive(), near_ = Math.random() < [0.08, 0.2, 0.45, 0.85, 1][T.step] ? left.filter((o) => o !== c && !o.sky && safe(o, 1)).sort((a, b) => dist(c, a) - dist(c, b))[0] : null;
     if (near_ && !c.bare) return [near_.x, near_.y];              // 相手をさがしに行く
-    for (let k = 0; k < 30; k++) { const x = clamp(c.x + rand(-550, 550), 60, W - 60), y = clamp(c.y + rand(-550, 550), 60, H - 60); if (safe({ x, y }) && clear(x, y)) return [x, y]; }
+    for (let k = 0; k < 30; k++) { const x = clamp(c.x + rand(-700, 700), 60, W - 60), y = clamp(c.y + rand(-700, 700), 60, H - 60); if (safe({ x, y }) && clear(x, y)) return [x, y]; }
     return [to.x, to.y];
   };
+  // 建物の中では、決まった道を歩く。[横, 縦, とぶか] を返す
+  s.walk = (c) => {
+    if (c.sky || c.air || c.roll > 0) return null; const b = Stage.indoors(c.x, c.y);
+    if (!c.path) {
+      const door = c.upTo && Stage.houseWay(c.upTo.house, c.upTo.n); if (door && !T.got.has(c.upTo.no) && Math.hypot(door[0][0] - c.x, door[0][1] - c.y) < 60 && c.z < 30) { c.path = door; c.pathT = 6 + c.upTo.n * 9; c.upTo = null; }
+      else if (b && c.z > 60 && c.onFloor && b.slabs.some((q) => Math.abs(q[4] - c.z) < 12)) { c.path = Stage.houseExit(b.house, c.z); c.pathT = 7; }   // 上の階にいる：窓から外へ
+      else return null;
+    }
+    if ((c.pathT -= DT) < 0) { c.path = null; c.think = 0; return null; }
+    while (c.path.length && Math.hypot(c.path[0][0] - c.x, c.path[0][1] - c.y) < (c.path[0][2] ? 20 : 11)) c.path.shift();
+    if (!c.path.length) { c.path = null; c.think = 0; return null; }
+    const [x, y, hop] = c.path[0], d = Math.hypot(x - c.x, y - c.y) || 1; return [(x - c.x) / d, (y - c.y) / d, hop && c.onFloor && c.z > 20];
+  };
   s.risky = (c) => Math.hypot(c.x - T.x, c.y - T.y) > T.r - 30;
-  s.view = () => T && s.on ? { z: [T.x, T.y, T.r, T.to.x, T.to.y, T.to.r].map(Math.round), t: Math.ceil(Math.min(T.t, 999)), m: T.moving ? 1 : 0, last: T.step === RINGS.length - 1 ? 1 : 0, n: alive().length, bags: Object.fromEntries(slots.map((c, i) => [i, c]).filter(([, c]) => human(c) && c.bag.length).map(([i, c]) => [i, [c.hand, ...c.bag.map((q) => [q.w, q.kit])]])), open: T.open, items: T.items.map((o) => [o.id, Math.round(o.x), Math.round(o.y), Math.round(o.z), o.w, o.kit]) } : null;
+  // 画面に送る分。me＝人のバッグ { h: 手に持つ番号, w: [[武器, サブ, [つけた物]]], p: [[番号, こ数, のこり]], b: 体 [番号, のこり], u: 使っている物 }
+  const sack = (c) => ({ h: c.hand, w: c.bag.map((q) => [q.w, q.kit, q.at]), p: c.pouch.map((q) => q.hp !== undefined ? [q.k, q.n, Math.round(q.hp)] : [q.k, q.n]), b: c.body.map((q) => q ? [q.k, ...(q.hp !== undefined ? [Math.round(q.hp)] : [])] : 0), ...(c.using ? { u: [c.using.k, +(c.using.t / USES[c.using.k - 50].time).toFixed(2)] } : {}) });
+  s.view = () => T && s.on ? { z: [T.x, T.y, T.r, T.to.x, T.to.y, T.to.r].map(Math.round), t: Math.ceil(Math.min(T.t, 999)), m: T.moving ? 1 : 0, last: T.step === RINGS.length - 1 ? 1 : 0, n: alive().length, bags: Object.fromEntries(slots.map((c, i) => [i, c]).filter(([, c]) => human(c)).map(([i, c]) => [i, sack(c)])), ...(T.ship ? { ship: [T.ship.x0, T.ship.y0, T.ship.x1, T.ship.y1, SKY].map(Math.round).concat(+T.ship.k.toFixed(4), T.ship.time) } : {}), open: T.open, items: T.items.map((o) => [o.id, Math.round(o.x), Math.round(o.y), Math.round(o.z), o.w, o.w < 100 ? o.kit : o.n || 1]) } : null;
   return s;
 };
