@@ -16,7 +16,7 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
   x.begin = (t) => {
     T = t; Object.assign(x, { cars: [], lord: null, marks: [], charms: [], top: -1 }); crownT = 0; x.notes = []; told = new Map(); for (const c of slots) Object.assign(c, { ride: null, order: null, pingT: 0, bellT: 0, wantCar: null, carRest: 0 });
     for (let n = Math.round(slots.length / CAR.every) + 1; n > 0; n--) for (let k = 0; k < 60; k++) {
-      const a = rand(0, 7), r = Math.sqrt(Math.random()) * Math.min(W, H) * 0.42, u = Math.round(W / 2 + Math.cos(a) * r), v = Math.round(H / 2 + Math.sin(a) * r); if (Stage.shore(u, v) < 500 || !clear(u, v, 90) || Stage.indoors(u, v) || Stage.gustAt(u, v) || x.cars.some((o) => Math.hypot(o.x - u, o.y - v) < 2500)) continue;
+      const a = rand(0, 7), r = Math.sqrt(Math.random()) * T.r * 0.9, u = Math.round(T.x + Math.cos(a) * r), v = Math.round(T.y + Math.sin(a) * r); if (Stage.shore(u, v) < 500 || !clear(u, v, 90) || Stage.indoors(u, v) || Stage.gustAt(u, v) || x.cars.some((o) => Math.hypot(o.x - u, o.y - v) < Math.min(2500, T.r * 0.25))) continue;
       x.cars.push({ thing: "car", id: id++, x: u, y: v, z: ground(u, v), vx: 0, vy: 0, vz: 0, aim: rand(-3, 3), hp: CAR.hp, team: 0, big: 34, crew: [null, null, null], want: [0, 0], paintT: 0, dead: 0, safe: 0, ran: 0, lit: 0, roll: 0, dive: false }); break;
     }
     crowd();

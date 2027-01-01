@@ -199,7 +199,7 @@ function ratio() {
   return [n[1] / total * 100, n[2] / total * 100];
 }
 // 試合のがんばりに応じてポイントを配る。同じ人が2つの画面で入っていても1回だけ
-const PAY = { paint: 40, ko: 10, win: 60, dango: 8, ride: 1.5, star: 150, more: 80 };   // 何升で1ポイント、1人たおすごと、勝ったとき、おだんご1こ、みこしに1秒、表彰（大きい2つ / ほか）
+const PAY = { paint: 40, ko: 10, win: 60, dango: 8, ride: 1.5, star: 150, more: 80, solo: { ko: 60, first: 200, place: 90 } };   // solo＝サバイバル：1人たおすごと・1位・2位からの順位（たおすほど得）。ほかは 何升で1ポイント、1人たおすごと、勝ったとき、おだんご1こ、みこしに1秒、表彰（大きい2つ / ほか）
 // 今日のお題と記録。1つの試合で1回だけ
 function note(p, c, paint, win) { return Up.tally(p.profile, c.did, { win, paint, solo: SOLO || 0, place: c.place, half: SOLO > 0 && c.place <= Math.ceil(SOLO / (solo.duo || 1)) / 2 }); }
 // サバイバルで、やられたあと終わる前にぬけた人の分
@@ -209,13 +209,13 @@ function reward() {
   for (const c of slots) {
     const p = c.player && clients.get(c.player);
     if (!p || !p.profile || paid.has(p.profile)) continue;
-    const paint = Math.floor(c.did.paint / PAY.paint), ko = c.did.ko * PAY.ko;
+    const paint = Math.floor(c.did.paint / PAY.paint), ko = c.did.ko * (SOLO ? PAY.solo.ko : PAY.ko);
     const carried = (c.did.dango || 0) * PAY.dango, ride = Math.round((c.did.ride || 0) * PAY.ride), best = result[3] || (result[0] === result[1] ? 0 : result[0] > result[1] ? 1 : 2);
     const win = paint + ko + carried > 0 && best === c.team ? PAY.win : 0;   // 何もしなければ 0
     const mine = (l, from) => !!l && l.slice(from).some((w) => w[0] === slots.indexOf(c)), star = !stars || paint + ko + carried + ride <= 0 ? 0   // 表彰された分。何もしていない人にはなし
       : (mine(stars.paint, 2) + mine(stars.ko, 2)) * PAY.star + (stars.more || []).filter((l) => mine(l, 3)).length * PAY.more;
     if (SOLO) {                                                // サバイバル：残った順位が高いほど多い
-      const place = Math.round((c.place === 1 ? 300 : 160 * (1 - (c.place - 1) / Math.ceil(SOLO / (solo.duo || 1)))) * (0.5 + SOLO / 40)), used = paint + ko > 0; paid.add(p.profile); const quest = used && !store.noPay ? note(p, c, paint, c.place === 1) : null; if (used && !store.noPay) { p.profile.points += paint + ko + place; save(p); }
+      const place = Math.round((c.place === 1 ? PAY.solo.first : PAY.solo.place * (1 - (c.place - 1) / Math.ceil(SOLO / (solo.duo || 1)))) * (0.5 + SOLO / 40)), used = paint + ko > 0; paid.add(p.profile); const quest = used && !store.noPay ? note(p, c, paint, c.place === 1) : null; if (used && !store.noPay) { p.profile.points += paint + ko + place; save(p); }
       p.send(JSON.stringify({ type: "reward", paint, ko, win: 0, place: used ? place : 0, rank: c.place, quest })); tell(p); continue;
     }
     paid.add(p.profile); if (!store.noPay) p.profile.points += paint + ko + win + carried + ride + star;
