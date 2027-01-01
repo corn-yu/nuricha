@@ -10,7 +10,7 @@
 // mega＝メガバトル用の、広さ3倍のステージ
 // kind＝false ふつう / true メガバトル / 10・20・30・40 その人数のサバイバル
 const build = (kind) => {
-  const LANDMARKS = ["clock", "windmill", "yagura", "rocket"], CELLS = { 10: [7, 6], 20: [9, 8], 30: [11, 9], 40: [12, 11] }, PLOT = 624;
+  const CELLS = { 10: [32, 30], 20: [45, 41], 30: [55, 50], 40: [63, 58] }, PLOT = 832;
   const solo = kind > 1 ? kind : 0, mega = kind === true, [NX, NY] = CELLS[solo] || [];
   const W = solo ? NX * PLOT : mega ? 5408 : 3120, H = solo ? NY * PLOT : mega ? 3640 : 2080, WALL_H = 45, PAD = 34;
   // 下の表は、もとの広さ（2080×1352）で書いてある。対戦のステージは BIG 倍に広げ、塔の広間は大きさを変えずに真ん中へ置く
@@ -187,41 +187,52 @@ const build = (kind) => {
   // ---------- サバイバルの島 ----------
   // 624 四方の区画をならべて作る。区画ごとに、建物の組み合わせ（PLOTS）を1つえらぶ。くじ（種）が同じなら、サーバーと画面で同じ島になる
   // PLOTS の数字は、区画の中の場所（0〜494）。chests＝宝箱
-  const PLOTS = {
-    house: { walls: [[60, 90, 360, 20, 110, "room"], [60, 370, 130, 20, 110, "room"], [290, 370, 130, 20, 110, "room"], [60, 110, 20, 90, 110, "room"], [60, 290, 20, 80, 110, "room"], [400, 110, 20, 260, 110, "room"], [230, 110, 20, 110, 110, "room"], [110, 160, 50, 40], [310, 170, 50, 44]], chests: [[130, 320], [330, 290]] },
-    shops: { walls: [[50, 60, 180, 100, 130, "shop"], [265, 60, 180, 100, 130, "shop"], [80, 310, 150, 80, 95, "stall"], [310, 320, 90, 90, 105, "kiosk"], [60, 215, 90, 40]], chests: [[250, 215], [430, 450]] },
-    farm: { walls: [[40, 60, 300, 56, 120, "corn"], [40, 190, 300, 56, 120, "corn"], [40, 320, 230, 56, 120, "corn"], [345, 330, 130, 130, 150, "barn"], [395, 60, 80, 80, 230, "silo"], [60, 420, 80, 50]], chests: [[190, 153], [180, 283]] },
-    yard: { walls: [[50, 50, 200, 84, 85, "container"], [50, 134, 200, 84, 170, "container"], [340, 50, 84, 200, 85, "container"], [280, 340, 180, 84, 170, "container"], [60, 320, 84, 140, 85, "container"], [190, 300, 50, 50]], chests: [[290, 180], [210, 430]] },
-    lodge: { walls: [[140, 120, 210, 150, 130, "lodge"], [50, 60, 46, 46, 210, "pine"], [410, 60, 46, 46, 210, "pine"], [60, 390, 46, 46, 210, "pine"], [400, 330, 46, 46, 210, "pine"], [190, 390, 90, 40]], chests: [[245, 320], [90, 250]] },
-    shrine: { walls: [[165, 110, 160, 90, 150, "hall"], [35, 40, 50, 50, 240, "tree"], [420, 380, 50, 50, 240, "tree"], [420, 60, 50, 50, 240, "tree"], [60, 400, 64, 40]], plats: [[100, 80, 290, 240, 60]], ramps: [[190, 320, 110, 110, 60, 0, 1]], chests: [[245, 260], [440, 300]] },
-    school: { walls: [[60, 80, 20, 300, 110, "room"], [80, 80, 340, 20, 110, "room"], [80, 250, 100, 20, 110, "room"], [270, 250, 150, 20, 110, "room"], [420, 80, 20, 100, 110, "room"], [170, 340, 170, 40, 110, "locker"], [130, 140, 50, 36], [230, 140, 50, 36], [330, 140, 50, 36]], chests: [[330, 210], [120, 330]] },
-    base: { walls: [[50, 60, 160, 160, 150, "dome"], [290, 70, 180, 100, 120, "module"], [70, 300, 100, 160, 120, "module"], [290, 260, 110, 50], [290, 390, 110, 50]], chests: [[250, 215], [440, 350]] },
-    lookout: { plats: [[130, 140, 200, 200, 95]], ramps: [[330, 190, 130, 100, 95, 0, 0]], walls: [[50, 50, 64, 64], [400, 380, 64, 64], [200, 390, 150, 64, 85, "container"]], chests: [[180, 190], [80, 300]] },
-    works: { walls: [[50, 50, 130, 130, 210, "tank"], [240, 60, 220, 110, 120, "press"], [60, 260, 100, 200, 130, "cutter"], [400, 390, 56, 56], [340, 410, 56, 56]], belts: [[210, 270, 230, 84, 120, 0]], chests: [[420, 215], [230, 420]] },
-    park: { ponds: [[247, 247, 85]], walls: [[50, 50, 50, 50, 240, "tree"], [400, 60, 50, 50, 240, "tree"], [60, 390, 50, 50, 240, "tree"], [390, 400, 50, 50, 240, "tree"], [200, 70, 90, 40], [200, 385, 90, 40]], chests: [[90, 247], [410, 250]] },
-    tower: { plats: [{ c: [247, 247, 150, 60] }], ramps: [[30, 202, 90, 90, 0, 60, 0], [375, 202, 90, 90, 60, 0, 0]], walls: [[197, 197, 100, 100, 270, "landmark"], [60, 60, 60, 60], [380, 390, 60, 60]], chests: [[247, 340], [247, 150]] },
-  };
+  // サバイバルの島：海にかこまれた、自然の島。区画（PLOT 四方）ごとに、木・岩・丘・池・高台か、たまに小屋を置く
+  // エリア：[名前, 草の色, もようの色, 置く数（木 モミの木 岩）, 割合（丘 高台 池）, 2つ目の名前, 花の色]
+  const AREAS = [["もちもち草原", "#a5cb82", "#b3d592", [4, 0, 1], [0.24, 0.06, 0.08], "だんご草原", "#ffffff"], ["しらたま雪原", "#eef4f7", "#dce9ef", [0, 7, 2], [0.26, 0.08, 0.05], "かきごおり高原", "#bcd6e4"], ["コーンの野原", "#d8c978", "#cbbb68", [2, 0, 1], [0.2, 0.05, 0.07], "ポップコーンの丘", "#ff9f5a"], ["きなこ砂丘", "#e6d3a0", "#dbc68f", [1, 0, 4], [0.34, 0.07, 0.03], "はちみつ砂丘", "#8fb56a"], ["よもぎの森", "#86b56e", "#78a661", [12, 0, 1], [0.1, 0.05, 0.08], "まっちゃの森", "#f2e36b"], ["せんべい岩山", "#b9b7a3", "#aba994", [1, 2, 7], [0.3, 0.18, 0.02], "おこし岩山", "#d98f5f"], ["みつまめ湖", "#9fcb98", "#8fbf8c", [5, 0, 1], [0.06, 0.04, 0.42], "ラムネ湖", "#ff9fc0"]];
+  const HUTS = 0.12;                                           // 小屋のある区画の割合
+  // 海岸まで、あとどのくらいか（マイナスは海の中）。島は、まるを波うたせた形
+  const brim = (c, a) => 0.86 + 0.06 * Math.sin(2 * a + c[0]) + 0.045 * Math.sin(3 * a + c[1]) + 0.028 * Math.sin(5 * a + c[2]) + 0.012 * Math.sin(11 * a + c[3]), SHORT = Math.min(W, H) / 2;
+  const shoreOf = (c, x, y) => { const u = (x - W / 2) / (W / 2), v = (y - H / 2) / (H / 2); return (brim(c, Math.atan2(v, u)) - Math.hypot(u, v)) * SHORT; };
+  const coastOf = (c, off = 0, n = 360) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2, d = brim(c, a) - off / SHORT; return [W / 2 + Math.cos(a) * d * W / 2, H / 2 + Math.sin(a) * d * H / 2]; });
   function island(seed, name, sky, sea, nx, ny) {
-    const dice = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-    const w = nx * PLOT, h = ny * PLOT, st = { name, note: "", look: "island", sky, sea, floor: "#a9c987", dot: "#97b875", wall: "#c9a27a", edge: "#d9c79a", pond: "#5aa7d8", homes: [], pieces: [{ p: [[0, 0], [w, 0], [w, h], [0, h]] }], holes: [], walls: [], hills: [], decks: [], zones: [], plats: [], ramps: [], ponds: [], belts: [], pads: [], chests: [], spawns: [], plots: [] };
-    const kinds = Object.keys(PLOTS).filter((k) => k !== "tower"); let deck = [], mark = Math.floor(dice() * 4);
+    const dice = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }, of = (a, b) => Math.round(a + dice() * (b - a));
+    const coast = [dice() * 7, dice() * 7, dice() * 7, dice() * 7];
+    const st = { name, note: "", look: "island", sky, sea, coast, floor: "#a5cb82", dot: "#97b875", wall: "#c9a27a", edge: "#dcc993", pond: "#5aa7d8", homes: [], pieces: [{ p: coastOf(coast) }], holes: [], walls: [], hills: [], decks: [], zones: [], plats: [], ramps: [], ponds: [], belts: [], pads: [], chests: [], spawns: [], plots: [], areas: [] };
+    const many = nx * ny > 2400 ? 14 : 7, order = Array.from({ length: many }, (_, n) => [dice(), n]).sort((a, b) => a[0] - b[0]).map((q) => q[1]), turn = dice() * 7;
+    order.forEach((n, k) => { const inner = k < many / 3.4, m = inner ? Math.ceil(many / 3.4) : many - Math.ceil(many / 3.4), a = turn + (inner ? k : k - Math.ceil(many / 3.4)) / m * Math.PI * 2, d = (inner ? (m > 1 ? 0.3 : 0) : 0.64) * (0.9 + dice() * 0.2); st.areas.push({ i: nx / 2 + Math.cos(a) * d * nx / 2, j: ny / 2 + Math.sin(a) * d * ny / 2, no: n % 7, name: AREAS[n % 7][n < 7 ? 0 : 5] }); });
+    const areaAt = (i, j) => { const a = i + 0.5 + Math.sin(j * 0.9 + coast[0]) * 0.9, b = j + 0.5 + Math.sin(i * 0.8 + coast[1]) * 0.9; let best = 0, top = Infinity; st.areas.forEach((q, n) => { const d = Math.hypot(q.i - a, q.j - b); if (d < top) { top = d; best = n; } }); return best; };
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-      if (!deck.length) deck = kinds.map((k) => [dice(), k]).sort((a, b) => a[0] - b[0]).map((q) => q[1]);   // 同じ場所ばかりにならないように、ひととおり出してから、また混ぜる
-      const mid = i === nx >> 1 && j === ny >> 1, far = (i * 7 + j * 11) % 13 === 5, kind = mid || far ? "tower" : deck.pop(), P = PLOTS[kind], fx = dice() < 0.5, fy = dice() < 0.5, ox = i * PLOT + 65, oy = j * PLOT + 65, L = 494;
-      const box = ([x, y, a, b, ...z]) => [ox + (fx ? L - x - a : x), oy + (fy ? L - y - b : y), a, b, ...z], dot = ([x, y, ...z]) => [ox + (fx ? L - x : x), oy + (fy ? L - y : y), ...z];
-      st.plots.push([i * PLOT, j * PLOT, kind]);
-      for (const q of P.walls || []) { const r = box(q); if (r[5] === "landmark") r[5] = LANDMARKS[mark++ % 4]; st.walls.push(r); }
-      for (const q of P.plats || []) st.plats.push(q.c ? { c: dot(q.c) } : box(q));
-      for (const q of P.ramps || []) { const r = box(q), way = q[6]; r[6] = way % 2 === 0 && fx ? 2 - way : way % 2 === 1 && fy ? 4 - way : way; if (r[6] !== way) { /* 向きが逆なら、のぼりも逆 */ } st.ramps.push(r); }
-      for (const q of P.ponds || []) st.ponds.push(dot(q));
-      for (const q of P.belts || []) { const r = box(q); if (fx) r[4] = -r[4]; if (fy) r[5] = -r[5]; st.belts.push(r); }
-      for (const q of P.chests) st.chests.push(dot(q));
-      if (i && j) st.spawns.push([i * PLOT, j * PLOT]);
-      if (i && (i + j) % 2) st.spawns.push([i * PLOT, j * PLOT + PLOT / 2]);
+      const ox = i * PLOT, oy = j * PLOT, land = shoreOf(coast, ox + PLOT / 2, oy + PLOT / 2), area = areaAt(i, j), [, , , [trees, pines, rocks], [hill, mesa, lake]] = AREAS[st.areas[area].no];
+      const bits = { walls: [], plats: [], ramps: [], ponds: [], belts: [], chests: [], hills: [] }, used = []; let kind = land < 0 ? "sea" : "shore";
+      const clear = (x, y, a, b, gap) => x >= 62 && y >= 62 && x + a <= PLOT - 62 && y + b <= PLOT - 62 && !used.some(([c, d, e, f]) => x < c + e + gap && x + a > c - gap && y < d + f + gap && y + b > d - gap);
+      const put = (a, b, gap, top, look) => { for (let k = 0; k < 8; k++) { const x = of(62, PLOT - 62 - a), y = of(62, PLOT - 62 - b); if (!clear(x, y, a, b, gap)) continue; used.push([x, y, a, b]); if (look) bits.walls.push([ox + x, oy + y, a, b, top, look]); return [x, y]; } return null; };
+      const chest = (x, y) => bits.chests.push([ox + x, oy + y]);
+      if (land > 640) {
+        const r = dice(), mid = i === nx >> 1 && j === ny >> 1; kind = "wild";
+        if (r < HUTS && !mid) {                                 // 小屋。まわりに宝箱が3つ
+          kind = "hut"; const red = AREAS[st.areas[area].no][0] === "コーンの野原" || dice() < 0.22, [a, b] = red ? [190, 170] : dice() < 0.5 ? [210, 150] : [150, 210], x = of(210, PLOT - 210 - a), y = of(210, PLOT - 210 - b); used.push([x - 70, y - 70, a + 140, b + 140]); bits.walls.push([ox + x, oy + y, a, b, red ? 150 : 130, red ? "barn" : "lodge"]);
+          [[x + a / 2, y + b + 52], [x - 52, y + b * 0.4], [x + a + 52, y + b * 0.6]].forEach(([u, v]) => chest(Math.round(u), Math.round(v)));
+          if (dice() < 0.6) bits.walls.push([ox + x + a + 14, oy + y - 62, 46, 46]);
+        } else if (r < HUTS + hill || mid) {                     // 丘
+          kind = "hill"; const q = mid ? 350 : of(210, 340), x = of(q + 64, PLOT - 64 - q), y = of(q + 64, PLOT - 64 - q); bits.hills.push([ox + x, oy + y, q, Math.round(q * (0.26 + dice() * 0.16))]); used.push([x - q * 0.8, y - q * 0.8, q * 1.6, q * 1.6]); if (mid || dice() < 0.3) chest(x, y);
+        } else if (r < HUTS + hill + mesa) {                     // 岩の高台。スロープからも、壁を塗っても登れる
+          kind = "mesa"; const a = of(200, 300), b = of(200, 300), z = of(60, 105), long = Math.round(z * 1.5), way = of(0, 3), side = way % 2, x = of(190, PLOT - 190 - a), y = of(190, PLOT - 190 - b), c = 110; bits.plats.push([ox + x, oy + y, a, b, z]);
+          bits.ramps.push(way === 0 ? [ox + x + a, oy + y + (b - c >> 1), long, c, z, 0, 0] : way === 2 ? [ox + x - long, oy + y + (b - c >> 1), long, c, 0, z, 0] : way === 1 ? [ox + x + (a - c >> 1), oy + y + b, c, long, z, 0, 1] : [ox + x + (a - c >> 1), oy + y - long, c, long, 0, z, 1]);
+          used.push([x - (side ? 20 : 170), y - (side ? 170 : 20), a + (side ? 40 : 340), b + (side ? 340 : 40)]); chest(x + (a >> 1), y + (b >> 1));
+        } else if (r < HUTS + hill + mesa + lake) { kind = "lake"; const q = of(80, 190), x = of(q + 70, PLOT - 70 - q), y = of(q + 70, PLOT - 70 - q); bits.ponds.push([ox + x, oy + y, q]); used.push([x - q - 15, y - q - 15, q * 2 + 30, q * 2 + 30]); }
+        for (let k = of(rocks * 0.5, rocks * 1.3); k > 0; k--) { const a = of(50, 120); put(a, Math.round(a * (0.8 + dice() * 0.4)), 46, of(38, 40 + a * 0.5), "rock"); }
+        for (let k = of(trees * 0.6, trees * 1.3); k > 0; k--) put(50, 50, 52, of(190, 270), "tree"); for (let k = of(pines * 0.6, pines * 1.3); k > 0; k--) put(46, 46, 50, of(180, 250), "pine");
+        if (kind === "wild" && dice() < 0.07) { const q = put(50, 50, 30); if (q) chest(q[0] + 25, q[1] + 25); }
+      }
+      bits.high = bits.plats.length ? [...bits.plats, ...bits.ramps] : null; bits.chests.from = st.chests.length; bits.walls.from = st.walls.length; for (const k of ["walls", "plats", "ramps", "ponds", "chests", "hills"]) for (const q of bits[k]) st[k].push(q);
+      st.plots.push([ox, oy, kind, area, bits]);
+      if (i && j && shoreOf(coast, ox, oy) > 700) st.spawns.push([ox, oy]);
     }
+    const near = (x, y) => { for (let b = -2; b < 2; b++) for (let a = -2; a < 2; a++) if (st.plots[(y / PLOT + b) * nx + x / PLOT + a]?.[4].chests.length) return true; return false; }; st.spawns = st.spawns.filter((q) => near(...q));   // 近くに宝箱がある所だけに、人がおりる
     return st;
   }
-  if (solo) list.splice(0, list.length, island(solo * 31 + 7, "もちもち島 あさ", "#cfeaff", "#3f94bd", NX, NY), island(solo * 57 + 3, "もちもち島 ゆうがた", "#ffd2a8", "#b86f5e", NX, NY), island(solo * 91 + 5, "もちもち島 よる", "#262a57", "#1d3357", NX, NY));
+  if (solo) { list.length = 0; [[31, 7, "もちもち島 あさ", "#cfeaff", "#3f94bd"], [57, 3, "もちもち島 ゆうがた", "#ffd2a8", "#b86f5e"], [91, 5, "もちもち島 よる", "#262a57", "#1d3357"]].forEach(([a, b, name, sky, sea], n) => { let made = null; Object.defineProperty(list, n, { enumerable: true, get: () => made ||= island(solo * a + b, name, sky, sea, NX, NY) }); }); }   // とても広いので、使う島だけ、使うときに作る
 
   const near = ([wx, wy, ww, wh], x, y, r) => x > wx - r && x < wx + ww + r && y > wy - r && y < wy + wh + r;
   // 上が平らで、まわりが坂の地形の高さ。重なる所は、高い方
@@ -235,6 +246,8 @@ const build = (kind) => {
     }
     return deck;
   };
+  // サバイバルでは、建物も段も区画のふちからはなれているので、その区画だけを調べればいい
+  const plotIn = (st, x, y) => st.plots[Math.max(0, Math.min(NY - 1, Math.floor(y / PLOT))) * NX + Math.max(0, Math.min(NX - 1, Math.floor(x / PLOT)))];
   // はっきりした段とスロープの高さ。何もなければ 0
   // 近くに段のない所が多いので、床を 64 ごとの升に分けて、升の中（まわり 32 まで）にある段だけを調べる
   const PART = 64, PX = Math.ceil(W / PART), PY = Math.ceil(H / PART), parts = (all) => {
@@ -242,7 +255,7 @@ const build = (kind) => {
     for (const q of all) { const [x, y, w, h] = q.c ? [q.c[0] - q.c[2], q.c[1] - q.c[2], q.c[2] * 2, q.c[2] * 2] : q; for (let j = Math.max(0, Math.floor((y - 32) / PART)); j <= Math.min(PY - 1, Math.floor((y + h + 32) / PART)); j++) for (let i = Math.max(0, Math.floor((x - 32) / PART)); i <= Math.min(PX - 1, Math.floor((x + w + 32) / PART)); i++) (out[j * PX + i] ||= []).push(q); }
     return out;
   };
-  const partAt = (st, x, y) => x < 0 || y < 0 || x >= W || y >= H ? null : (st.parts ||= parts([...st.plats, ...st.ramps]))[(y / PART | 0) * PX + (x / PART | 0)];
+  const partAt = (st, x, y) => solo ? (x < 0 || y < 0 || x >= W || y >= H ? null : plotIn(st, x, y)[4].high) : x < 0 || y < 0 || x >= W || y >= H ? null : (st.parts ||= parts([...st.plats, ...st.ramps]))[(y / PART | 0) * PX + (x / PART | 0)];
   const step = (st, x, y) => {
     const list = st.plats.length ? partAt(st, x, y) : null; if (!list) return 0;
     let z = 0;
@@ -260,9 +273,10 @@ const build = (kind) => {
   // 壁をさがすのを速くする：床を 64 ごとの升に分けて、升の近く（REACH まで）にある壁だけを覚えておく
   const BOX = 64, REACH = 48, BX = Math.ceil(W / BOX), none = [];
   let boxes = [], tops = new Map();
-  const wallsAt = (x, y, r) => r > REACH ? Stage.current.walls : boxes[Math.floor(y / BOX) * BX + Math.floor(x / BOX)] || (x < 0 || y < 0 || x > W || y > H ? Stage.current.walls : none);
+  const wallsAt = (x, y, r) => solo ? plotIn(Stage.current, x, y)[4].walls : r > REACH ? Stage.current.walls : boxes[Math.floor(y / BOX) * BX + Math.floor(x / BOX)] || (x < 0 || y < 0 || x > W || y > H ? Stage.current.walls : none);
+  const topOf = (w) => { let t = tops.get(w); if (t === undefined) tops.set(w, t = Stage.wallTop(w)); return t; };
   function sortWalls() {
-    boxes = []; tops = new Map();
+    boxes = []; tops = new Map(); if (solo) return;
     for (const w of Stage.current.walls) {
       const [x, y, ww, hh] = w; tops.set(w, Stage.wallTop(w));
       for (let j = Math.max(0, Math.floor((y - REACH) / BOX)); j <= Math.floor((y + hh + REACH) / BOX); j++)
@@ -331,39 +345,49 @@ const build = (kind) => {
     { name: ["うらもち", "うらコーン"], kind: "うら取り", skill: 0.04, bold: 0.55, deep: 0.82, pal: 0, sneak: 0.35, hop: 0.4, push: 0.05, sub: 0.8, lazy: 0.3, joy: 0.2, arm: 1 },
     { name: ["もちぴょん", "はねコーン"], kind: "おちょうしもの", skill: -0.06, bold: 0.85, deep: 0.55, pal: 0.3, sneak: 0, hop: 2.6, push: 0.6, sub: 1.6, lazy: 1, joy: 1, arm: 4 },
   ];
-  const SLICK = ["wall", "leg", "tank", "tree", "pine", "corn", "silo", "windmill", "clock", "crane", "pylon", "torii", "yagura", "dome", "rocket"];
+  const SLICK = ["wall", "leg", "tank", "tree", "pine", "corn", "silo", "windmill", "clock", "crane", "pylon", "torii", "yagura", "dome", "rocket", "rock"];
   const Stage = {
-    FOLKS, mega, solo, SUBS, LOB: { v: 500, g: 1125 },               // LOB＝サブを投げる速さと重力
+    FOLKS, mega, solo, PLOT, AREAS, coastOf: (off, n) => coastOf(Stage.current.coast, off, n), shore: (x, y) => shoreOf(Stage.current.coast, x, y), SUBS, LOB: { v: 500, g: 1125 },               // LOB＝サブを投げる速さと重力
     W, H, PAD, list, battle: list.filter((s) => !s.tower).length,   // battle＝対戦で使うステージの数（はじめの方にならんでいる）
     index: 0, current: list[0],
     set(i) { Stage.index = i; Stage.current = list[i]; sortWalls(); },
     ground(x, y) {                               // その場所の地面の高さ
-      let z = 0;
-      for (const [hx, hy, r, h] of Stage.current.hills) {
+      let z = 0; if (solo && !(x >= 0 && y >= 0 && x < W && y < H)) return 0;
+      for (const [hx, hy, r, h] of solo ? Stage.plotOf(x, y)[4].hills : Stage.current.hills) {
         const k = 1 - ((x - hx) ** 2 + (y - hy) ** 2) / (r * r);
         if (k > 0) z += h * k * k;
       }
       return z + rise(Stage.current.decks, x, y) + rise(Stage.current.zones, x, y) + step(Stage.current, x, y);
     },
     step: (x, y) => step(Stage.current, x, y), cliff,
+    // 四角い物の、4つの横の面を list に足す。take(n)＝塗りの升を n 個もらって、最初の番号を返す
+    faceMaker: (list, take) => (x, y, w, h, top, out) => {
+        for (const [ax, ay, dx, dy, long] of [[x + w, y, 0, 1, h], [x + w, y + h, -1, 0, w], [x, y + h, 0, -1, h], [x, y, 1, 0, w]]) {
+          const nx = dy, ny = -dx; let low = Infinity; for (let k = 0; k <= 1; k += 0.1) low = Math.min(low, Stage.ground(ax + dx * long * k + nx * 16, ay + dy * long * k + ny * 16));
+          if (top - low < 24) continue;
+          const cols = Math.ceil(long / 16), rows = Math.ceil((top - low) / 16); list.push({ id: list.length, x: ax, y: ay, dx, dy, nx, ny, long, low, top, cols, rows, at: take(cols * rows), out, way: nx ? (nx > 0 ? 0 : 2) : ny > 0 ? 1 : 3 });
+        }
+    },
     // 塗って登れる面の一覧。1つの面は、左はしの点(x, y)・横の向き(dx, dy)・外の向き(nx, ny)・長さ・下と上の高さ。升は 16 ごと、at はその面の最初の升の番号
     // 相手の陣地の台・工場の外かべ・丸いタンクなど（SLICK）は登れない
     faces() {
       const st = Stage.current; if (st.faceList) return st.faceList;
       const list = []; let at = 0;
-      const add = (x, y, w, h, top, out) => {
-        for (const [ax, ay, dx, dy, long] of [[x + w, y, 0, 1, h], [x + w, y + h, -1, 0, w], [x, y + h, 0, -1, h], [x, y, 1, 0, w]]) {
-          const nx = dy, ny = -dx; let low = Infinity; for (let k = 0; k <= 1; k += 0.1) low = Math.min(low, Stage.ground(ax + dx * long * k + nx * 16, ay + dy * long * k + ny * 16));
-          if (top - low < 24) continue;
-          const cols = Math.ceil(long / 16), rows = Math.ceil((top - low) / 16); list.push({ x: ax, y: ay, dx, dy, nx, ny, long, low, top, cols, rows, at, out, way: nx ? (nx > 0 ? 0 : 2) : ny > 0 ? 1 : 3 }); at += cols * rows;
-        }
-      };
+      const add = Stage.faceMaker(list, (n) => { const was = at; at += n; return was; });
       for (const w of st.walls) if (!st.homes.includes(w) && !SLICK.includes(w[5])) add(w[0], w[1], w[2], w[3], Stage.wallTop(w), 3.4);
       for (const q of st.plats) if (!q.c) add(q[0], q[1], q[2], q[3], q[4] + Stage.ground(q[0] + 1, q[1] + 1) - step(st, q[0] + 1, q[1] + 1), 7.6);
       list.cells = at; return st.faceList = list;
     },
     // 面が多いステージでもおそくならないように、128 ごとの升に、近く（50 まで）の面だけを覚えておく
+    lot(k) {                                     // k 番目の区画にある面
+      const st = Stage.current, all = st.lots ||= [], q = st.plots[k]; if (!q) return none; if (all[k]) return all[k]; const list = all[k] = [], add = Stage.faceMaker(list, (n) => { const was = st.cells || 0; st.cells = was + n; return was; });
+      for (const w of q[4].walls) if (!SLICK.includes(w[5])) add(w[0], w[1], w[2], w[3], Stage.wallTop(w), 3.4); for (const p of q[4].plats) if (!p.c) add(p[0], p[1], p[2], p[3], p[4], 7.6); list.forEach((f) => { f.id += k * 64; }); return list;
+    },
+    lotOf: (x, y) => { const i = Math.floor(x / PLOT), j = Math.floor(y / PLOT); return i < 0 || j < 0 || i >= NX || j >= NY ? none : Stage.lot(j * NX + i); },
+    faceNo: (id) => solo ? Stage.lot(id >> 6)[id & 63] : Stage.faces()[id],
+    facesAround(x, y) { const out = []; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) out.push(...Stage.lotOf(x + i * PLOT, y + j * PLOT)); return out; },
     facesNear(x, y) {
+      if (solo) return Stage.lotOf(x, y);
       const st = Stage.current, list = Stage.faces();
       if (!st.faceBox) { st.faceBox = new Map(); for (const f of list) { const ax = Math.min(f.x, f.x + f.dx * f.long) - 50, bx = Math.max(f.x, f.x + f.dx * f.long) + 50, ay = Math.min(f.y, f.y + f.dy * f.long) - 50, by = Math.max(f.y, f.y + f.dy * f.long) + 50; for (let j = Math.floor(ay / 128); j <= Math.floor(by / 128); j++) for (let i = Math.floor(ax / 128); i <= Math.floor(bx / 128); i++) { const k = j * 999 + i; if (!st.faceBox.has(k)) st.faceBox.set(k, []); st.faceBox.get(k).push(f); } } }
       return st.faceBox.get(Math.floor(y / 128) * 999 + Math.floor(x / 128)) || none;
@@ -382,26 +406,28 @@ const build = (kind) => {
     DOCK: [null, { x: DOCK, y: H / 2 }, { x: W - DOCK, y: H / 2 }],   // 台の下の、陣地の入口
     // team の台の上か（r は体の半径）
     atHome: (team, x, y, r = 0) => { const h = Stage.current.homes[team]; return !!h && near(h, x, y, r); },
-    inPond: (x, y) => Stage.current.ponds.some(([px, py, r]) => (x - px) ** 2 + (y - py) ** 2 < r * r),
+    plotOf: (x, y) => plotIn(Stage.current, x, y),   // サバイバルの、その場所の区画
+    inPond: (x, y) => (solo ? Stage.plotOf(x, y)[4].ponds : Stage.current.ponds).some(([px, py, r]) => (x - px) ** 2 + (y - py) ** 2 < r * r),
     beyond: (x, y) => x < 0 || y < 0 || x > W || y > H,
-    onFloor: (x, y) => Stage.current.pieces.some(({ c, p }) => c ? (x - c[0]) ** 2 + (y - c[1]) ** 2 <= c[2] ** 2 : inPoly(p, x, y))
+    onFloor: (x, y) => solo ? !Stage.outside(x, y) : Stage.current.pieces.some(({ c, p }) => c ? (x - c[0]) ** 2 + (y - c[1]) ** 2 <= c[2] ** 2 : inPoly(p, x, y))
       && !Stage.current.holes.some(([hx, hy, r]) => (x - hx) ** 2 + (y - hy) ** 2 < r * r),
     // 床の外か。r は体の半径（まわり8か所で調べる）
     outside(x, y, r = 0) {
+      if (solo) return !(x > 0 && y > 0 && x < W && y < H) || (Stage.plotOf(x, y)[2] === "shore" || Stage.plotOf(x, y)[2] === "sea" ? shoreOf(Stage.current.coast, x, y) < r : false);
       if (!Stage.onFloor(x, y)) return true;
       if (r) for (let i = 0; i < 8; i++) if (!Stage.onFloor(x + Math.cos(i * Math.PI / 4) * r, y + Math.sin(i * Math.PI / 4) * r)) return true;
       return false;
     },
     inWall: (x, y, r = 0) => Stage.outside(x, y, r) || wallsAt(x, y, r).some((w) => near(w, x, y, r)),
     // 高さ z にいるとき、壁にぶつかるか（壁より上にいれば通れる）。弾(r=0)は床のない所も飛べる
-    blocked: (x, y, z, r = 0) => (r ? Stage.outside(x, y, r) : Stage.beyond(x, y)) || wallsAt(x, y, r).some((w) => near(w, x, y, r) && z < tops.get(w) - 4) || cliff(x, y, z, r),
+    blocked: (x, y, z, r = 0) => (r ? Stage.outside(x, y, r) : Stage.beyond(x, y)) || wallsAt(x, y, r).some((w) => near(w, x, y, r) && z < topOf(w) - 4) || cliff(x, y, z, r),
     // 高さ z の点が、壁や建物の中にあるか（床があるかは見ない）
-    wallAt: (x, y, z, r = 0) => wallsAt(x, y, r).some((w) => near(w, x, y, r) && z < tops.get(w)) || (Stage.current.plats.length > 0 && step(Stage.current, x, y) > z),
+    wallAt: (x, y, z, r = 0) => wallsAt(x, y, r).some((w) => near(w, x, y, r) && z < topOf(w)) || (Stage.current.plats.length > 0 && step(Stage.current, x, y) > z),
     // 足をつける高さ（地面か、壁の上）
     support(x, y, z, r = 13) {
       let b = Stage.ground(x, y);
       if (Stage.current.plats.length && partAt(Stage.current, x, y)) for (const [i, j] of RING) { const h = step(Stage.current, x + i * r, y + j * r); if (h > b + 14 && z >= h - 4) b = h; }   // 段のはしに、体が少しでものっている
-      for (const w of wallsAt(x, y, r)) if (near(w, x, y, r) && z >= tops.get(w) - 4) b = Math.max(b, tops.get(w));
+      for (const w of wallsAt(x, y, r)) if (near(w, x, y, r) && z >= topOf(w) - 4) b = Math.max(b, topOf(w));
       return b;
     },
     // コーンみこしの道：左の陣地から右の陣地まで、壁とトランポリンから離れて歩ける道。{ p: [[x, y], ...], long: 長さ }

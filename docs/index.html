@@ -187,8 +187,10 @@
   @media (max-height: 560px) { #scale { padding: 16px 16px 6px; width: 360px; } #beam { font-size: 20px; border-bottom-width: 7px; } #beam svg { height: 40px; } #pivot { border-width: 14px; border-top: 0; border-bottom-width: 20px; } #final { padding: 6px 0 8px; } #final.done #win { font-size: 46px; } #mvp { padding: 0 14px; margin-bottom: 4px; font-size: 14px; border-width: 3px; } #verdict { font-size: 17px; padding: 1px 18px; } #ititle { top: 1%; } #ititle b { font-size: 40px; line-height: 1.2; } .iside { top: 27%; padding-top: 8px; padding-bottom: 10px; } #ivs { top: 40%; } .iside svg { height: 26%; } #map { width: 150px; height: 100px; } #bars { width: 220px; padding: 7px 10px; left: 8px; bottom: 8px; } #wname { display: none; } #sname { font-size: 12px; margin-bottom: 4px; } #bars .bar { margin-bottom: 4px; height: 21px; } #bars span { top: 1px; font-size: 12px; } #awake.on { font-size: 15px; } #top { font-size: 24px; } #dscore { top: 46px; } #tower { top: 46px; } #event { top: 46px; } #dscore:not([hidden]) ~ #event { top: 92px; } }
   .touch { font-size: 11px; padding: 0; position: fixed; display: none; width: 68px; height: 68px; border-radius: 50%; right: 14px; }
   body.touching .touch { display: block; }
-  #fogin { position: absolute; inset: 0; opacity: 0; box-shadow: inset 0 0 180px 70px #7a2bd6; background: #7a2bd61f; pointer-events: none; }
+  #fogin { position: absolute; inset: 0; opacity: 0; box-shadow: inset 0 0 180px 70px #cfe8fb; background: #cfe8fb2e; pointer-events: none; }
   #spect { position: absolute; left: 50%; bottom: 9%; transform: translateX(-50%); text-align: center; color: #fff; background: #1d2340e0; border-radius: 18px; padding: 6px 26px 10px; max-width: 92vw; } #spect b { display: block; font-size: 34px; color: var(--hi); } #spect span { font-size: 15px; }
+  #bag { position: absolute; right: 14px; bottom: 62px; display: flex; gap: 6px; } #bag div { position: relative; width: 60px; height: 60px; border-radius: 12px; border: 3px solid var(--ink); background: #1d234080; display: grid; place-items: center; pointer-events: auto; } #bag .full { background: #fffdf4d8; } #bag .on { background: #fff27a; transform: translateY(-7px); box-shadow: 0 0 0 3px #fff; } #bag img { width: 50px; height: 50px; object-fit: contain; } #bag img + img { position: absolute; right: -5px; bottom: -5px; width: 25px; height: 25px; border-radius: 50%; background: #fff; border: 2px solid var(--ink); } #bag b { position: absolute; left: -5px; top: -8px; min-width: 19px; border-radius: 99px; background: var(--ink); color: #fff; font-size: 12px; text-align: center; line-height: 19px; }
+  @media (max-width: 900px) { #bag div { width: 46px; height: 46px; } #bag img { width: 37px; height: 37px; } } .touching #bag { right: auto; left: 50%; bottom: 8px; transform: translateX(-50%); }
   #take { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); white-space: nowrap; background: #1d2340e0; color: #fff; border-radius: 99px; padding: 5px 20px; font-size: 17px; } #take kbd { color: #1d2340; }
   #leave { position: fixed; left: 50%; bottom: 2%; transform: translateX(-50%); z-index: 5; } body:not(.touching) #leave { display: none; }
   #rank { position: fixed; inset: 0; z-index: 6; display: grid; place-items: center start; padding: 3vh 4vw; } #rank > div { width: min(430px, 92vw); max-height: 94vh; overflow: auto; background: #fffdf6f2; border: 5px solid var(--ink); border-radius: 26px; padding: 14px 20px 12px; text-align: center; }
@@ -218,7 +220,7 @@
   <div id="mark"></div>
   <div id="charge" hidden></div>
   <div id="charged" hidden></div>
-  <div id="fogin"></div><div id="spect" hidden><b></b><span></span></div><div id="take" hidden></div>
+  <div id="bag" hidden></div><div id="fogin"></div><div id="spect" hidden><b></b><span></span></div><div id="take" hidden></div>
   <div id="msg"></div>
   <div id="feed"></div>
   <div id="bars">
@@ -332,7 +334,7 @@
       <div><span>移動</span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></div><div><span>見回す</span><kbd>マウス</kbd></div>
       <div><span>こうげき</span><kbd>右クリック</kbd></div><div><span>サブ武器</span><kbd>左クリック</kbd></div>
       <div><span>ジャンプ</span><kbd>スペース</kbd></div><div><span>必殺技</span><kbd>Q</kbd></div>
-      <div><span>溶ける</span><kbd>Shift</kbd> <kbd>C</kbd>　自分の色の上で補給。壁も塗れば、溶けたまま登れる</div><div><span>持ちかえる</span><kbd>F</kbd>　サバイバルで落ちている武器</div><div><span>マップ</span><kbd>E</kbd>　大きく見る</div><div><span>スマホ</span>左半分で移動、右半分でこうげき</div></div></div>
+      <div><span>溶ける</span><kbd>Shift</kbd> <kbd>C</kbd>　自分の色の上で補給。壁も塗れば、溶けたまま登れる</div><div><span>もちもの</span><kbd>1</kbd>〜<kbd>5</kbd> かホイールで持ちかえ。いっぱいのときは <kbd>F</kbd> で取りかえ（サバイバル）</div><div><span>マップ</span><kbd>E</kbd>　大きく見る</div><div><span>スマホ</span>左半分で移動、右半分でこうげき</div></div></div>
   </div></div>
   <div class="foot"><button id="go" disabled>じゅんび中…</button></div>
 </div>
@@ -347,7 +349,7 @@
 <script type="module">
 import * as THREE from "https://unpkg.com/three@0.160.0/build/three.module.min.js";
 
-let Stage = globalThis.Stage, { W, H, ground } = Stage, HALF = 4; const CELL = 8;   // HALF＝1チームの人数
+let Stage = globalThis.Stage, { W, H, ground } = Stage, HALF = 4; let CELL = 8;   // HALF＝1チームの人数
 const COLOR = [null, "#1597ff", "#ffc83d"];
 // サバイバルでは1人ずつちがうチーム。番号の奇数がもちたぴ、偶数がこーん。色も1人ずつちがう
 const teamOf = (i) => Stage.solo ? i + 1 : i < HALF ? 1 : 2, kindOf = (t) => 2 - t % 2;
@@ -404,13 +406,46 @@ function factoryFloor(g) {
   }
   for (const w of st.walls) if (typeof w[5] === "string" && w[5] !== "wall") { g.strokeStyle = "#ffffff"; g.lineWidth = 6; g.strokeRect(w[0] - 18, w[1] - 18, w[2] + 36, w[3] + 36); }   // 機械のまわりの白い線
 }
+const TILE = 512, TILES = 14, TPX = 192; let held = new Map(), stains = new Map(), UW = W, UH = H;   // held＝絵の何番目に、どのタイルがあるか。stains＝タイルごとの塗り [x, y, 半径（マイナスは升の長さ）, 色]
+const slotOf = (i, j) => (j % TILES) * TILES + i % TILES, tileNo = (i, j) => j * 512 + i, inWorld = (i, j) => i >= 0 && j >= 0 && i * TILE < W && j * TILE < H;
+function onTile(i, j, clip) { const a = (i % TILES) * TPX, b = (j % TILES) * TPX; ictx.save(); ictx.setTransform(1, 0, 0, 1, 0, 0); if (clip) { ictx.beginPath(); ictx.rect(a, b, TPX, TPX); ictx.clip(); } ictx.setTransform(INK, 0, 0, INK, a - i * TILE * INK, b - j * TILE * INK); return [a, b]; }
+function blot(x, y, r, t) { ictx.fillStyle = COLOR[t]; if (r < 0) { ictx.fillRect(x, y, -r, CELL); return; } ictx.beginPath(); ictx.arc(x, y, r, 0, 7); ictx.fill(); }
+function laying(i, j) {                                          // タイルを1枚かく
+  const st = Stage.current, x0 = i * TILE, y0 = j * TILE, lots = [], M = 260; for (let b = Math.floor((y0 - M) / Stage.PLOT); b <= Math.floor((y0 + TILE + M) / Stage.PLOT); b++) for (let a = Math.floor((x0 - M) / Stage.PLOT); a <= Math.floor((x0 + TILE + M) / Stage.PLOT); a++) { const q = a >= 0 && b >= 0 && st.plots[b * (W / Stage.PLOT) + a]; if (q && a * Stage.PLOT < W) lots.push(q); }
+  const all = (k) => lots.flatMap((q) => q[4][k]), [a, b] = onTile(i, j, true); held.set(slotOf(i, j), tileNo(i, j));
+  ictx.clearRect(x0, y0, TILE, TILE); ictx.globalCompositeOperation = "source-over"; placeFloor(ictx, { look: st.look, floor: st.floor, areas: st.areas, plots: lots, plats: all("plats"), ramps: all("ramps"), belts: all("belts") });
+  const l = stains.get(tileNo(i, j)); ictx.globalCompositeOperation = "source-atop"; if (l) for (let k = 0; k < l.length; k += 4) blot(l[k], l[k + 1], l[k + 2], l[k + 3]); ictx.restore(); dirty.push([a, b, a + TPX, b + TPX]);
+}
+function stain(x, y, r, t) {                                     // 塗りを覚えて、今ならべてあるタイルにだけかく
+  const w = r < 0 ? [x, y, x - r, y + CELL] : [x - r, y - r, x + r, y + r], i0 = Math.floor(w[0] / TILE), j0 = Math.floor(w[1] / TILE), i1 = Math.floor(w[2] / TILE), j1 = Math.floor(w[3] / TILE);
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    if (!inWorld(i, j)) continue; const no = tileNo(i, j); let l = stains.get(no); if (!l) stains.set(no, l = []); l.push(x, y, r, t); if (held.get(slotOf(i, j)) !== no) continue;
+    const [a, b] = onTile(i, j, i0 !== i1 || j0 !== j1); ictx.globalCompositeOperation = "source-atop"; blot(x, y, r, t); ictx.restore(); if (r < 0) continue;
+    touchAt([Math.max(a, Math.floor(a + (w[0] - i * TILE) * INK) - 1), Math.max(b, Math.floor(b + (w[1] - j * TILE) * INK) - 1), Math.min(a + TPX, Math.ceil(a + (w[2] - i * TILE) * INK) + 1), Math.min(b + TPX, Math.ceil(b + (w[3] - j * TILE) * INK) + 1)]);
+  }
+  overview.dot(x, y, r, t);
+}
+function keepTiles(x, y, most) {                                 // (x, y) のまわりのタイルを、近い順に most 枚までかきたす
+  const ci = Math.round(x / TILE), cj = Math.round(y / TILE), need = []; for (let j = cj - TILES / 2; j < cj + TILES / 2; j++) for (let i = ci - TILES / 2; i < ci + TILES / 2; i++) if (inWorld(i, j) && held.get(slotOf(i, j)) !== tileNo(i, j)) need.push([Math.hypot((i + 0.5) * TILE - x, (j + 0.5) * TILE - y), i, j]);
+  need.sort((a, b) => a[0] - b[0]); for (const [, i, j] of need.slice(0, most)) laying(i, j); return need.length;
+}
+// 大きいマップ用の、島ぜんぶの絵（小さくかいたもの）。塗りは点で足していく
+const overview = (() => {
+  const cv = document.createElement("canvas"), g = cv.getContext("2d"); let k = 1;
+  return { cv, draw(st) {
+    cv.width = 1200; cv.height = Math.round(1200 * H / W); g.globalCompositeOperation = "source-over"; k = 1200 / W; g.setTransform(k, 0, 0, k, 0, 0); 
+    grassland(g, st, true, true);
+    for (const [, , , , b] of st.plots) { for (const [x, y, r] of b.hills) { const q = g.createRadialGradient(x - r * 0.2, y - r * 0.2, 1, x, y, r); q.addColorStop(0, "#ffffff70"); q.addColorStop(0.7, "#ffffff18"); q.addColorStop(1, "#00000018"); g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } g.fillStyle = st.pond; for (const q of b.ponds) { g.beginPath(); g.arc(...q, 0, 7); g.fill(); }
+      g.fillStyle = "#8f8778"; for (const q of b.plats) g.fillRect(...q.slice(0, 4)); for (const q of b.walls) { const look = q[5]; if (look === "lodge" || look === "barn") { g.fillStyle = "#1d2340"; g.fillRect(q[0] - 60, q[1] - 60, q[2] + 120, q[3] + 120); g.fillStyle = look === "barn" ? "#e0604c" : "#ffb04a"; g.fillRect(q[0] - 30, q[1] - 30, q[2] + 60, q[3] + 60); } else if (look) { g.fillStyle = look === "rock" ? "#8a867b" : "#4f8a55"; g.beginPath(); g.arc(q[0] + q[2] / 2, q[1] + q[3] / 2, look === "rock" ? 50 : 68, 0, 7); g.fill(); } } }
+  }, dot(x, y, r, t) { g.globalCompositeOperation = "source-atop"; g.fillStyle = COLOR[t]; const w = Math.max(2 / k, r < 0 ? -r : r * 1.8); g.fillRect(x - w / 2, y - w / 2, w, r < 0 ? 2 / k : w); } };
+})();
 const inkTex = new THREE.CanvasTexture(ink); inkTex.colorSpace = THREE.SRGBColorSpace;
 // メガバトル（広さ3倍・10対10）と、ふつうの大きさを切りかえる
 const sizes = [Stage, null];
 function resize(kind) {                                        // kind＝false ふつう / true メガバトル / 10〜40 その人数のサバイバル
   if (kind === (Stage.solo || !!Stage.mega)) return;
   Stage = sizes[+kind] ||= sizes[0].build(kind); ({ W, H, ground } = Stage); HALF = Stage.solo ? kind / 2 : kind ? 10 : 4;
-  clean = null; INK = Stage.solo ? Math.min(0.5, Math.sqrt(4.9e6 / W / H)) : 0.5; ink.width = W * INK; ink.height = H * INK; inkTex.dispose(); dirty.length = 0; snap = null; MAP = 240 / W; plots = [];
+  clean = null; CELL = Stage.solo ? 16 : 8; INK = Stage.solo ? TPX / TILE : 0.5; UW = Stage.solo ? TILE * TILES : W; UH = Stage.solo ? TILE * TILES : H; ink.width = UW * INK; ink.height = UH * INK; inkTex.wrapS = inkTex.wrapT = Stage.solo ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; inkTex.dispose(); dirty.length = 0; snap = null; MAP = 240 / W; plots = [];
   MAPH = Stage.solo ? Math.round(240 * H / W) : 160; $("map").height = MAPH; { const big_ = $("bigmap").querySelector("canvas"); big_.height = MAPH * 5; big_.style.aspectRatio = `240 / ${MAPH}`; big_.style.width = Stage.solo ? "min(70vw, 88vh)" : ""; }
   scene.fog.near = Stage.solo ? 1100 : 1700; scene.fog.far = Stage.solo ? 3000 : 4200;
   for (const a of actors) a.root.visible = false;
@@ -421,11 +456,14 @@ const alone = [];                                              // サバイバ�
 const dirty = [];                                              // [左, 上, 右, 下]（絵のピクセル）
 function touch(x, y, r) {
   const a = [Math.max(0, Math.floor((x - r) * INK) - 2), Math.max(0, Math.floor((y - r) * INK) - 2), Math.min(ink.width, Math.ceil((x + r) * INK) + 2), Math.min(ink.height, Math.ceil((y + r) * INK) + 2)];
+  touchAt(a);
+}
+function touchAt(a) {
   if (a[2] <= a[0] || a[3] <= a[1]) return;
   const size = (q) => (q[2] - q[0]) * (q[3] - q[1]);
   for (const q of dirty) {                                     // 近い四角は1つにまとめる
     const u = [Math.min(q[0], a[0]), Math.min(q[1], a[1]), Math.max(q[2], a[2]), Math.max(q[3], a[3])];
-    if (size(u) <= (size(q) + size(a)) * 1.6 || dirty.length >= 12) { for (let i = 0; i < 4; i++) q[i] = u[i]; return; }
+    if (size(u) <= (size(q) + size(a)) * 1.6 || dirty.length >= (Stage.solo ? 60 : 12)) { for (let i = 0; i < 4; i++) q[i] = u[i]; return; }
   }
   dirty.push(a);
 }
@@ -505,18 +543,27 @@ function wallPlanes() {
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(at, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
   const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: wallTex, color: "#ececec", alphaTest: 0.5, side: THREE.DoubleSide })); m.frustumCulled = false; land.add(m);
 }
-const wallDirty = [];
+const wallDirty = [], shelf = { x: 1, y: 1, row: 0 }; let wallMat = null;
+function wallReset() { wallScale = 0.4; wallSpots = []; Object.assign(shelf, { x: 1, y: 1, row: 0 }); wallTex?.dispose(); wallInk.width = 2048; wallInk.height = 4096; wallTex = new THREE.CanvasTexture(wallInk); wallTex.colorSpace = THREE.SRGBColorSpace; wallTex.generateMipmaps = false; wallTex.minFilter = THREE.LinearFilter; wallMat = new THREE.MeshBasicMaterial({ map: wallTex, color: "#ececec", alphaTest: 0.5, side: THREE.DoubleSide }); renderer.initTexture(wallTex); }   // 先に送っておく（試合中にはじめて送ると、一瞬止まる）
+function wallGive(i) {
+  const f = Stage.faceNo(i); if (!f) return null; const w = Math.min(2046, Math.ceil(f.long * wallScale)), h = Math.ceil((f.top - f.low) * wallScale);
+  if (shelf.x + w + 1 > 2048) { shelf.x = 1; shelf.y += shelf.row + 2; shelf.row = 0; } if (shelf.y + h + 1 > 4096) return null;
+  const s = wallSpots[i] = { x: shelf.x, y: shelf.y, w, h }; shelf.x += w + 2; shelf.row = Math.max(shelf.row, h);
+  const at = [], uv = [], c = (u, z) => { at.push(X(f.x + f.dx * f.long * u + f.nx * f.out), f.low + (f.top - f.low) * z, Z(f.y + f.dy * f.long * u + f.ny * f.out)); uv.push((s.x + w * u) / 2048, 1 - (s.y + h * (1 - z)) / 4096); }; c(0, 0); c(1, 0); c(1, 1); c(0, 0); c(1, 1); c(0, 1);
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(at, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); land.add(new THREE.Mesh(g, wallMat)); return s;
+}
 function wallSpot([i, u, v, r, t]) {                            // まるい塗りと、下へたれるすじ
-  const s = wallSpots[i], f = Stage.faces()[i]; if (!s || !wallTex) return; const k = wallScale, cx = s.x + u * k, cy = s.y + s.h - v * k, rr = r * k;
+  const s = wallSpots[i] || (Stage.solo ? wallGive(i) : null), f = Stage.faceNo(i); if (!s || !wallTex) return; const k = wallScale, cx = s.x + u * k, cy = s.y + s.h - v * k, rr = r * k;
   wctx.save(); wctx.beginPath(); wctx.rect(s.x, s.y, s.w, s.h); wctx.clip(); wctx.fillStyle = COLOR[t]; wctx.beginPath(); wctx.arc(cx, cy, rr, 0, 7); wctx.fill();
   for (const [o, w, long] of [[0, 0.5, 1], [-0.62, 0.2, 0.55 + (u * 7 % 10) / 25], [0.6, 0.22, 0.35 + (v * 3 % 10) / 20]]) { const end = o ? cy + (s.y + s.h - cy) * long : s.y + s.h + 9; wctx.beginPath(); wctx.lineCap = "round"; wctx.lineWidth = Math.max(2, rr * w * 2); wctx.strokeStyle = COLOR[t]; wctx.moveTo(cx + o * rr, cy); wctx.lineTo(cx + o * rr, end); wctx.stroke(); }
   wctx.restore(); const x0 = Math.max(s.x - 1, Math.floor(cx - rr - 1)), x1 = Math.min(s.x + s.w + 1, Math.ceil(cx + rr + 1)), y0 = Math.max(s.y - 1, Math.floor(cy - rr - 1)); if (x1 > x0) wallDirty.push([x0, y0, x1, s.y + s.h + 1]);
 }
 function flushWalls() {
-  if (wallDirty.length > 24) { wallTex.needsUpdate = true; wallDirty.length = 0; return; }
-  for (const [l, t, rr, b] of wallDirty.splice(0)) { const w = rr - l, h = b - t; if (h > 0) renderer.copyTextureToTexture(new THREE.Vector2(l, wallInk.height - b), new THREE.DataTexture(new Uint8Array(wctx.getImageData(l, t, w, h).data.buffer), w, h), wallTex); }
+  if (wallDirty.length > 24 && !Stage.solo) { wallTex.needsUpdate = true; wallDirty.length = 0; return; }
+  for (const [l, t, rr, b] of wallDirty.splice(0, 24)) { const w = rr - l, h = b - t; if (h > 0) renderer.copyTextureToTexture(new THREE.Vector2(l, wallInk.height - b), new THREE.DataTexture(new Uint8Array(wctx.getImageData(l, t, w, h).data.buffer), w, h), wallTex); }
 }
 function wallGrid(text) {                                       // とちゅうから入った人に、今の塗りを見せる
+  if (Stage.solo) { for (const [id, cells] of text) { const f = Stage.faceNo(id), s = wallSpots[id] || wallGive(id), k = 16 * wallScale; if (s) for (let n = 0; n < cells.length; n++) if (cells[n] !== "0") { wctx.fillStyle = COLOR[cells.charCodeAt(n) - 48]; wctx.fillRect(s.x + n % f.cols * k, Math.max(s.y, s.y + s.h - ((n / f.cols | 0) + 1) * k), k, k); } } if (wallTex) wallTex.needsUpdate = true; return; }
   Stage.faces().forEach((f, i) => { const s = wallSpots[i], k = 16 * wallScale; for (let row = 0; row < f.rows; row++) for (let col = 0; col < f.cols; col++) { const t = +text[f.at + row * f.cols + col]; if (t) { wctx.fillStyle = COLOR[t]; wctx.fillRect(s.x + col * k, Math.max(s.y, s.y + s.h - (row + 1) * k), Math.min(k, s.w - col * k), Math.min(k, s.h - row * k)); } } });
   if (wallTex) wallTex.needsUpdate = true;
 }
@@ -560,11 +607,11 @@ function sign(text, w, h, x, y, z, turn = 0, back = "#fffdf6", ink_ = "#c8372d")
   let size = cv.height * 0.62; do g.font = `800 ${size}px "M PLUS Rounded 1c", "Yu Gothic", sans-serif`; while (g.measureText(text).width > 440 && (size -= 4) > 10);
   g.fillText(text, 256, cv.height * 0.53); const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; signs.set(key, tex); put(tex);
 }
-const inkPlane = (geo, uv) => { const at = geo.attributes.position, q = geo.attributes.uv; for (let i = 0; i < at.count; i++) { const [x, y] = uv(at.getX(i), at.getZ(i)); q.setXY(i, x / W, 1 - y / H); } return new THREE.Mesh(geo, floorMat); };
+const inkPlane = (geo, uv) => { const at = geo.attributes.position, q = geo.attributes.uv; for (let i = 0; i < at.count; i++) { const [x, y] = uv(at.getX(i), at.getZ(i)); q.setXY(i, x / UW, 1 - y / UH); } return new THREE.Mesh(geo, floorMat); };
 function slope([x, y, w, h, a, b, way], color) {
   const z = (px, py) => { const t = [(px - x) / w, (py - y) / h, 1 - (px - x) / w, 1 - (py - y) / h][way]; return a + (b - a) * t; };
   const c = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]], at = [], uv = [], low = [];
-  for (const i of [0, 2, 1, 0, 3, 2]) { const [px, py] = c[i]; at.push(X(px), z(px, py) + 0.6, Z(py)); uv.push(px / W, 1 - py / H); }
+  for (const i of [0, 2, 1, 0, 3, 2]) { const [px, py] = c[i]; at.push(X(px), z(px, py) + 0.6, Z(py)); uv.push(px / UW, 1 - py / UH); }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(at, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); land.add(new THREE.Mesh(g, floorMat));
   for (let i = 0; i < 4; i++) { const p = c[i], q = c[(i + 1) % 4], P = [X(p[0]), Z(p[1])], Q = [X(q[0]), Z(q[1])], h1 = z(...p), h2 = z(...q); low.push(P[0], h1, P[1], Q[0], h2, Q[1], P[0], 0, P[1], Q[0], h2, Q[1], Q[0], 0, Q[1], P[0], 0, P[1]); }
   const side = new THREE.BufferGeometry(); side.setAttribute("position", new THREE.Float32BufferAttribute(low, 3)); side.computeVertexNormals(); const m = new THREE.Mesh(side, lambert(color)); m.material.side = THREE.DoubleSide; land.add(m);
@@ -796,7 +843,7 @@ const PLACES = {
     },
     kinds: {
       lodge(c) {                                                // 丸太小屋
-        const l = [], n = Math.floor((c.top - 34) / 16); box(c.ww - 8, c.top - 30, c.hh - 8, "#8a5c38", c.cx, (c.top - 30) / 2, c.cz, land); for (let i = 0; i < n; i++) for (const f of sides(c)) l.push([f[4] ? 9 : f[3] + 8, 13, f[4] ? f[3] + 8 : 9, f[0] - f[4] * 5, 8 + i * 16, f[1] - f[5] * 5]); boxes("#a8713f", l); roof(c, "#ffffff", "#7a4a2c", 34, 20);
+        const l = [], n = Math.floor((c.top - 34) / 16); box(c.ww - 8, c.top - 30, c.hh - 8, "#8a5c38", c.cx, (c.top - 30) / 2, c.cz, land); for (let i = 0; i < n; i++) for (const f of sides(c)) l.push([f[4] ? 9 : f[3] + 8, 13, f[4] ? f[3] + 8 : 9, f[0] - f[4] * 5, 8 + i * 16, f[1] - f[5] * 5]); boxes("#a8713f", l); roof(c, c.roof || "#ffffff", "#7a4a2c", 34, 20);
         for (const f of sides(c)) { for (const k of f[3] > 170 ? [-0.3, 0.3] : [0.26]) { onSide(f, f[3] * k, 56, 42, 36, "#6b4327", 1.4); onSide(f, f[3] * k, 56, 34, 28, "#ffe6a8", 1.8); onSide(f, f[3] * k, 56, 3, 28, "#6b4327", 2); } onSide(f, f[3] > 170 ? 0 : -f[3] * 0.2, 33, 34, 62, "#6b4327", 1.6); } box(24, 50, 24, "#a9573f", c.cx + c.ww * 0.3, c.top + 20, c.cz, land); steam(c.cx + c.ww * 0.3, c.top + 44, c.cz, 0.7);
       },
       pine(c) { pine(c, true); },
@@ -924,8 +971,8 @@ function skyFlowers() {                                          // 遠くの空
     works.push((time) => { const t = (time + j * 1.3) % 5.2 / 5.2, up = t < 0.25, k = up ? 0 : (t - 0.25) / 0.75, r = 430 * (1 - (1 - k) ** 3); m.material.opacity = up ? 1 : Math.max(0, 1 - k * 1.15); for (let i = 0; i < N; i++) { const b = i * 2.39996, y = 1 - 2 * (i + 0.5) / N, q = Math.sqrt(1 - y * y); up ? o.position.set(cx, 100 + t * 3800, cz) : o.position.set(cx + Math.cos(b) * q * r, 1050 + y * r - k * k * 170, cz + Math.sin(b) * q * r); o.scale.setScalar(up ? (i ? 0.01 : 13) : 13 * (1 - k * 0.6)); o.updateMatrix(); m.setMatrixAt(i, o.matrix); } m.instanceMatrix.needsUpdate = true; }); }
 }
 const placeOf = (w, i) => ({ x: w[0], y: w[1], ww: w[2], hh: w[3], top: Stage.wallTop(w), cx: X(w[0] + w[2] / 2), cz: Z(w[1] + w[3] / 2), i });
-function placeFloor(g) {
-  const st = Stage.current, p = PLACES[st.look], d = p.deck; g.fillStyle = st.floor; g.fillRect(0, 0, W, H); p.floor(g, st);
+function placeFloor(g, st = Stage.current) {
+  const p = PLACES[st.look], d = p.deck; g.fillStyle = st.floor; if (!Stage.solo) g.fillRect(0, 0, W, H); p.floor(g, st);
   for (const q of [...st.plats.filter((q) => !q.c), ...st.ramps]) { const [x, y, w, h] = q, ramp = q.length > 6; if (ramp && st.look === "ski") continue; g.fillStyle = d.top; g.fillRect(x, y, w, h); lines(g, x, y, w, h, ramp ? 24 : 40, ramp ? q[6] % 2 === 1 : true, d.line, ramp && p.stairs ? 5 : 2); if (!ramp) { lines(g, x, y, w, h, 80, false, d.line, 2); g.strokeStyle = d.trim; g.lineWidth = 7; g.strokeRect(x + 7, y + 7, w - 14, h - 14); } }
   for (const { c } of st.plats.filter((q) => q.c)) { g.fillStyle = d.top; g.beginPath(); g.arc(c[0], c[1], c[2], 0, 7); g.fill(); g.strokeStyle = d.line; g.lineWidth = 3; for (const k of [0.4, 0.65]) { g.beginPath(); g.arc(c[0], c[1], c[2] * k, 0, 7); g.stroke(); } g.strokeStyle = d.trim; g.lineWidth = 8; g.beginPath(); g.arc(c[0], c[1], c[2] - 9, 0, 7); g.stroke(); }
   p.pad?.();
@@ -944,17 +991,19 @@ function placeAll(st) {                                            // 段・ス�
       if (d.windows || d.glass) { const n = Math.max(1, Math.round(f[3] / 90)); for (let i = 0; i < n; i++) { put(((i + 0.5) / n - 0.5) * f[3], z * 0.48, f[3] / n - 26, z * 0.5, 2, panes); put(((i + 0.5) / n - 0.5) * f[3], z * 0.48, 4, z * 0.5, 4, joints); } } }
   }
   boxes(d.joint, joints); boxes(d.beam, beams); boxes(d.glass ? "#ffe9c0" : "#a9d3e4", panes, true);
-  for (const r of st.ramps) slope(r, d.side); p.extra(st);
+  for (const r of st.ramps) slope(r, d.side); if (!st.part) p.extra(st);
 }
+let skyBox = null;
 let clean = null;                                              // 作ったまま、まだ塗られていないステージ（同じものを作り直さないため）
 function buildStage(n) {
   Stage.set(n);
   const st = Stage.current; if (clean === st && cleanSoot === sooty) return; cleanSoot = sooty; clean = st;
   if (land) { scene.remove(land); land.traverse((o) => { o.geometry?.dispose(); if (o.material && o.material !== floorMat) o.material.dispose(); }); }
-  land = new THREE.Group(); scene.add(land); works = [];
+  land = new THREE.Group(); scene.add(land); works = []; skyBox = null;
   scene.background.set(st.sky); scene.fog.color.set(st.sky);
-  const geo = new THREE.PlaneGeometry(W, H, Math.round(W / (st.look === "island" ? 208 : 13)), Math.round(H / (st.look === "island" ? 208 : 13))), pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) { const x = pos.getX(i) + W / 2, y = H / 2 - pos.getY(i); pos.setZ(i, ground(x, y) - Stage.step(x, y)); }   // 丘の形にもちあげる
+  const geo = new THREE.PlaneGeometry(W, H, Math.round(W / (Stage.solo ? Stage.PLOT : 13)), Math.round(H / (Stage.solo ? Stage.PLOT : 13))), pos = geo.attributes.position;
+  if (Stage.solo) for (let i = 0; i < pos.count; i++) geo.attributes.uv.setXY(i, (pos.getX(i) + W / 2) / UW, 1 - (H / 2 - pos.getY(i)) / UH);
+  if (!Stage.solo) for (let i = 0; i < pos.count; i++) { const x = pos.getX(i) + W / 2, y = H / 2 - pos.getY(i); pos.setZ(i, ground(x, y) - Stage.step(x, y)); }   // 丘の形にもちあげる
   geo.computeVertexNormals();
   const floor = new THREE.Mesh(geo, floorMat); floor.rotation.x = -Math.PI / 2; land.add(floor);
   plots = []; if (st.look === "island") island(st);
@@ -977,16 +1026,16 @@ function buildStage(n) {
     const slab = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 50, bevelEnabled: false, curveSegments: 40 }), under);
     slab.rotation.x = -Math.PI / 2; slab.position.y = -52; land.add(slab);
   }
-  skirts(st, under);
-  if (st.look === "factory") factory(st); else if (PLACES[st.look]) placeAll(st);
+  if (!Stage.solo) skirts(st, under);
+  if (st.look === "factory") factory(st); else if (Stage.solo) PLACES.island.extra(st); else if (PLACES[st.look]) placeAll(st);
   if (st.sea) {                                                // 川や海の水面
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(60000, 60000), new THREE.MeshBasicMaterial({ color: st.sea }));
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(Stage.solo ? W + 40000 : 60000, Stage.solo ? H + 40000 : 60000), new THREE.MeshBasicMaterial({ color: st.sea }));
     sea.rotation.x = -Math.PI / 2; sea.position.y = -30; land.add(sea);
   }
   const disc = (geo, color, x, y, h) => {
     const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color })); m.rotation.x = -Math.PI / 2; m.position.set(X(x), h, Z(y)); land.add(m); return m;
   };
-  for (const [x, y, rr] of st.ponds) { disc(new THREE.CircleGeometry(rr + 4, 40), st.edge, x, y, 1); disc(new THREE.CircleGeometry(rr, 40), st.pond, x, y, 1.6); }
+  if (!Stage.solo) for (const [x, y, rr] of st.ponds) { disc(new THREE.CircleGeometry(rr + 4, 40), st.edge, x, y, 1); disc(new THREE.CircleGeometry(rr, 40), st.pond, x, y, 1.6); }
   for (const [x, y, tx, ty] of st.pads) {                      // もちトランポリン。矢印の方へ飛ぶ
     const h = Stage.support(x, y, 999), a = Math.atan2(ty - y, tx - x);
     const pad = new THREE.Mesh(new THREE.CylinderGeometry(Stage.PAD, Stage.PAD + 4, 7, 28), lambert("#ffffff")); pad.position.set(X(x), h + 3, Z(y)); land.add(pad);
@@ -1002,7 +1051,7 @@ function buildStage(n) {
       arrows.push({ m, x, y, ww, hh, vx, vy, long, at: i / n * long });
     }
   }
-  wallDirty.length = 0; wallPlanes(); cutInk(st); clearInk(); inkAll();
+  wallDirty.length = 0; if (Stage.solo) { wallReset(); held = new Map(); stains = new Map(); overview.draw(st); inkAll(); } else { wallPlanes(); cutInk(st); clearInk(); inkAll(); }
 }
 let cleanSoot = 0, sooty = 0;
 buildStage(0);
@@ -1488,7 +1537,8 @@ function drawCore(c, time) {
   v.skin.color.set(v.hit > 0 ? "#ffb3bd" : "#ffffff").lerp(new THREE.Color("#7a6a90"), bad * 0.5); v.bar(true, c[3], c[3] > 0.35 ? "#4fc95a" : "#ff3348");
 }
 // 塔の画面。塔でないときは、出したものを片づける
-// 必殺技がたまった人の体から立ちのぼる、むらさきのもや
+// 必殺技がたまった人の体から立ちのぼる、チームの色のもや
+const WHITE = new THREE.Color("#ffffff");
 const hazes = Array.from({ length: matchMedia("(pointer: coarse)").matches ? 90 : 320 }, () => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: hazeTex, transparent: true, opacity: 0, depthWrite: false })); m.visible = false; m.userData.life = 0; scene.add(m); return m; });
 let hazeAt = 0;
 function haze(a, dt, self) {
@@ -1497,7 +1547,7 @@ function haze(a, dt, self) {
     const m = hazes[hazeAt = (hazeAt + 1) % hazes.length], q = Math.random() * 6.3, d = 13 + Math.random() * 10;
     Object.assign(m.userData, { life: 1, max: 0.8 + Math.random() * 0.5, up: 34 + Math.random() * 30, sway: Math.random() * 6, size: 17 + Math.random() * 15, full: self ? 0.6 : 0.85 });
     m.position.set(a.root.position.x + Math.cos(q) * d, a.root.position.y + 5 + Math.random() * 20, a.root.position.z + Math.sin(q) * d); m.material.rotation = q; m.visible = true;
-    m.material.color.set(Math.random() < 0.3 ? COLOR[a.team] : Math.random() < 0.5 ? "#a04df0" : "#6f22c9");
+    m.material.color.set(COLOR[a.team]).lerp(WHITE, Math.random() < 0.3 ? 0.75 : Math.random() * 0.35);
   }
 }
 function moveHaze(dt, time) {
@@ -1681,7 +1731,7 @@ $("copycode").onclick = async () => { try { await navigator.clipboard.writeText(
 $("leaveroom").onclick = () => { closePeer(); tellRoom(""); room?.terminate(); room = null; ports.clear(); moveTo("solo"); };
 // GitHub Pages とアプリは画面を見せるだけなので、試合は Cloudflare の部屋につなぐ
 const SERVER = location.hostname.endsWith(".github.io") ? "wss://nuricha.tamariba-app.workers.dev" : `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}`;
-const unrun = (text) => { const list = []; for (let i = 0; i < text.length; i += 2) { const v = text.charCodeAt(i) - 48; for (let n = text.charCodeAt(i + 1) - 256; n > 0; n--) list.push(v); } return Uint8Array.from(list); };   // まとめて送られてきた升をもどす
+const unrun = (text) => { let all = 0; for (let i = 1; i < text.length; i += 2) all += text.charCodeAt(i) - 256; const list = new Uint8Array(all); for (let i = 0, k = 0; i < text.length; i += 2) { const n = text.charCodeAt(i + 1) - 256; list.fill(text.charCodeAt(i) - 48, k, k += n); } return list; };   // まとめて送られてきた升をもどす
 function connect() {
   const ws = source = place === "online" ? new WebSocket(SERVER + "/ws") : place === "friend" ? guest : soloLink();
   // ひみつの番号を送るのは、本物のサーバーにだけ。ほかの部屋には、買った武器と強化だけを見せる
@@ -1700,20 +1750,21 @@ function connect() {
     } else if (m.type === "rooms") { rooms = m.rooms; drawRooms(); }
     else if (m.type === "no") { $("joinnote").textContent = $("hubnote").textContent = NO[m.why] || ""; if (screen === "make") go("hub", true); }
     else if (m.type === "grid") {
-      if (/[^0]/.test(m.grid) || m.walls) clean = null;
+      if (/[^0]/.test(m.grid) || m.walls?.length) clean = null;
       const cells = floorOwner = Stage.solo ? unrun(m.grid) : Uint8Array.from(m.grid, Number);
-      for (let i = 0; i < cells.length; i++) if (cells[i]) {
+      if (Stage.solo) { const wide = W / CELL; for (let i = 0; i < cells.length; i++) if (cells[i]) { let n = 1; while (n < 30 && (i + n) % wide && cells[i + n] === cells[i]) n++; stain(i % wide * CELL, (i / wide | 0) * CELL, -n * CELL, cells[i]); i += n - 1; } }
+      else for (let i = 0; i < cells.length; i++) if (cells[i]) {
         ictx.fillStyle = COLOR[cells[i]];
         ictx.fillRect(i % (W / CELL) * CELL, (i / (W / CELL) | 0) * CELL, CELL, CELL);
       }
-      if (m.walls) wallGrid(Stage.solo ? unrun(m.walls) : m.walls); inkAll();
+      if (m.walls) wallGrid(m.walls); inkAll();
     } else if (m.type === "reset") {
       offer = null;
       run = 0; resize(+m.mega > 1 ? m.mega : !!m.mega); soot(m.tower ? 3 - m.tower : 0); buildStage(m.stage); floorOwner = new Uint8Array(W * H / CELL / CELL); look = -0.35; killer = ""; $("feed").textContent = "";
       if (me.slot >= 0) yaw = Stage.solo ? 0 : me.slot < HALF ? 0 : Math.PI; ringNow = null; eyeOn = -1; myPlace = 0;
     } else if (m.type === "paint") {
       clean = null;
-      for (const [x, y, r, t] of m.ops) { ictx.fillStyle = COLOR[t]; ictx.beginPath(); ictx.arc(x, y, r, 0, 7); ictx.fill(); touch(x, y, r); ownFloor(x, y, r, t); }
+      for (const [x, y, r, t] of m.ops) { if (Stage.solo) stain(x, y, r, t); else { ictx.fillStyle = COLOR[t]; ictx.beginPath(); ictx.arc(x, y, r, 0, 7); ictx.fill(); touch(x, y, r); } ownFloor(x, y, r, t); }
       m.walls?.forEach(wallSpot);
     } else if (m.type === "me") {
       gotBag(m);
@@ -1877,7 +1928,7 @@ function emit(pool, o, color, light = 0) {
 // 床の色の表（サーバーと同じ升目）
 let floorOwner = new Uint8Array(W * H / CELL / CELL);
 const floorAt = (x, y) => (y / CELL | 0) * (W / CELL) + (x / CELL | 0);
-function ownFloor(x, y, r, t) { for (let cy = Math.max(0, (y - r) / CELL | 0); cy <= Math.min(H / CELL - 1, (y + r) / CELL | 0); cy++) for (let cx = Math.max(0, (x - r) / CELL | 0); cx <= Math.min(W / CELL - 1, (x + r) / CELL | 0); cx++) if (Math.hypot(cx * CELL + 4 - x, cy * CELL + 4 - y) <= r) floorOwner[cy * (W / CELL) + cx] = t; }
+function ownFloor(x, y, r, t) { for (let cy = Math.max(0, (y - r) / CELL | 0); cy <= Math.min(H / CELL - 1, (y + r) / CELL | 0); cy++) for (let cx = Math.max(0, (x - r) / CELL | 0); cx <= Math.min(W / CELL - 1, (x + r) / CELL | 0); cx++) if (Math.hypot(cx * CELL + CELL / 2 - x, cy * CELL + CELL / 2 - y) <= r + (Stage.solo ? 3 : 0)) floorOwner[cy * (W / CELL) + cx] = t; }
 const sprayAt = new THREE.Vector3(), nearby = (x, y, z) => { const d = camera.position.distanceTo(sprayAt.set(x, y, z)); return d < 500 ? 1 : d < 1000 ? 0.5 : d < 1500 ? 0.25 : 0; };
 const shadeOf = () => { const r = Math.random(); return r < 0.15 ? 0.34 : r < 0.4 ? 0.15 : r > 0.85 ? -0.14 : 0; };
 // n つぶを上と外へはね上げる。大きなかたまり少しと、細かいつぶたくさん。ときどき、同じ方へ大小がつらなって、糸を引く
@@ -2071,6 +2122,7 @@ function effect([kind, a, b, c, d, t, u, v]) {
     notice(row); return;
   }
   if (kind === "chest") { heard("drop", a, b, 1.4); burst(X(a), Z(b), "#ffd84a", 20, 5, 200); return; }
+  if (kind === "hand") { if (joined && a === me.slot) Sound.play("click"); return; }
   if (kind === "arm") { const o = actors[a]; burst(X(o.x), Z(o.y), "#ffffff", 10, 4, 150); if (joined && a === me.slot) { Sound.play("take"); cheer(`${special(b, teamOf(a))}！`, o.team);  } return; }
   if (kind === "ring") { if (joined) { Sound.play(a ? "wipe" : "drum"); const row = make("div", a ? "もやもやがせまってくる！" : "つぎの円が決まった。地図の白い円へ"); row.className = "big"; notice(row); } return; }
   if (kind === "ko") return knockout(a, b, c, d);
@@ -2400,7 +2452,7 @@ const band = new THREE.Mesh(new THREE.BoxGeometry(W, 100, 400), glow("#ff5f6d"))
 
 // ---------- 操作 ----------
 const keys = {}, stick = new Map();
-let MAPH = 160, MAP = 240 / W, yaw = 0, look = -0.35, jumpKey = false, fire = false, spKey = false, subKey = false, takeKey = false, noLock = false, touchDive = false, dragging = false;
+let MAPH = 160, MAP = 240 / W, yaw = 0, look = -0.35, jumpKey = false, fire = false, spKey = false, subKey = false, takeKey = false, handKey = 0, noLock = false, touchDive = false, dragging = false;
 // マウスの固定。通知や Esc で外れることがあるので、試合中にキーかクリックがあれば、そのつど固定しなおす。
 // 外れている間も、カーソルは見せずに、動かした分だけ向きを変える（画面のはしでは回り続ける）
 let edge = 0;
@@ -2470,12 +2522,17 @@ addEventListener("keydown", (e) => {
   if (e.code !== "Escape") lock();
   if (e.code === "KeyQ") spKey = true;
   if (e.code === "KeyF") takeKey = true;
+  if (Stage.solo && fighting() && /^Digit[1-5]$/.test(e.code)) handKey = +e.code[5];
   if (e.code === "Space") jumpKey = true;
   if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault();
 });
 addEventListener("keyup", (e) => { keys[e.code] = false; });
+let wheelAt = 0;
+addEventListener("wheel", (e) => {                             // サバイバル：ホイールで、つぎの武器へ
+  const b = Stage.solo && fighting() && snap?.solo?.bags?.[me.slot]; if (!b || b.length < 3 || performance.now() - wheelAt < 110 || !e.deltaY) return; wheelAt = performance.now(); const n = b.length - 1; handKey = (b[0] + (e.deltaY > 0 ? 1 : n - 1)) % n + 1;
+}, { passive: true });
 addEventListener("blur", () => { for (const k in keys) keys[k] = false; fire = dragging = touchDive = false; stick.clear(); });
-$("tsub").addEventListener("pointerdown", () => { subKey = true; }); $("ttake").addEventListener("pointerdown", () => { takeKey = true; });
+$("tsub").addEventListener("pointerdown", () => { subKey = true; }); $("ttake").addEventListener("pointerdown", () => { takeKey = true; }); $("bag").addEventListener("pointerdown", (e) => { const d = e.target.closest("div[data-n]"); if (d) { e.stopPropagation(); handKey = +d.dataset.n; } });
 $("tsp").addEventListener("pointerdown", () => { spKey = true; });
 $("tjump").addEventListener("pointerdown", () => { jumpKey = true; });
 $("tdive").addEventListener("pointerdown", () => { touchDive = true; });
@@ -2551,7 +2608,7 @@ function sendInput() {
   const c = Math.cos(yaw), s = Math.sin(yaw);
   const aim = Math.atan2(Math.sin(yaw), Math.cos(yaw));
   const near = (v) => Math.round(v * 100) / 100, fine = (v) => Math.round(v * 5000) / 5000;   // 角度は細かく送る（遠くをねらうとずれるので）
-  const input = { dx: near(c * f - s * r), dy: near(s * f + c * r), aim: fine(aim), pitch: fine(aimPitch()), jump: jumpKey || !!keys.Space, shoot, weapon, kit, sub: subKey, take: takeKey,
+  const input = { dx: near(c * f - s * r), dy: near(s * f + c * r), aim: fine(aim), pitch: fine(aimPitch()), jump: jumpKey || !!keys.Space, shoot, weapon, kit, sub: subKey, take: takeKey, hand: handKey,
     dive: !!(touchDive || keys.ShiftLeft || keys.ShiftRight || keys.KeyC), sp: spKey };
   // 今の画面に見えている時刻（通信の番号で数える）。動きをなめらかにしている分の遅れも入れる
   if (ARMS[Stage.solo ? snap?.chars[me.slot]?.[8] ?? 0 : weapon].kind === 2 && (fire || wasFire)) input.seen = Math.round((snap.n + Math.min(3, (performance.now() - snapAt) * 0.03) - 2.9) * 10) / 10;
@@ -2559,13 +2616,13 @@ function sendInput() {
   if (subKey) input.lob = fine(lob);
   // 通信の回数をへらす（Cloudflare の無料の枠は1日ごとに決まっている）。ボタンが変わったらすぐ、向きだけなら間をあけて送る
   const step = (v) => Math.round(v * 5) / 5, online = place === "online", dead = online && snap?.chars?.[me.slot]?.[3] > 0;
-  const held = JSON.stringify([step(f), step(r), input.jump, shoot, weapon, kit, input.sub, input.dive, input.sp, takeKey]);
+  const held = JSON.stringify([step(f), step(r), input.jump, shoot, weapon, kit, input.sub, input.dive, input.sp, takeKey, handKey]);
   const turn = Math.max(Math.abs(Math.sin((aim - sentAim) / 2)) * 2, Math.abs(input.pitch - sentPitch)), now = performance.now();
   // 押しっぱなしのときは、念のため1.5秒ごとに送りなおす（どこかで抜けても、動けないままにならないように）
   if (held !== lastInput || ((f || r || shoot) && now - sentAt > (place === "solo" ? 300 : 1500)) || (!dead && snap?.state === "play" && turnDue(online, turn, now - sentAt, shoot, f || r))) {
     lastInput = held; sentAim = aim; sentPitch = input.pitch; sentAt = now; post("input", input);
   }
-  spKey = jumpKey = subKey = takeKey = false;
+  spKey = jumpKey = subKey = takeKey = false; handKey = 0;
 }
 setInterval(sendInput, 66);
 setInterval(() => { if (place === "online") post("ping"); }, 20000);          // いることを知らせる。来なくなった人は、サーバーが部屋から外す
@@ -2602,7 +2659,7 @@ function setMode(v) {
   for (const id of ["teams", "teams-note"]) $(id).hidden = !here || coop(v) || v === 8;
   for (const id of ["weapons", "weapons-note", "kits", "kits-note"]) $(id).hidden = !here || v === 8;
   $("lockbox").hidden = here;
-  $("modes-note").textContent = v === 8 ? "広い島に、バラバラにおりる。はじめは武器なし。建物のそばの宝箱から武器をさがそう（出るのは、ショップで買った武器）。敵をたおすと、その人の武器が落ちる。もやもやの外側ではHPがへる。復活なし、最後の1人が勝ち！" : v === 7 ? "4人で協力（足りない分はCPU）。まん中の巨大な鏡もちを、おしよせる敵から守ろう。波をこえるたびに強化を1つ選んで、10回目の波まで守れたら勝ち。" : (v > 3 ? "10人対10人の大乱戦。ステージの広さは3倍、時間は7分。" : "") + [v > 3 ? "広く塗った方の勝ち。" : "4人対4人。4分で広く塗った方の勝ち。", "1〜4人で協力。部屋を選び、すすのおばけをたおして10階を目指そう。", "おだんごを拾って、自分の陣地へ運ぼう。先に90こ運ぶか、時間切れのときに多い方の勝ち。やられると全部落とす。",
+  $("modes-note").textContent = v === 8 ? "広い島に、バラバラにおりる。はじめは武器なし。小屋のそばの宝箱から武器をさがそう（出るのは、ショップで買った武器）。武器は5つまで持てる。敵をたおすと、その人の武器が落ちる。もやもやの外側ではHPがへる。復活なし、最後の1人が勝ち！" : v === 7 ? "4人で協力（足りない分はCPU）。まん中の巨大な鏡もちを、おしよせる敵から守ろう。波をこえるたびに強化を1つ選んで、10回目の波まで守れたら勝ち。" : (v > 3 ? "10人対10人の大乱戦。ステージの広さは3倍、時間は7分。" : "") + [v > 3 ? "広く塗った方の勝ち。" : "4人対4人。4分で広く塗った方の勝ち。", "1〜4人で協力。部屋を選び、すすのおばけをたおして10階を目指そう。", "おだんごを拾って、自分の陣地へ運ぼう。先に90こ運ぶか、時間切れのときに多い方の勝ち。やられると全部落とす。",
     "真ん中のみこしに自分のチームだけが乗ると、相手の陣地へ進む。とちゅうの関門は、乗ったままこわそう。着いたら勝ち、時間切れなら遠くまで運んだ方の勝ち。"][baseOf(v)];
 }
 function drawRules() {
@@ -2770,8 +2827,6 @@ connect();
 
 // ---------- サバイバルの画面 ----------
 // 島の区画ごとに、建物を1つの形にまとめて、遠い区画はかかない（まとめないと、建物が多くて重い）
-const ISLE = { house: "school", shops: "mall", farm: "farm", yard: "port", lodge: "ski", shrine: "shrine", school: "school", base: "moon", lookout: "port", works: "factory", park: "shrine", tower: "shrine" };
-const plotAt = (x, y) => Math.floor(y / 624) * (W / 624) + Math.floor(x / 624);
 function bake(bits, to) {
   const sets = [[], []], keep = [], v = new THREE.Vector3(), n3 = new THREE.Matrix3(), at = new THREE.Matrix4(), one = new THREE.Matrix4();
   for (const bit of bits) { bit.updateMatrixWorld(true); bit.traverse((o) => {
@@ -2791,34 +2846,69 @@ function bake(bits, to) {
   });
   for (const o of keep) { o.updateWorldMatrix(true, false); o.matrixWorld.decompose(o.position, o.quaternion, o.scale); to.add(o); }
 }
-function island(st) {                                             // 建物を、区画ごとに作ってまとめる
-  const ground_ = land; plots = st.plots.map(([x, y, kind]) => { const g = new THREE.Group(); ground_.add(g); return { g, kind, x: X(x + 312), z: Z(y + 312), still: [] }; });
-  st.walls.forEach((w, i) => {
-    const plot = plots[plotAt(w[0] + 1, w[1] + 1)], c = placeOf(w, i), look = ISLE[plot.kind], before = works.length; land = new THREE.Group();
-    const kinds = Object.values(PLACES).find((p) => p.kinds?.[w[5]] && w[5] !== "wall")?.kinds;
-    if (["tank", "press", "cutter"].includes(w[5])) machine(w); else if (w[5]) kinds[w[5]](c, i); else if (look === "factory") crate(w, c.top); else PLACES[look].low(c, i);
-    works.length === before || ["lodge", "tank"].includes(w[5]) ? plot.still.push(land) : plot.g.add(land);   // 動く所のある建物は、まとめない
+function island(st) { const P = Stage.PLOT; plots = st.plots.map(([x, y, kind, area, bits], i) => ({ i, kind, area, bits, x: X(x + P / 2), z: Z(y + P / 2), g: null, works: [], chests: bits.chests.map((c, k) => [...c, bits.chests.from + k]) })); }
+// 1つの区画を組み立てる
+function raise(p) {
+  const ground_ = land, before = works, g = p.g = new THREE.Group(), still = []; works = [];
+  p.bits.walls.forEach((w, n) => {
+    const i = p.bits.walls.from + n, c = placeOf(w, i), snowy = Stage.AREAS[Stage.current.areas[p.area].no][1] === "#eef4f7", had = works.length, tone = Stage.AREAS[Stage.current.areas[p.area].no]; land = new THREE.Group();
+    c.roof = snowy ? "#ffffff" : ["#a5543f", "#5f8068", "#7d6a9a", "#c98a3c"][i % 4];
+    if (w[5] === "pine") pine(c, tone[1] === "#eef4f7"); else if (w[5] === "tree") tree(c, "#6b4d37", ...[["#6f9f4e", "#82b25d"], ["#5c8f4a", "#74a558"], ["#88a94a", "#9dbb5c"]][i % 3]); else if (w[5]) Object.values(PLACES).find((q) => q.kinds?.[w[5]]).kinds[w[5]](c, i); else crate(w, c.top);
+    works.length === had || ["lodge", "tank"].includes(w[5]) ? still.push(land) : g.add(land);   // 動く所のある建物は、まとめない
   });
-  for (const p of plots) { bake(p.still, p.g); p.still = null; }
-  land = ground_;
+  land = new THREE.Group(); if (p.bits.high) placeAll({ look: "island", part: true, plats: p.bits.plats, ramps: p.bits.ramps });
+  for (const [x, y, r] of p.bits.ponds) for (const [rr, color, h] of [[r + 4, Stage.current.edge, 1], [r, Stage.current.pond, 1.6]]) { const m = new THREE.Mesh(new THREE.CircleGeometry(rr, 40), new THREE.MeshBasicMaterial({ color })); m.rotation.x = -Math.PI / 2; m.position.set(X(x), h, Z(y)); land.add(m); }
+  for (const [hx, hy, r] of p.bits.hills) {                     // 丘：塗れる床を、もちあげた板
+    const at = [], uv = [], N = 44, R = 15, v = (i, a) => { const d = r * i / R, x = hx + Math.cos(a / N * Math.PI * 2) * d, y = hy + Math.sin(a / N * Math.PI * 2) * d; at.push(X(x), ground(x, y) + 0.3, Z(y)); uv.push(x / UW, 1 - y / UH); }, index = [];
+    for (let i = 0; i <= R; i++) for (let a = 0; a <= N; a++) v(i, a); for (let i = 0; i < R; i++) for (let a = 0; a < N; a++) { const q = i * (N + 1) + a; index.push(q, q + N + 1, q + 1, q + 1, q + N + 1, q + N + 2); }
+    const g_ = new THREE.BufferGeometry(); g_.setAttribute("position", new THREE.Float32BufferAttribute(at, 3)); g_.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g_.setIndex(index.map((_, k) => index[k - k % 3 + [0, 2, 1][k % 3]])); g_.computeVertexNormals(); land.add(new THREE.Mesh(g_, floorMat));
+  }
+  if (p.kind !== "sea" && p.kind !== "shore") {                  // 草と花
+    const tone = Stage.AREAS[Stage.current.areas[p.area].no], blades = [], stems = [], petals = [], hearts = [], P = Stage.PLOT, dark = "#" + new THREE.Color(tone[2]).multiplyScalar(0.72).getHexString();
+    for (let n = 0; n < 34; n++) { const k = p.i * 131 + n * 977, x = p.x + W / 2 - P / 2 + k * 13 % P, y = p.z + H / 2 - P / 2 + k * 29 % P, z = ground(x, y); if (Stage.inWall(x, y, 14) || Stage.inPond(x, y) || Stage.step(x, y)) continue; for (let b = 0; b < 4; b++) { const t = 13 + (k + b * 5) % 10; blades.push([4.6, t, 4.6, X(x) + Math.cos(b * 1.9 + k) * 5, z + t / 2 - 1, Z(y) + Math.sin(b * 1.9 + k) * 5, (b - 1.5) * 0.16]); } if (n % 3 === 0) { const t = 17 + k % 6; stems.push([1.6, t, 1.6, X(x) + 9, z + t / 2, Z(y), 0]); petals.push([9, 5, 9, X(x) + 9, z + t, Z(y), 0]); hearts.push([4, 4, 4, X(x) + 9, z + t + 2, Z(y), 0]); } }
+    sprout(new THREE.ConeGeometry(0.5, 1, 4), dark, blades); sprout(new THREE.ConeGeometry(0.5, 1, 4), dark, stems); sprout(new THREE.IcosahedronGeometry(0.6, 1), tone[6], petals); sprout(new THREE.IcosahedronGeometry(0.6, 0), tone[6] === "#f2e36b" ? "#d98f3f" : "#f6c945", hearts);
+  }
+  still.push(land); bake(still, g); p.works = works; works = before; land = ground_; land.add(g);
+}
+function raze(p) { p.g.traverse((o) => { if (!o.isSprite) o.geometry?.dispose(); if (o.material && o.material !== floorMat) o.material.dispose(); }); land.remove(p.g); p.g = null; p.works = []; }
+// カメラの近くの区画だけを組み立てて、遠くなったらかたづける
+function keepPlots(eye, dt, time) {
+  const far = scene.fog.far + 450; let next = [], t0 = performance.now();
+  for (const p of plots) { const d = Math.hypot(p.x - eye.x, p.z - eye.z); if (p.g) { p.g.visible = d < far; if (d > far + 900) raze(p); else if (p.g.visible) for (const f of p.works) f(time, dt); } else if (d < far) next.push([d, p]); }
+  next.sort((a, b) => a[0] - b[0]); for (const [, p] of next) { raise(p); if (performance.now() - t0 > (next.length > 20 ? 30 : 5)) break; }   // 始まりのときはまとめて、走っている間は少しずつ
+}
+function sprout(geo, color, list) { if (!list.length) return; const m = crowdOf(geo, color, list.length), o = new THREE.Object3D(); list.forEach(([w, h, d, x, y, z, lean], i) => { o.scale.set(w, h, d); o.position.set(x, y, z); o.rotation.set(lean, 0, lean * 0.7); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); }   // 草・花
+let coastLines = null;
+function grassland(g, st, edge, rough) {                          // rough＝大きいマップ用。こまかいもようは、はぶく
+  const P = Stage.PLOT, hue = (q) => Stage.AREAS[st.areas[q[3]].no], now = Stage.current; g.save();
+  if (edge) {
+    if (coastLines?.st !== now) { const path = (off) => { const q = new Path2D(); Stage.coastOf(off, 720).forEach(([x, y], i) => i ? q.lineTo(x, y) : q.moveTo(x, y)); q.closePath(); return q; }; coastLines = { st: now, sand: path(0), wet: path(46), grass: path(250) }; }
+  }
+  for (const q of st.plots) { g.fillStyle = hue(q)[1]; g.fillRect(q[0], q[1], P, P); }
+  for (const q of st.plots) { g.fillStyle = hue(q)[1]; for (let i = 0; i < 10; i++) { const k = q[0] / P * 7 + q[1] / P * 13 + i * 31, a = i * 0.628, r = 150 + k * 17 % 90; g.beginPath(); g.arc(q[0] + P / 2 + Math.cos(a) * P * 0.45, q[1] + P / 2 + Math.sin(a) * P * 0.45, r, 0, 7); g.fill(); } }
+  if (!rough) for (const q of st.plots) for (let i = 0; i < 20; i++) { const k = q[0] * 7 + q[1] * 13 + i * 733, r = 30 + k % 67, x = q[0] + k * 3 % P, y = q[1] + k * 7 % P; g.fillStyle = hue(q)[2]; g.beginPath(); g.ellipse(x, y, r, r * 0.55, i, 0, 7); g.fill(); }
+  if (edge) { g.globalCompositeOperation = "destination-in"; g.fill(coastLines.grass); g.globalCompositeOperation = "destination-over"; g.fillStyle = "#ead9a8"; g.fill(coastLines.wet); g.fillStyle = "#cdb47e"; g.fill(coastLines.sand); }   // 草を海岸の形に1回だけ切り抜いて、下に砂をしく
+  g.restore();
 }
 PLACES.island = {
-  deck: { top: "#cfc8b8", line: "#b5ad9c", side: "#a2998a", joint: "#857c6e", trim: "#f3ecdc", beam: "#8d8375", sv: 58, sh: 22 }, stairs: true, kinds: {}, low() {},
+  deck: { top: "#b8c48e", line: "#a8b57e", side: "#9a9184", joint: "#7f776b", trim: "#c9d3a0", beam: "#86b56e", sv: 66, sh: 30 }, low(c, i) { crate([c.x, c.y, c.ww, c.hh], c.top); },
+  kinds: {
+    rock(c, i) {                                                 // ごつごつした岩
+      for (const [x, z, k, up, color] of [[0, 0, 1, 0.5, "#9b978b"], [0.3, 0.18, 0.62, 0.34, "#8a867b"], [-0.28, -0.2, 0.56, 0.3, "#aaa69a"]]) { const m = new THREE.Mesh(new THREE.DodecahedronGeometry(1, 0), lambert(color)); m.position.set(c.cx + x * c.ww, c.top * up, c.cz + z * c.hh); m.scale.set(c.ww * 0.6 * k, c.top * (k === 1 ? 0.56 : 0.42), c.hh * 0.6 * k); m.rotation.y = i * 1.7 + x * 4; land.add(m); }
+    },
+  },
   floor(g, st) {
-    for (let i = 0; i < W * H / 26000; i++) { const x = i * 733.7 % W, y = i * 419.3 % H, r = 40 + i * 37 % 90; g.fillStyle = i % 2 ? "#9fc07e" : "#b2d090"; g.beginPath(); g.ellipse(x, y, r, r * 0.6, i, 0, 7); g.fill(); }
-    const road = (x, y, w, h) => { g.fillStyle = "#cbbd9c"; g.fillRect(x, y, w, h); g.fillStyle = "#dccfae"; g.fillRect(x + (w < h ? 9 : 0), y + (w < h ? 0 : 9), w - (w < h ? 18 : 0), h - (w < h ? 0 : 18)); };
-    for (let x = 0; x <= W; x += 624) road(x - 44, 0, 88, H); for (let y = 0; y <= H; y += 624) road(0, y - 44, W, 88);
-    g.fillStyle = "#dccfae"; for (let x = 0; x <= W; x += 624) for (let y = 0; y <= H; y += 624) g.fillRect(x - 35, y - 35, 70, 70);
-    for (const [px, py, kind] of st.plots) {
-      const x = px + 65, y = py + 65, s = 494, tone = { house: ["#d9b27c", "#c69c63"], shops: ["#efe6da", "#d8c9b4"], farm: ["#c39a63", "#a67d49"], yard: ["#b9bdba", "#a3a8a5"], lodge: ["#f4f9fc", "#dbe8f0"], school: ["#dfe3e2", "#c9cfcd"], base: ["#c8c4ba", "#b5b1a7"], works: ["#c3cbd0", "#aab4ba"], lookout: ["#c2bca9", "#aca58f"] }[kind]; if (!tone) continue;
-      g.fillStyle = tone[1]; g.fillRect(x - 8, y - 8, s + 16, s + 16); g.fillStyle = tone[0]; g.fillRect(x, y, s, s);
-      if (kind === "house" || kind === "farm") lines(g, x, y, s, s, 32, true, tone[1], 3); else if (kind === "lodge" || kind === "base" || kind === "lookout") for (let i = 0; i < 16; i++) { g.fillStyle = tone[1]; g.beginPath(); g.arc(x + 40 + i * 137 % 414, y + 40 + i * 211 % 414, 12 + i % 4 * 8, 0, 7); g.fill(); } else { lines(g, x, y, s, s, 82, true, tone[1], 3); lines(g, x, y, s, s, 82, false, tone[1], 3); }
+    grassland(g, st, st.plots.some((q) => q[2] === "shore" || q[2] === "sea")); const P = Stage.PLOT;
+    for (const [px, py, kind, , b] of st.plots) {
+      if (kind === "hut") { const [x, y, w, h] = b.walls[0]; g.fillStyle = "#c9ae7c"; for (let i = 0; i < 9; i++) { const a = i * 0.7; g.beginPath(); g.ellipse(x + w / 2 + Math.cos(a) * w * 0.42, y + h / 2 + Math.sin(a) * h * 0.42, 92, 78, a, 0, 7); g.fill(); } }   // 小屋のまわりは、ふみかためた土
+      for (const [x, y, r] of b.ponds) { g.fillStyle = "#dcc993"; for (let i = 0; i < 12; i++) { const a = i * 0.524; g.beginPath(); g.arc(x + Math.cos(a) * r * 0.8, y + Math.sin(a) * r * 0.8, r * 0.2 + 24 + i * 7 % 15, 0, 7); g.fill(); } }
+      for (const [x, y, w, h, , look] of b.walls) if (look === "rock") { g.fillStyle = "#8b877a50"; g.beginPath(); g.ellipse(x + w / 2, y + h / 2, w * 0.72, h * 0.72, 0, 0, 7); g.fill(); }
     }
-    for (const [x, y, w, h, vx, vy] of st.belts) { g.fillStyle = "#ffffff"; g.fillRect(x - 12, y - 12, w + 24, h + 24); g.fillStyle = "#4b555c"; g.fillRect(x, y, w, h); }
   },
   extra(st) {
-    if (st.sea) { const m = new THREE.Mesh(new THREE.BoxGeometry(W + 260, 40, H + 260), lambert("#e6d3a0")); m.position.y = -31; land.add(m); }   // 砂はま
-    if (st.name.endsWith("よる")) { starsAt(); const moon = orb(260, "#fff6d2", -3000, 2600, -6400); moon.material.dispose(); moon.material = new THREE.MeshBasicMaterial({ color: "#fff6d2", fog: false }); } else cloudsAt();
+    for (const [off, k, y] of [[-420, 0.28, -28], [-170, 0.55, -24]]) { const q = new THREE.Shape(); Stage.coastOf(off, 360).forEach(([x, y_], i) => i ? q.lineTo(X(x), -Z(y_)) : q.moveTo(X(x), -Z(y_))); const m = new THREE.Mesh(new THREE.ShapeGeometry(q), new THREE.MeshBasicMaterial({ color: new THREE.Color(st.sea).lerp(new THREE.Color("#c9f2ee"), k) })); m.rotation.x = -Math.PI / 2; m.position.y = y; land.add(m); }   // 海岸に近いほど、明るい浅せ
+    const world = land; skyBox = land = new THREE.Group(); world.add(skyBox);
+    if (st.name.endsWith("よる")) { starsAt(); const moon = orb(260, "#fff6d2", -3000, 2600, -6400); moon.material.dispose(); moon.material = new THREE.MeshBasicMaterial({ color: "#fff6d2", fog: false }); } else cloudsAt(); land = world;
   },
 };
 const paintVerts = (g, color) => { const c = new THREE.Color(color), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(a, i * 3); g.setAttribute("color", new THREE.BufferAttribute(a, 3)); return g; };
@@ -2831,7 +2921,7 @@ const chestMat = new THREE.MeshLambertMaterial({ vertexColors: true }), beamGeo 
 const chestPool = pool(() => { const root = new THREE.Group(), lid = new THREE.Mesh(chestLid, chestMat), beam = new THREE.Mesh(beamGeo, glow("#ffd84a")); lid.position.set(0, 23, -15); beam.scale.y = 190; beam.material.side = THREE.DoubleSide; root.add(new THREE.Mesh(chestBody, chestMat), lid, beam); Object.assign(root.userData, { lid, beam }); return root; });
 const itemPool = pool(() => { const root = new THREE.Group(), gun = new THREE.Group(), ring = new THREE.Mesh(new THREE.RingGeometry(20, 25, 32), glow("#ffffff")), beam = new THREE.Mesh(beamGeo, glow("#ffffff")); ring.rotation.x = -Math.PI / 2; ring.position.y = 2; gun.position.y = 26; gun.scale.setScalar(1.25); beam.scale.set(0.7, 90, 0.7); beam.material.side = THREE.DoubleSide; root.add(gun, ring, beam); Object.assign(root.userData, { gun, beam, no: -1 }); return root; });
 // もやもやのかべ
-const haze_ = (() => { const cv = document.createElement("canvas"); cv.width = 256; cv.height = 128; const g = cv.getContext("2d"), q = g.createLinearGradient(0, 0, 0, 128); q.addColorStop(0, "#a45cff00"); q.addColorStop(0.55, "#8a3fe070"); q.addColorStop(1, "#6f22c9d8"); g.fillStyle = q; g.fillRect(0, 0, 256, 128); for (let i = 0; i < 30; i++) { g.fillStyle = "#ffffff22"; g.beginPath(); g.ellipse(i * 47 % 256, 40 + i * 31 % 88, 22, 7, 0, 0, 7); g.fill(); } const tex = new THREE.CanvasTexture(cv); tex.wrapS = THREE.RepeatWrapping; tex.repeat.x = 40; const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 120, 1, true).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false, fog: false })); m.visible = false; m.frustumCulled = false; m.renderOrder = 3; scene.add(m); return m; })();
+const haze_ = (() => { const cv = document.createElement("canvas"); cv.width = 256; cv.height = 128; const g = cv.getContext("2d"), q = g.createLinearGradient(0, 0, 0, 128); q.addColorStop(0, "#ffffff00"); q.addColorStop(0.55, "#e3f3ff80"); q.addColorStop(1, "#a9d3f2e0"); g.fillStyle = q; g.fillRect(0, 0, 256, 128); for (let i = 0; i < 30; i++) { g.fillStyle = "#ffffff40"; g.beginPath(); g.ellipse(i * 47 % 256, 40 + i * 31 % 88, 22, 7, 0, 0, 7); g.fill(); } const tex = new THREE.CanvasTexture(cv); tex.wrapS = THREE.RepeatWrapping; tex.repeat.x = 160; const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 120, 1, true).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false, fog: false })); m.visible = false; m.frustumCulled = false; m.renderOrder = 3; scene.add(m); return m; })();
 let soloUp = 0, ringNow = null, eyeOn = -1, myPlace = 0, fogT = 0;
 const soloOn = (s) => !!Stage.solo && !!s?.solo && s.state === "play";
 // やられたあとに見る人。クリックで次の人
@@ -2842,31 +2932,55 @@ function watchWho(s, step = 0) {
 addEventListener("pointerdown", (e) => { if (soloOn(snap) && me.slot >= 0 && snap.chars[me.slot][3] && !e.target.closest?.("button")) watchWho(snap, 1); });
 addEventListener("keydown", (e) => { if (e.code === "Enter" && !e.repeat) { if (soloOn(snap) && joined && (me.slot < 0 || snap.chars[me.slot][3])) $("back").onclick(); else if (Stage.solo && finalT > 2.5) finalT = 99; } });
 $("leave").onclick = () => $("back").onclick(); $("rank").onclick = () => { if (finalT > 2.5) finalT = 99; };
+function keepLand(dt, time) { const eye = camera.position; keepPlots(eye, dt, time); keepTiles(eye.x + W / 2, eye.z + H / 2, held.size < 40 ? 40 : 2); if (skyBox) skyBox.position.set(eye.x, 0, eye.z); }
+let areaNow = "", areaT = 0;
 function drawSolo(s, dt, time, mine, a) {
   const on = soloOn(s), v = s.solo, eye = camera.position; haze_.visible = !!ringNow && Stage.solo > 0 && (on || s.state === "result");
-  for (const p of plots) p.g.visible = Math.hypot(p.x - eye.x, p.z - eye.z) < scene.fog.far + 450;
-  const near = (x, y, far) => Math.hypot(X(x) - eye.x, Z(y) - eye.z) < far, list = Stage.current.chests || [];
-  chestPool(on ? list.map((c, i) => [...c, i]).filter(([x, y]) => near(x, y, 1700)) : [], (o, [x, y, i]) => { const open = v.open.includes(i), u = o.userData; o.position.set(X(x), ground(x, y), Z(y)); u.lid.rotation.x = open ? -1.9 : -0.03 * Math.max(0, Math.sin(time * 5 + i)); u.beam.visible = !open; u.beam.material.opacity = 0.16 + 0.06 * Math.sin(time * 3 + i); });
+  keepLand(dt, time);
+  const near = (x, y, far) => Math.hypot(X(x) - eye.x, Z(y) - eye.z) < far, list = on ? plots.filter((p) => Math.hypot(p.x - eye.x, p.z - eye.z) < 2300).flatMap((p) => p.chests) : [];
+  chestPool(list.filter(([x, y]) => near(x, y, 1700)), (o, [x, y, i]) => { const open = v.open.includes(i), u = o.userData; o.position.set(X(x), ground(x, y), Z(y)); u.lid.rotation.x = open ? -1.9 : -0.03 * Math.max(0, Math.sin(time * 5 + i)); u.beam.visible = !open; u.beam.material.opacity = 0.16 + 0.06 * Math.sin(time * 3 + i); });
   itemPool(on ? v.items.filter(([, x, y]) => near(x, y, 1500)) : [], (o, [id, x, y, z, w]) => { const u = o.userData; o.position.set(X(x), z, Z(y)); if (u.no !== w) { u.no = w; u.gun.clear(); u.gun.add(...gunModel(w, 1)); } u.gun.rotation.y = time * 1.4 + id; u.gun.position.y = 26 + Math.sin(time * 2.4 + id) * 4; u.beam.material.opacity = 0.18; });
   if (on) { const z = v.z; ringNow ||= z.slice(0, 3); for (let i = 0; i < 3; i++) ringNow[i] += (z[i] - ringNow[i]) * Math.min(1, dt * 6); } else if (s.state !== "result") ringNow = null;
   if (haze_.visible && ringNow) { haze_.position.set(X(ringNow[0]), -40, Z(ringNow[1])); haze_.scale.set(Math.max(2, ringNow[2]), 620, Math.max(2, ringNow[2])); haze_.material.map.offset.x = time * 0.02; }
   const c = s.chars[mine], out = on && ringNow && Math.hypot(c[0] - v.z[0], c[1] - v.z[1]) > v.z[2], dead = on && me.slot >= 0 && !!s.chars[me.slot][3];
   fogT += ((out ? 1 : 0) - fogT) * Math.min(1, dt * 5); $("fogin").style.opacity = fogT * (0.8 + Math.sin(time * 5) * 0.15);
-  $("spect").hidden = $("leave").hidden = !dead; $("take").hidden = true; if (!on) { myPlace = 0; eyeOn = -1; return; }
+  $("spect").hidden = $("leave").hidden = !dead; $("take").hidden = true; if (!on) { myPlace = 0; eyeOn = -1; $("bag").hidden = true; return; }
+  { const p = Stage.plotOf(c[0], c[1]), area = p && Stage.current.areas[p[3]]; if (p && !dead && (areaT -= dt) < 0) { areaT = 0.5; const name = area.name; if (name !== areaNow) { areaNow = name; const row = make("div", name); row.className = "big"; notice(row); } } }
+  if (dead) $("bag").hidden = true; else drawBag(v.bags?.[me.slot]);
   $("ttake").hidden = dead; const clock = `${Math.floor(v.t / 60)}:${String(v.t % 60).padStart(2, "0")}`;
   $("top").textContent = `のこり ${v.n}人`; $("dscore").hidden = false; { const [p, q, r] = $("dscore").children; p.textContent = r.textContent = ""; q.textContent = v.last && !v.m && v.t > 900 ? "もやもやが島をおおった！" : v.m ? `もやもやがせまってくる！ ${clock}` : `もやもやが動くまで ${clock}`; }
   if (dead) { a.tag.visible = false; a.bar(false); myPlace ||= v.n + 1; $("spect").firstChild.textContent = `${myPlace}位！`; $("spect").lastChild.textContent = `${nameOf(mine)} を見ています　クリックで次の人・Enter でぬける`; $("msg").textContent = ""; }
   $("carry").hidden = !(out || c.bare) || dead; if (out) $("carry").textContent = "もやもやの中！ 地図の白い円へ急ごう"; else if (c.bare) $("carry").textContent = "武器がない！ 光っている宝箱をさがそう";
   $("cross").style.visibility = c.bare ? "hidden" : ""; $("wname").textContent = c.bare ? `${TEAM[kindOf(teamOf(mine))]}・武器なし` : $("wname").textContent; if (c.bare) { $("sname").textContent = "サブ武器なし"; $("kit").hidden = $("tank").hidden = $("dry").hidden = true; }
-  if (!dead && !c.bare) { let best = null, top = 38; for (const o of v.items) { const d = Math.hypot(o[1] - c[0], o[2] - c[1]); if (d < top && Math.abs(o[3] - c[14]) < 50) { top = d; best = o; } } if (best) { $("take").hidden = false; $("take").replaceChildren(make("kbd", "F"), ` 持ちかえる：${ARMS[best[4]].name}＋${SUBS[best[5]].name}`); } }
+  if (!dead && (v.bags?.[me.slot]?.length || 0) > 5) { let best = null, top = 38; for (const o of v.items) { const d = Math.hypot(o[1] - c[0], o[2] - c[1]); if (d < top && Math.abs(o[3] - c[14]) < 50) { top = d; best = o; } } if (best) { $("take").hidden = false; $("take").replaceChildren(make("kbd", "F"), ` 今の武器と取りかえる：${ARMS[best[4]].name}＋${SUBS[best[5]].name}`); } }
 }
-// 島の地図に、円・宝箱・落ちている武器をかく
-function mapSolo(g, z, s, u, k) {
-  const v = s.solo; if (!v) return; const [x, y, r, nx, ny, nr] = v.z;
-  g.save(); g.beginPath(); g.rect(0, 0, 240, MAPH); g.moveTo(x * k + Math.max(0.1, r * k), y * k); g.arc(x * k, y * k, Math.max(0.1, r * k), 0, 7, true); g.fillStyle = "#6f22c999"; g.fill("evenodd"); g.restore();
-  g.lineWidth = 1.6 * u; g.strokeStyle = "#b56bff"; g.beginPath(); g.arc(x * k, y * k, r * k, 0, 7); g.stroke(); if (nr * k > 0.6) { g.strokeStyle = "#ffffff"; g.beginPath(); g.arc(nx * k, ny * k, nr * k, 0, 7); g.stroke(); }
-  (Stage.current.chests || []).forEach(([a, b], i) => { if (v.open.includes(i)) return; g.fillStyle = "#ffc83d"; g.fillRect(a * k - 1.6 * u, b * k - 1.6 * u, 3.2 * u, 3.2 * u); });
-  if (z > 1) for (const [, a, b] of v.items) { g.fillStyle = "#ffffff"; g.beginPath(); g.arc(a * k, b * k, 1.2, 0, 7); g.fill(); }
+// もちもの：5つの枠。中身が変わったときだけ作りなおす
+let bagNow = "";
+function drawBag(b) {
+  const key = JSON.stringify(b || 0) + me.slot; $("bag").hidden = false; if (key === bagNow) return; bagNow = key; const team = kindOf(teamOf(me.slot));
+  const pic = (type, id) => Object.assign(make("img", ""), { alt: "", src: type === "a" ? icon("a" + id + team, () => gunModel(id, team)) : icon("s" + id + team, () => gearModel(id, team)) });
+  $("bag").replaceChildren(...Array.from({ length: 5 }, (_, n) => { const d = make("div", ""), q = b?.[n + 1]; d.dataset.n = n + 1; if (q) { d.className = b[0] === n ? "full on" : "full"; d.append(pic("a", q[0]), pic("s", q[1])); } d.append(make("b", n + 1)); return d; }));
+}
+// 島の地図。小さい方は自分のまわりだけ（宝箱も見える）、大きい方は島ぜんぶとエリアの名前
+function soloMap(g, z, s, mine) {
+  const me_ = s.chars[mine], big_ = z > 1, k = big_ ? 240 / W : 240 / 4400, ox = big_ ? 0 : me_[0] - 120 / k, oy = big_ ? 0 : me_[1] - MAPH / 2 / k, u = big_ ? 0.6 : 1, x_ = (x) => (x - ox) * k, y_ = (y) => (y - oy) * k;
+  g.setTransform(z, 0, 0, z, 0, 0); g.fillStyle = Stage.current.sea; g.fillRect(0, 0, 240, MAPH);
+  if (big_) g.drawImage(overview.cv, 0, 0, 240, MAPH);
+  else {
+    for (let j = Math.floor(oy / TILE); j * TILE < oy + MAPH / k; j++) for (let i = Math.floor(ox / TILE); i * TILE < ox + 240 / k; i++) if (inWorld(i, j) && held.get(slotOf(i, j)) === tileNo(i, j)) g.drawImage(ink, (i % TILES) * TPX, (j % TILES) * TPX, TPX, TPX, x_(i * TILE), y_(j * TILE), TILE * k + 0.4, TILE * k + 0.4);
+    for (const p of plots) { if (Math.abs(p.x + W / 2 - me_[0]) > 2900 || Math.abs(p.z + H / 2 - me_[1]) > 2900) continue; for (const q of p.bits.walls) { if (q[5] === "tree" || q[5] === "pine") { g.fillStyle = "#3f7a4a"; g.beginPath(); g.arc(x_(q[0] + 25), y_(q[1] + 25), 62 * k, 0, 7); g.fill(); } else { g.fillStyle = q[5] === "rock" ? "#7f7b70" : q[5] === "barn" ? "#c24b3a" : "#8a5c38"; g.fillRect(x_(q[0]), y_(q[1]), q[2] * k, q[3] * k); } } g.fillStyle = Stage.current.pond; for (const [x, y, r] of p.bits.ponds) { g.beginPath(); g.arc(x_(x), y_(y), r * k, 0, 7); g.fill(); } }
+  }
+  const v = s.solo; if (v) {
+    const [x, y, r, nx, ny, nr] = v.z; g.save(); g.beginPath(); g.rect(0, 0, 240, MAPH); g.moveTo(x_(x) + Math.max(0.1, r * k), y_(y)); g.arc(x_(x), y_(y), Math.max(0.1, r * k), 0, 7, true); g.fillStyle = "#d6ecfcb0"; g.fill("evenodd"); g.restore();
+    g.lineWidth = 2.4 * u; g.strokeStyle = "#3f8fd0"; g.beginPath(); g.arc(x_(x), y_(y), r * k, 0, 7); g.stroke(); if (nr * k > 0.6) { g.strokeStyle = "#1d2340"; g.lineWidth = 3.4 * u; g.beginPath(); g.arc(x_(nx), y_(ny), nr * k, 0, 7); g.stroke(); g.strokeStyle = "#ffffff"; g.lineWidth = 2 * u; g.stroke(); }
+    if (!big_) { for (const p of plots) if (Math.abs(p.x + W / 2 - me_[0]) < 2900 && Math.abs(p.z + H / 2 - me_[1]) < 2900) for (const [a, b, i] of p.chests) if (!v.open.includes(i)) { g.fillStyle = "#1d2340"; g.fillRect(x_(a) - 2.6, y_(b) - 2.6, 5.2, 5.2); g.fillStyle = "#ffc83d"; g.fillRect(x_(a) - 1.8, y_(b) - 1.8, 3.6, 3.6); }
+      for (const [, a, b] of v.items) { g.fillStyle = "#ffffff"; g.beginPath(); g.arc(x_(a), y_(b), 2, 0, 7); g.fill(); } }
+    if (nr && Math.hypot(me_[0] - nx, me_[1] - ny) > nr) { g.strokeStyle = "#ffffff"; g.lineWidth = 1.6 * u; g.setLineDash([4 * u, 3 * u]); const d = Math.hypot(me_[0] - nx, me_[1] - ny), q = 1 - nr / d; g.beginPath(); g.moveTo(x_(me_[0]), y_(me_[1])); g.lineTo(x_(me_[0] + (nx - me_[0]) * q), y_(me_[1] + (ny - me_[1]) * q)); g.stroke(); g.setLineDash([]); }   // 次の円への、いちばん近い道
+  }
+  if (big_) { g.font = "800 6.5px sans-serif"; g.textAlign = "center"; g.lineJoin = "round"; for (const a of Stage.current.areas) { const t = a.name, w = g.measureText(t).width / 2 + 2, x = Math.max(w, Math.min(240 - w, a.i * Stage.PLOT * k)), y = Math.max(7, a.j * Stage.PLOT * k); g.lineWidth = 2; g.strokeStyle = "#1d2340"; g.strokeText(t, x, y); g.fillStyle = "#fff"; g.fillText(t, x, y); } }
+  if (me_[3]) return; const x = x_(me_[0]), y = y_(me_[1]); g.fillStyle = "#ff5f6d66"; g.beginPath(); g.moveTo(x, y); g.arc(x, y, big_ ? 13 : 30, yaw - 0.5, yaw + 0.5); g.closePath(); g.fill();
+  g.beginPath(); g.arc(x, y, 6 * u, 0, 7); g.fillStyle = "#ff5f6d"; g.fill(); g.lineWidth = 1.4 * u; g.strokeStyle = "#1d2340"; g.stroke();
+  if (big_) { g.font = "800 5px sans-serif"; g.textAlign = "center"; g.lineWidth = 1.6; g.strokeStyle = "#1d2340"; g.fillStyle = "#ffd3d8"; const ty = y < 12 ? y + 9 : y - 5, tx = Math.max(14, Math.min(226, x)); g.strokeText(nameOf(mine), tx, ty); g.fillText(nameOf(mine), tx, ty); }
 }
 // 結果：勝った人を映しながら、順位をならべる
 function soloFinal(dt, result, time) {
@@ -2906,6 +3020,7 @@ const heights = (() => {
 })();
 // 地図をかく。z は大きさ（1 が右上の小さい地図）
 function drawMap(g, z, s, mine) {
+  if (Stage.solo) return soloMap(g, z, s, mine);
   const k = MAP, u = z > 1 ? 0.6 : 1;
   g.setTransform(z, 0, 0, z, 0, 0); g.clearRect(0, 0, 240, MAPH); g.drawImage(ink, 0, 0, 240, MAPH);
   if (z > 1) g.drawImage(heights(), 0, 0, 240, MAPH);
@@ -2923,7 +3038,6 @@ function drawMap(g, z, s, mine) {
     const bx = Stage.DOCK[teamOf(mine)].x * k; g.strokeStyle = COLOR[teamOf(mine)]; g.lineWidth = 3 * u; g.beginPath(); g.arc(bx, H / 2 * k, 95 * k, 0, 7); g.stroke(); g.lineWidth = u;
     for (const [, x, y, , n] of s.dango.list) { g.beginPath(); g.arc(x * k, y * k, (n > 1 ? 7 : 4) * u, 0, 7); g.fillStyle = n > 1 ? "#ffc928" : "#ff5f9d"; g.fill(); g.strokeStyle = "#1d2340"; g.stroke(); }
   }
-  if (s.solo) mapSolo(g, z, s, u, k);
   s.chars.forEach((o, i) => {
     if (o[3] || teamOf(i) !== teamOf(mine)) return;
     const x = o[0] * k, y = o[1] * k, self = i === mine;
@@ -3297,7 +3411,7 @@ function apply(dt, time) {
   $("away").lastChild.textContent = away ? "ほかの窓が選ばれていて、キーがきかなくなっています" : "マウスを画面の中に固定します";              // ほかの窓が選ばれるとキーが届かない。気づけるように知らせる
   updateGuide(playing && !before && !c.bare && (mine === me.slot || !Stage.solo) && !c[3] && !c[4] && !c[13], c, a);
   drawTower(s, dt, playing, k, time);
-  const watching = over && (s.tower ? resultT < 6 : s.result?.[2] === "solo" ? !soloFinal(dt, s.result, time) : !finalScene(dt, s.result)); if (Stage.solo && !playing) drawSolo(s, dt, time, mine, a); else if (!Stage.solo) { $("spect").hidden = $("leave").hidden = $("take").hidden = $("ttake").hidden = true; $("fogin").style.opacity = 0; if (haze_.visible || ringNow) { haze_.visible = false; ringNow = null; chestPool([], () => {}); itemPool([], () => {}); } $("cross").style.visibility = ""; };
+  const watching = over && (s.tower ? resultT < 6 : s.result?.[2] === "solo" ? !soloFinal(dt, s.result, time) : !finalScene(dt, s.result)); if (Stage.solo && !playing) drawSolo(s, dt, time, mine, a); else if (!Stage.solo) { $("bag").hidden = $("spect").hidden = $("leave").hidden = $("take").hidden = $("ttake").hidden = true; $("fogin").style.opacity = 0; if (haze_.visible || ringNow) { haze_.visible = false; ringNow = null; chestPool([], () => {}); itemPool([], () => {}); } $("cross").style.visibility = ""; };
 
   show(!playing && !watching);
   if (playing) reward = null;
