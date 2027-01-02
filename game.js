@@ -105,7 +105,7 @@ function respawn(c) {
 
 // 1升目塗った分の SP をためる。c.fill は今ためてよい残りで、時間がたつとふえる
 function charge(c) {
-  const add = awake(c, "gauge") * c.b.sp * (SOLO ? (c.b.spfill || 0) + turfOf(c, "spfill") : 1) * EACH, give = tower.on ? add : Math.min(c.fill, add * SP_PACE[kindOf(c.team)]);
+  const add = awake(c, "gauge") * c.b.sp * (SOLO ? c.b.spfill || 0 : 1) * EACH, give = tower.on ? add : Math.min(c.fill, add * SP_PACE[kindOf(c.team)]);
   c.fill -= give; c.gauge = Math.min(SP_NEED, c.gauge + give);
 }
 // サバイバルの島は広いので、塗れる升かどうかは、表にしないで、塗るときに調べる（メモリをへらすため）
@@ -121,7 +121,6 @@ function spillOver(x, y, r, team) {
 // なわばり：チームごとの塗った升の数と、そのLv（1秒に1回だけ数えなおす）
 let inked = [], turfLv = [], turfNow = [];
 function turfing() { for (const c of slots) if (c.dead <= 0 && inked[c.team] >= 0) { turfNow[c.team] = Stage.turf(inked[c.team] * CELL * CELL, solo.duo); turfLv[c.team] = turfNow[c.team][1]; } }
-const turfOf = (c, key) => SOLO ? Stage.TURF[key][turfLv[c.team] || 0] : 0;
 // by を渡すと、新しく自分の色にした分だけ SP がたまる
 function paint(x, y, r, team, by, thin) {                       // thin＝軌道のしぶき。まわりのとびちりは付けない（通信をへらす）
   if (by) r *= by.b.paint * tower.wide(by);
@@ -335,7 +334,7 @@ function loot(c) {
   return [one(left.length ? left : arms), one(pool(SHOP_SUBS, START_SUBS, Up.canSub))];
 }
 let gameOver = false;                                         // サバイバル：ダウンにしないで、ほんとうにたおすとき
-const solo = makeSurvive({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond, support, loot, free: (c) => free(c), paint: (...a) => paint(...a), damage: (...a) => damage(...a), fx: (e) => fx.push(e), human: (c) => !!c.player, kill: (c, by) => { c.roll = 0; c.safe = 0; c.hp = 0; gameOver = true; damage(c, 1, by ? by.team : 0, by || null); gameOver = false; } });
+const solo = makeSurvive({ turf: (team) => turfLv[team] || 0, W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond, support, loot, free: (c) => free(c), paint: (...a) => paint(...a), damage: (...a) => damage(...a), fx: (e) => fx.push(e), human: (c) => !!c.player, kill: (c, by) => { c.roll = 0; c.safe = 0; c.hp = 0; gameOver = true; damage(c, 1, by ? by.team : 0, by || null); gameOver = false; } });
 const PUSH = MEGA ? 4 : 2;                                     // CPU 用：いつもみこしに乗りに行く人数
 let koshiWay = null;                                           // CPU 用：みこしまでの道のり。みこしが動いたら数えなおす
 function toKoshi() {
@@ -1287,7 +1286,7 @@ function update() {
     // 出てきてから、こうげきするか台をおりるまでは守られている。おりたあとも少しの間だけ
     if (c.fresh) { const p = c.player && clients.get(c.player); if (!c.air && c.safe > 0 && Stage.atHome(c.team, c.x, c.y) && !(p && (p.input.shoot || p.input.sub || p.input.sp))) c.safe = BACK.safe; else c.fresh = false; }
     if (!c.fresh) c.back = Math.max(0, c.back - DT);
-    c.fill = Math.min(SP_NEED * 0.2, Math.max(0, c.fill) + SP_NEED / SP_WAIT * c.b.sp * (SOLO ? (c.b.spfill || 0) + turfOf(c, "spfill") : 1) * DT);
+    c.fill = Math.min(SP_NEED * 0.2, Math.max(0, c.fill) + SP_NEED / SP_WAIT * c.b.sp * (SOLO ? c.b.spfill || 0 : 1) * DT);
     c.zoom -= DT; c.bubble -= DT; c.start -= DT; c.popped -= DT; if (c.sets.rate) { const on = c.player ? !!clients.get(c.player)?.input.shoot : false; c.heat = clamp((c.heat || 0) + (on && !c.dive ? DT / 2.5 : -DT), 0, 1); }
     c.cool -= DT * awake(c, "rate") * c.b.rate * (1 + 0.2 * (c.heat || 0)); c.throwAt -= DT; c.safe -= DT; c.parry -= DT; c.ran -= DT; c.lit -= DT; c.soft -= DT;
     const p = state === "play" && c.player && clients.get(c.player);
@@ -1306,9 +1305,9 @@ function update() {
     const f = under(c), soak = c.dive && f === c.team; if (soak) c.soaked = tick; else if (tick - (c.soaked || -99) === 1) c.popped = 1;
     if (c.sets.paint && c.onFloor && !c.dive && gone > 1 && tick % 4 === 0) paint(c.x, c.y, 17, c.team, c, true);
     if (soak && c.sets.heal) for (const o of slots) if (o !== c && o.team === c.team && o.dead <= 0 && !o.knock && Math.hypot(o.x - c.x, o.y - c.y) < 150) o.hp = Math.max(o.hp, Math.min(fullHp(o), o.hp + 14 * DT));
-    c.tea = eventIs("rain") ? 100 : Math.min(100, c.tea + DT * (soak ? 55 * (c.sets.tea ? 1.6 : 1) : 6 * (SOLO ? (c.b.refill || 0.35) + turfOf(c, "refill") : 1)));
+    c.tea = eventIs("rain") ? 100 : Math.min(100, c.tea + DT * (soak ? 55 * (c.sets.tea ? 1.6 : 1) : 6 * (SOLO ? c.b.refill || 0.35 : 1)));
     if (c.out) {} else if (f && f !== c.team && c.safe <= 0 && c.roll <= 0) c.hp = c.sets.hp ? c.hp : Math.max(Math.min(c.hp, 25), c.hp - DT * 12);
-    else c.hp = Math.min(fullHp(c), c.hp + DT * (soak || eventIs("rain") ? 50 : 15) * c.b.heal * (SOLO ? (c.b.regen || 0) + turfOf(c, "regen") + (kindOf(c.team) === 4 ? SELF : 0) : 1) * (c.back > 0 ? BACK.heal : 1));
+    else c.hp = Math.min(fullHp(c), c.hp + DT * (soak || eventIs("rain") ? 50 : 15) * c.b.heal * (SOLO ? (c.b.regen || 0) + (kindOf(c.team) === 4 ? SELF : 0) : 1) * (c.back > 0 ? BACK.heal : 1));
   }
   if (SOLO && tick % 30 === 0) turfing(); updateTurrets(); surfing(); updateGear(); dripping();
   falls = falls.filter((m) => {

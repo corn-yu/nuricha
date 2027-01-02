@@ -448,9 +448,9 @@ const build = (kind) => {
   ];
   const itemOf = (id) => id >= 50 ? USES[id - 50] : EXTRAS[id >> 2], itemName = (id) => id >= 50 ? USES[id - 50].name : EXTRAS[id >> 2].name + (id % 4 === 3 ? " 最強" : " Lv" + (id % 4 + 1));
   const fits = (id, weapon, team) => id < 24 && EXTRAS[id >> 2].fit(Stage.arm(weapon, team));
-  // サバイバルの「なわばり」：島の中の、自分（の組）の色の割合が多いほど Lv が上がって、どこにいても回復が早くなる
-  // need＝いちばん小さい島（10人）で、そのLvになる割合（％）。広い島ほど・組の人数が少ないほど、少なくてよい。regen・refill・spfill＝HP・エネルギー・SPのもどり（ITEMS の lv と同じ目もり）
-  const TURF = { base: 1.55e9, size: [1, 0.45, 0.75, 1], need: [0, 0.1, 0.3, 0.6, 1, 1.5], regen: [0, 0.08, 0.15, 0.22, 0.3, 0.4], refill: [0, 0.1, 0.2, 0.35, 0.5, 0.7], spfill: [0, 0.1, 0.2, 0.35, 0.5, 0.7] };
+  // サバイバルの「なわばり」：島の中の、自分（の組）の色の割合が多いほど Lv が上がって、遠くの敵まで地図に映るようになる（回復は、バッジの役目なので入れない）
+  // need＝いちばん小さい島（10人）で、そのLvになる割合（％）。広い島ほど・組の人数が少ないほど、少なくてよい。see＝Lvごとの、敵が地図に映る遠さ（10＝1m。0番はだれでも）
+  const TURF = { base: 1.55e9, size: [1, 0.45, 0.75, 1], need: [0, 0.1, 0.3, 0.6, 1, 1.5], see: [1500, 2500, 4000, 6000, 9000, 14000], call: 0.12, most: 0.8, near: [600, 1800] };   // call＝Lv1つごとの、島のイベントを自分たちの近くへ呼ぶ確率（全部の組を足して most まで）。near＝どのくらい近くか
   const ROUND = ["leg", "tank", "tree", "pine", "corn", "silo", "windmill", "dome", "rocket", "stack", "lantern"];   // 見た目が丸い物
   const SLICK = ["wall", "leg", "tank", "tree", "pine", "corn", "silo", "windmill", "clock", "crane", "pylon", "torii", "yagura", "dome", "rocket", "rock", "brick", "turret", "stack", "gatepost", "lantern"];
   class Big { constructor(cols, rows, none = 0) { Object.assign(this, { cols, none, wide: Math.ceil(cols / 64), tiles: [] }); } tile(k) { return ((k / this.cols | 0) >> 6) * this.wide + (k % this.cols >> 6); } get(k) { const t = this.tiles[this.tile(k)]; return t ? t[((k / this.cols | 0) & 63) << 6 | k % this.cols & 63] : this.none; } set(k, v) { (this.tiles[this.tile(k)] ||= new Uint8Array(4096).fill(this.none))[((k / this.cols | 0) & 63) << 6 | k % this.cols & 63] = v; } clear() { this.tiles = []; } }   // 広い島の升目。64×64 ずつに分けて、使った所だけ覚える

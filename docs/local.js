@@ -108,7 +108,7 @@ function respawn(c) {
 
 // 1升目塗った分の SP をためる。c.fill は今ためてよい残りで、時間がたつとふえる
 function charge(c) {
-  const add = awake(c, "gauge") * c.b.sp * (SOLO ? (c.b.spfill || 0) + turfOf(c, "spfill") : 1) * EACH, give = tower.on ? add : Math.min(c.fill, add * SP_PACE[kindOf(c.team)]);
+  const add = awake(c, "gauge") * c.b.sp * (SOLO ? c.b.spfill || 0 : 1) * EACH, give = tower.on ? add : Math.min(c.fill, add * SP_PACE[kindOf(c.team)]);
   c.fill -= give; c.gauge = Math.min(SP_NEED, c.gauge + give);
 }
 // サバイバルの島は広いので、塗れる升かどうかは、表にしないで、塗るときに調べる（メモリをへらすため）
@@ -124,7 +124,6 @@ function spillOver(x, y, r, team) {
 // なわばり：チームごとの塗った升の数と、そのLv（1秒に1回だけ数えなおす）
 let inked = [], turfLv = [], turfNow = [];
 function turfing() { for (const c of slots) if (c.dead <= 0 && inked[c.team] >= 0) { turfNow[c.team] = Stage.turf(inked[c.team] * CELL * CELL, solo.duo); turfLv[c.team] = turfNow[c.team][1]; } }
-const turfOf = (c, key) => SOLO ? Stage.TURF[key][turfLv[c.team] || 0] : 0;
 // by を渡すと、新しく自分の色にした分だけ SP がたまる
 function paint(x, y, r, team, by, thin) {                       // thin＝軌道のしぶき。まわりのとびちりは付けない（通信をへらす）
   if (by) r *= by.b.paint * tower.wide(by);
@@ -338,7 +337,7 @@ function loot(c) {
   return [one(left.length ? left : arms), one(pool(SHOP_SUBS, START_SUBS, Up.canSub))];
 }
 let gameOver = false;                                         // サバイバル：ダウンにしないで、ほんとうにたおすとき
-const solo = makeSurvive({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond, support, loot, free: (c) => free(c), paint: (...a) => paint(...a), damage: (...a) => damage(...a), fx: (e) => fx.push(e), human: (c) => !!c.player, kill: (c, by) => { c.roll = 0; c.safe = 0; c.hp = 0; gameOver = true; damage(c, 1, by ? by.team : 0, by || null); gameOver = false; } });
+const solo = makeSurvive({ turf: (team) => turfLv[team] || 0, W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond, support, loot, free: (c) => free(c), paint: (...a) => paint(...a), damage: (...a) => damage(...a), fx: (e) => fx.push(e), human: (c) => !!c.player, kill: (c, by) => { c.roll = 0; c.safe = 0; c.hp = 0; gameOver = true; damage(c, 1, by ? by.team : 0, by || null); gameOver = false; } });
 const PUSH = MEGA ? 4 : 2;                                     // CPU 用：いつもみこしに乗りに行く人数
 let koshiWay = null;                                           // CPU 用：みこしまでの道のり。みこしが動いたら数えなおす
 function toKoshi() {
@@ -1290,7 +1289,7 @@ function update() {
     // 出てきてから、こうげきするか台をおりるまでは守られている。おりたあとも少しの間だけ
     if (c.fresh) { const p = c.player && clients.get(c.player); if (!c.air && c.safe > 0 && Stage.atHome(c.team, c.x, c.y) && !(p && (p.input.shoot || p.input.sub || p.input.sp))) c.safe = BACK.safe; else c.fresh = false; }
     if (!c.fresh) c.back = Math.max(0, c.back - DT);
-    c.fill = Math.min(SP_NEED * 0.2, Math.max(0, c.fill) + SP_NEED / SP_WAIT * c.b.sp * (SOLO ? (c.b.spfill || 0) + turfOf(c, "spfill") : 1) * DT);
+    c.fill = Math.min(SP_NEED * 0.2, Math.max(0, c.fill) + SP_NEED / SP_WAIT * c.b.sp * (SOLO ? c.b.spfill || 0 : 1) * DT);
     c.zoom -= DT; c.bubble -= DT; c.start -= DT; c.popped -= DT; if (c.sets.rate) { const on = c.player ? !!clients.get(c.player)?.input.shoot : false; c.heat = clamp((c.heat || 0) + (on && !c.dive ? DT / 2.5 : -DT), 0, 1); }
     c.cool -= DT * awake(c, "rate") * c.b.rate * (1 + 0.2 * (c.heat || 0)); c.throwAt -= DT; c.safe -= DT; c.parry -= DT; c.ran -= DT; c.lit -= DT; c.soft -= DT;
     const p = state === "play" && c.player && clients.get(c.player);
@@ -1309,9 +1308,9 @@ function update() {
     const f = under(c), soak = c.dive && f === c.team; if (soak) c.soaked = tick; else if (tick - (c.soaked || -99) === 1) c.popped = 1;
     if (c.sets.paint && c.onFloor && !c.dive && gone > 1 && tick % 4 === 0) paint(c.x, c.y, 17, c.team, c, true);
     if (soak && c.sets.heal) for (const o of slots) if (o !== c && o.team === c.team && o.dead <= 0 && !o.knock && Math.hypot(o.x - c.x, o.y - c.y) < 150) o.hp = Math.max(o.hp, Math.min(fullHp(o), o.hp + 14 * DT));
-    c.tea = eventIs("rain") ? 100 : Math.min(100, c.tea + DT * (soak ? 55 * (c.sets.tea ? 1.6 : 1) : 6 * (SOLO ? (c.b.refill || 0.35) + turfOf(c, "refill") : 1)));
+    c.tea = eventIs("rain") ? 100 : Math.min(100, c.tea + DT * (soak ? 55 * (c.sets.tea ? 1.6 : 1) : 6 * (SOLO ? c.b.refill || 0.35 : 1)));
     if (c.out) {} else if (f && f !== c.team && c.safe <= 0 && c.roll <= 0) c.hp = c.sets.hp ? c.hp : Math.max(Math.min(c.hp, 25), c.hp - DT * 12);
-    else c.hp = Math.min(fullHp(c), c.hp + DT * (soak || eventIs("rain") ? 50 : 15) * c.b.heal * (SOLO ? (c.b.regen || 0) + turfOf(c, "regen") + (kindOf(c.team) === 4 ? SELF : 0) : 1) * (c.back > 0 ? BACK.heal : 1));
+    else c.hp = Math.min(fullHp(c), c.hp + DT * (soak || eventIs("rain") ? 50 : 15) * c.b.heal * (SOLO ? (c.b.regen || 0) + (kindOf(c.team) === 4 ? SELF : 0) : 1) * (c.back > 0 ? BACK.heal : 1));
   }
   if (SOLO && tick % 30 === 0) turfing(); updateTurrets(); surfing(); updateGear(); dripping();
   falls = falls.filter((m) => {
@@ -2253,7 +2252,7 @@ const SPOIL = { hp: 60, armor: 0.5, best: 0.3 };                // 敵をたお�
 const SKY = 5200;                                              // 飛行船の高さ
 const LEVELS = [0.5, 0.8, 0.95, 1];                            // アイテムが Lv1・2・3・最強になる割合（足していった数）
 
-module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond, support, fx, loot, kill, human, free, paint, damage }) => {
+module.exports = ({ turf, W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond, support, fx, loot, kill, human, free, paint, damage }) => {
   const { EXTRAS, USES } = Stage, s = { on: false, duo: 0 }; let T = null, id = 1;
   const alive = () => slots.filter((c) => c.dead <= 0), dist = (c, o) => Math.hypot(c.x - o.x, c.y - o.y), R0 = Math.hypot(W, H) / 2, RINGS = PACE.map(([a, b, ...more]) => [Math.round(a * R0 / 185), Math.round(b * R0 / 185), ...more]), who = (c) => slots.indexOf(c);
   const matesOf = (c) => { if (!(s.duo > 1)) return []; const n = who(c), g = n - n % s.duo; return slots.slice(g, g + s.duo).filter((o) => o !== c); }, up_ = (c) => c.dead <= 0 && !c.knock, near1 = (c, list) => list.reduce((a, o) => !a || dist(c, o) < dist(c, a) ? o : a, null), teams = () => new Set(alive().map((c) => c.team)).size;   // 組（2人か3人）は、となりあった枠。あまった枠は、小さい組になる
@@ -2279,7 +2278,7 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
   // ---- 空
   const shipAt = (k = T.ship.k) => [T.ship.x0 + (T.ship.x1 - T.ship.x0) * k, T.ship.y0 + (T.ship.y1 - T.ship.y0) * k];
   // ---- おたのしみ（合図・呼びもどし・賞金首・ぬし・車）は surprise.js
-  let clock = 0; const fun = require("./surprise.js")({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond, support, kill, human, paint, damage, EXTRAS, s, fx, who, dist, mates: matesOf, up: up_, clear, toss: (c, o) => toss(c, o), prize: (up) => prize(up), comeBack: (c) => comeBack(c), now: () => clock });
+  let clock = 0; const fun = require("./surprise.js")({ lure: () => lure(), W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond, support, kill, human, paint, damage, EXTRAS, s, fx, who, dist, mates: matesOf, up: up_, clear, toss: (c, o) => toss(c, o), prize: (up) => prize(up), comeBack: (c) => comeBack(c), now: () => clock });
   s.crowd = () => fun.crowd; s.strike = fun.strike; s.sit = fun.sit; s.seatNo = fun.seatNo; s.marks = () => fun.marks; s.notes = () => { const q = fun.notes; if (q?.length) fun.notes = []; return q || []; }; const bump = (c, k) => { if (c?.did) c.did[k] = (c.did[k] || 0) + 1; };   // お題と記録のために数える
  
   // ---- ジャンプマスター：組の1人が飛びおりる所を決めて、まだ船にいるなかまは、いっしょに飛ぶ
@@ -2359,19 +2358,25 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
     else { T.moving = false; if (T.step < RINGS.length - 1) { T.step++; T.t = RINGS[T.step][0]; next(); fx(["ring", 0]); } else T.t = 1e9; }
   }
 
+  // ---- なわばりの力：Lvの高い組ほど、島のイベント（空からの箱・最強の宝箱・ぬし）を近くへ呼びやすい。場所は、かならず次の円の中
+  function lure() {
+    const on = [...new Set(alive().filter((c) => !c.sky && !c.knock).map((c) => c.team))].map((t) => [t, turf(t) * Stage.TURF.call]).filter((q) => q[1] > 0), sum = on.reduce((a, q) => a + q[1], 0); let q = Math.random() * Math.max(1, sum / Stage.TURF.most);
+    const won = on.find((o) => (q -= o[1]) < 0); if (!won) return null; const men = alive().filter((c) => c.team === won[0] && !c.sky && !c.knock), m = men[Math.random() * men.length | 0];
+    return { team: won[0], at() { const a = rand(0, 7), d = rand(...Stage.TURF.near), x = m.x + Math.cos(a) * d, y = m.y + Math.sin(a) * d, far = Math.hypot(x - T.to.x, y - T.to.y), k = Math.min(1, T.to.r * 0.85 / far); return [Math.round(T.to.x + (x - T.to.x) * k), Math.round(T.to.y + (y - T.to.y) * k)]; } };
+  }
   // ---- 空からの箱：円がちぢみはじめるたびに、次の円の中へ落ちてくる（人が多い島では2つ）。中身は、とてもいい物
   function gift() {
-    if (T.step > 2) return; for (let n = slots.length >= 30 ? 2 : 1; n > 0; n--) for (let k = 0; k < 60; k++) {
-      const a = rand(0, 7), r = T.to.r * 0.75 * Math.sqrt(Math.random()), x = Math.round(T.to.x + Math.cos(a) * r), y = Math.round(T.to.y + Math.sin(a) * r); if (Stage.shore(x, y) < 300 || !clear(x, y, 70) || Stage.indoors(x, y)) continue;
-      T.drops.push({ id: id++, x, y, z: ground(x, y) + GIFT.high, to: ground(x, y), open: 0 }); fx(["gift", x, y]); break;
+    if (T.step > 2) return; for (let n = slots.length >= 30 ? 2 : 1; n > 0; n--) for (let k = 0, host = lure(); k < 90; k++) {
+      if (k === 30) host = null; const a = rand(0, 7), r = T.to.r * 0.75 * Math.sqrt(Math.random()), [x, y] = host ? host.at() : [Math.round(T.to.x + Math.cos(a) * r), Math.round(T.to.y + Math.sin(a) * r)]; if (Stage.shore(x, y) < 300 || !clear(x, y, 70) || Stage.indoors(x, y)) continue;
+      T.drops.push({ id: id++, x, y, z: ground(x, y) + GIFT.high, to: ground(x, y), open: 0 }); fx(["gift", x, y]); if (host) fx(["lured", host.team, 0]); break;
     }
   }
   // 最強の宝箱：大きな場所（円の中になければ、円の中のどこか）に出て、みんなの地図にうつる。少したつと、だれでもあけられる
   function topbox() {
     const marks = Stage.current.areas.filter((q) => q.mark && Math.hypot(q.mark.x - T.to.x, q.mark.y - T.to.y) < T.to.r * 0.85).map((q) => q.mark), m = marks[Math.random() * marks.length | 0];
-    for (let k = 0; k < 120; k++) {
-      const near = m && k < 70, a = rand(0, 7), r = near ? k * 7 : T.to.r * 0.5 * Math.sqrt(Math.random()), x = Math.round((near ? m.x : T.to.x) + Math.cos(a) * r), y = Math.round((near ? m.y : T.to.y) + Math.sin(a) * r);
-      if (Stage.shore(x, y) < 300 || !clear(x, y, 50) || Stage.indoors(x, y)) continue; const z = ground(x, y); T.drops.push({ id: id++, x, y, z, to: z, open: 0, top: true, wait: TOPBOX.wait }); fx(["topbox", x, y, Math.round(z), TOPBOX.wait]); return;
+    let host = lure(); for (let k = host ? -30 : 0; k < 120; k++) {
+      if (k >= 0) host = null; const near = m && k < 70, a = rand(0, 7), r = near ? k * 7 : T.to.r * 0.5 * Math.sqrt(Math.random()), [x, y] = host ? host.at() : [Math.round((near ? m.x : T.to.x) + Math.cos(a) * r), Math.round((near ? m.y : T.to.y) + Math.sin(a) * r)];
+      if (Stage.shore(x, y) < 300 || !clear(x, y, 50) || Stage.indoors(x, y)) continue; const z = ground(x, y); T.drops.push({ id: id++, x, y, z, to: z, open: 0, top: true, wait: TOPBOX.wait }); fx(["topbox", x, y, Math.round(z), TOPBOX.wait]); if (host) fx(["lured", host.team, 1]); return;
     }
   }
   // 敵をたおしたごほうび：HPとアーマーがもどり、たおした所に強いアイテムが落ちる
@@ -2730,7 +2735,7 @@ const PILOT = { rest: 40, far: 2600, time: 60, ram: 450, weak: 80 };   // CPUの
 const CALL = 14;                                                // CPUが、なかまに合図を出す間かくの秒
 const SEATS = [[20, 0], [-16, -20], [-16, 20]];                 // 大福カーの席（前へ, 横へ）。はじめが運転席
 
-module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond, support, kill, human, paint, damage, EXTRAS, s, fx, who, dist, mates, up, clear, toss, prize, comeBack, now }) => {
+module.exports = ({ lure, W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond, support, kill, human, paint, damage, EXTRAS, s, fx, who, dist, mates, up, clear, toss, prize, comeBack, now }) => {
   let T = null, id = 1, crownT = 0, callT = 0, told = new Map(); const bump = (c, k, n = 1) => { if (c.did) c.did[k] = (c.did[k] || 0) + n; };   // お題と記録のために数える
   const x = { cars: [], lord: null, marks: [], charms: [], top: -1, crowd: slots };
   const alive = (c) => c.dead <= 0, safeAt = (o, k = 0.95) => Math.hypot(o.x - T.to.x, o.y - T.to.y) < T.to.r * k;
@@ -2816,9 +2821,9 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
 
   // ---- 島のぬし：円が2回目にちぢみはじめるとき、次の円の中に出る。近くの人へ、ふみつけともち投げ。印が出てから当たるので、よけられる
   x.arrive = () => {
-    if (x.lord || T.step !== 1) return; for (let k = 0; k < 80; k++) {
-      const a = rand(0, 7), r = T.to.r * 0.6 * Math.sqrt(Math.random()), u = Math.round(T.to.x + Math.cos(a) * r), v = Math.round(T.to.y + Math.sin(a) * r); if (Stage.shore(u, v) < 400 || !clear(u, v, 110) || Stage.indoors(u, v)) continue;
-      x.lord = { thing: "lord", foe: true, kind: 10, team: 0, x: u, y: v, z: ground(u, v), home: [u, v], hp: LORD.hp, big: LORD.big, aim: 0, rest: 3, turn: 0, dead: 0, safe: 0, ran: 0, lit: 0, roll: 0, back: 0, streak: 0, awake: false, dive: false, b: { attack: 1 } }; fx(["lord", u, v]); crowd(); return;
+    if (x.lord || T.step !== 1) return; for (let k = 0, host = lure(); k < 110; k++) {
+      if (k === 30) host = null; const a = rand(0, 7), r = T.to.r * 0.6 * Math.sqrt(Math.random()), [u, v] = host ? host.at() : [Math.round(T.to.x + Math.cos(a) * r), Math.round(T.to.y + Math.sin(a) * r)]; if (Stage.shore(u, v) < 400 || !clear(u, v, 110) || Stage.indoors(u, v)) continue;
+      x.lord = { thing: "lord", foe: true, kind: 10, team: 0, x: u, y: v, z: ground(u, v), home: [u, v], hp: LORD.hp, big: LORD.big, aim: 0, rest: 3, turn: 0, dead: 0, safe: 0, ran: 0, lit: 0, roll: 0, back: 0, streak: 0, awake: false, dive: false, b: { attack: 1 } }; fx(["lord", u, v]); if (host) fx(["lured", host.team, 2]); crowd(); return;
     }
   };
   function rule(o) {
@@ -3458,9 +3463,9 @@ const build = (kind) => {
   ];
   const itemOf = (id) => id >= 50 ? USES[id - 50] : EXTRAS[id >> 2], itemName = (id) => id >= 50 ? USES[id - 50].name : EXTRAS[id >> 2].name + (id % 4 === 3 ? " 最強" : " Lv" + (id % 4 + 1));
   const fits = (id, weapon, team) => id < 24 && EXTRAS[id >> 2].fit(Stage.arm(weapon, team));
-  // サバイバルの「なわばり」：島の中の、自分（の組）の色の割合が多いほど Lv が上がって、どこにいても回復が早くなる
-  // need＝いちばん小さい島（10人）で、そのLvになる割合（％）。広い島ほど・組の人数が少ないほど、少なくてよい。regen・refill・spfill＝HP・エネルギー・SPのもどり（ITEMS の lv と同じ目もり）
-  const TURF = { base: 1.55e9, size: [1, 0.45, 0.75, 1], need: [0, 0.1, 0.3, 0.6, 1, 1.5], regen: [0, 0.08, 0.15, 0.22, 0.3, 0.4], refill: [0, 0.1, 0.2, 0.35, 0.5, 0.7], spfill: [0, 0.1, 0.2, 0.35, 0.5, 0.7] };
+  // サバイバルの「なわばり」：島の中の、自分（の組）の色の割合が多いほど Lv が上がって、遠くの敵まで地図に映るようになる（回復は、バッジの役目なので入れない）
+  // need＝いちばん小さい島（10人）で、そのLvになる割合（％）。広い島ほど・組の人数が少ないほど、少なくてよい。see＝Lvごとの、敵が地図に映る遠さ（10＝1m。0番はだれでも）
+  const TURF = { base: 1.55e9, size: [1, 0.45, 0.75, 1], need: [0, 0.1, 0.3, 0.6, 1, 1.5], see: [1500, 2500, 4000, 6000, 9000, 14000], call: 0.12, most: 0.8, near: [600, 1800] };   // call＝Lv1つごとの、島のイベントを自分たちの近くへ呼ぶ確率（全部の組を足して most まで）。near＝どのくらい近くか
   const ROUND = ["leg", "tank", "tree", "pine", "corn", "silo", "windmill", "dome", "rocket", "stack", "lantern"];   // 見た目が丸い物
   const SLICK = ["wall", "leg", "tank", "tree", "pine", "corn", "silo", "windmill", "clock", "crane", "pylon", "torii", "yagura", "dome", "rocket", "rock", "brick", "turret", "stack", "gatepost", "lantern"];
   class Big { constructor(cols, rows, none = 0) { Object.assign(this, { cols, none, wide: Math.ceil(cols / 64), tiles: [] }); } tile(k) { return ((k / this.cols | 0) >> 6) * this.wide + (k % this.cols >> 6); } get(k) { const t = this.tiles[this.tile(k)]; return t ? t[((k / this.cols | 0) & 63) << 6 | k % this.cols & 63] : this.none; } set(k, v) { (this.tiles[this.tile(k)] ||= new Uint8Array(4096).fill(this.none))[((k / this.cols | 0) & 63) << 6 | k % this.cols & 63] = v; } clear() { this.tiles = []; } }   // 広い島の升目。64×64 ずつに分けて、使った所だけ覚える

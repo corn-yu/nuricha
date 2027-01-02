@@ -8,7 +8,7 @@ const PILOT = { rest: 40, far: 2600, time: 60, ram: 450, weak: 80 };   // CPUの
 const CALL = 14;                                                // CPUが、なかまに合図を出す間かくの秒
 const SEATS = [[20, 0], [-16, -20], [-16, 20]];                 // 大福カーの席（前へ, 横へ）。はじめが運転席
 
-module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond, support, kill, human, paint, damage, EXTRAS, s, fx, who, dist, mates, up, clear, toss, prize, comeBack, now }) => {
+module.exports = ({ lure, W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond, support, kill, human, paint, damage, EXTRAS, s, fx, who, dist, mates, up, clear, toss, prize, comeBack, now }) => {
   let T = null, id = 1, crownT = 0, callT = 0, told = new Map(); const bump = (c, k, n = 1) => { if (c.did) c.did[k] = (c.did[k] || 0) + n; };   // お題と記録のために数える
   const x = { cars: [], lord: null, marks: [], charms: [], top: -1, crowd: slots };
   const alive = (c) => c.dead <= 0, safeAt = (o, k = 0.95) => Math.hypot(o.x - T.to.x, o.y - T.to.y) < T.to.r * k;
@@ -94,9 +94,9 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
 
   // ---- 島のぬし：円が2回目にちぢみはじめるとき、次の円の中に出る。近くの人へ、ふみつけともち投げ。印が出てから当たるので、よけられる
   x.arrive = () => {
-    if (x.lord || T.step !== 1) return; for (let k = 0; k < 80; k++) {
-      const a = rand(0, 7), r = T.to.r * 0.6 * Math.sqrt(Math.random()), u = Math.round(T.to.x + Math.cos(a) * r), v = Math.round(T.to.y + Math.sin(a) * r); if (Stage.shore(u, v) < 400 || !clear(u, v, 110) || Stage.indoors(u, v)) continue;
-      x.lord = { thing: "lord", foe: true, kind: 10, team: 0, x: u, y: v, z: ground(u, v), home: [u, v], hp: LORD.hp, big: LORD.big, aim: 0, rest: 3, turn: 0, dead: 0, safe: 0, ran: 0, lit: 0, roll: 0, back: 0, streak: 0, awake: false, dive: false, b: { attack: 1 } }; fx(["lord", u, v]); crowd(); return;
+    if (x.lord || T.step !== 1) return; for (let k = 0, host = lure(); k < 110; k++) {
+      if (k === 30) host = null; const a = rand(0, 7), r = T.to.r * 0.6 * Math.sqrt(Math.random()), [u, v] = host ? host.at() : [Math.round(T.to.x + Math.cos(a) * r), Math.round(T.to.y + Math.sin(a) * r)]; if (Stage.shore(u, v) < 400 || !clear(u, v, 110) || Stage.indoors(u, v)) continue;
+      x.lord = { thing: "lord", foe: true, kind: 10, team: 0, x: u, y: v, z: ground(u, v), home: [u, v], hp: LORD.hp, big: LORD.big, aim: 0, rest: 3, turn: 0, dead: 0, safe: 0, ran: 0, lit: 0, roll: 0, back: 0, streak: 0, awake: false, dive: false, b: { attack: 1 } }; fx(["lord", u, v]); if (host) fx(["lured", host.team, 2]); crowd(); return;
     }
   };
   function rule(o) {
