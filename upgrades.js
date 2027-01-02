@@ -1,5 +1,5 @@
 // 強化とポイント。買う・合体・つけるの計算と、強化の効き目
-const { ARMS, SUBS, today, questsOf } = require("./docs/stage.js");
+const { ARMS, SUBS, today, questsOf, CAST, FORM_LV, levelFor, CARDS, HOLD, TRIO, MODS, MOD_PRICE } = require("./docs/stage.js");
 const QUEST = { one: 150, all: 150 };            // 今日のお題：1つできたとき、3つそろったときのポイント
 const NEED = 30, SLOTS = 5, PRICE = 100;          // NEED 個で1つ上へ、つけられる数、Lv1 の値段
 const STARS = 2, STAR = 1.5;                     // はじめの2わくは、効き目が1.5倍
@@ -23,6 +23,29 @@ function boosts(p) {
 }
 const whole = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
 const fits = (p, equip) => equip.every((a) => !a || equip.filter((e) => e && e[0] === a[0] && e[1] === a[1]).length <= count(p, a[0], a[1]));
+
+// ---- キャラ・成長・技カード・改造。前からいる人のデータには、どれもない
+const hasCast = (p, id) => !!CAST[id] && (!CAST[id].price || !!p?.cast?.includes(id));
+const castFor = (p, kind) => { const id = p?.face?.[kind]; return CAST[id]?.kind === kind && hasCast(p, id) ? id : kind - 1; };   // はじめの4人は、番号＝種類−1
+const levelOf = (p, id) => levelFor(p?.grow?.[id] || 0);
+const formOf = (p, id) => levelOf(p, id) >= FORM_LV ? p.form?.[id] || 0 : 0;
+const cardsOf = (p) => (p?.hold || []).filter((id) => p.cards?.includes(id)).slice(0, HOLD);
+const modOf = (p, arm) => p?.tools?.includes(arm) ? MODS[p.mods?.[arm]]?.[2] || {} : {};
+const trio = (p, kind) => !!p && p.equip.filter((e) => e && e[0] === kind).length >= TRIO;
+const shine = (p) => { const n = p ? p.equip.reduce((a, e) => a + (e ? e[1] : 0), 0) : 0; return n >= 11 ? 3 : n >= 8 ? 2 : n >= 5 ? 1 : 0; };   // つけた強化のLvの合計で、体が光る
+function raise(p, id, n) { const from = levelOf(p, id), g = p.grow ||= {}; g[id] = (g[id] || 0) + n; return { id, from, to: levelOf(p, id) }; }
+const pay = (p, price, box, id) => { if (p.points < price) return false; p.points -= price; (p[box] ||= []).push(id); return true; };
+// 買う・えらぶ。変わったら true
+const OWN = {
+  cast: (p, m) => whole(m.id, 0, CAST.length - 1) && !hasCast(p, m.id) && pay(p, CAST[m.id].price, "cast", m.id) && OWN.face(p, m),
+  face: (p, m) => whole(m.id, 0, CAST.length - 1) && hasCast(p, m.id) && !!((p.face ||= {})[CAST[m.id].kind] = m.id, 1),
+  form: (p, m) => whole(m.id, 0, CAST.length - 1) && whole(m.n, 0, 2) && levelOf(p, m.id) >= FORM_LV && !!((p.form ||= {})[m.id] = m.n, 1),
+  card: (p, m) => { if (!whole(m.id, 0, CARDS.length - 1) || p.cards?.includes(m.id) || !pay(p, CARDS[m.id].price, "cards", m.id)) return false; if (cardsOf(p).length < HOLD) p.hold = [...cardsOf(p), m.id]; return true; },
+  hold: (p, m) => { if (!Array.isArray(m.list) || m.list.length > HOLD || new Set(m.list).size !== m.list.length || !m.list.every((id) => whole(id, 0, CARDS.length - 1) && p.cards?.includes(id))) return false; p.hold = [...m.list]; return true; },
+  tool: (p, m) => whole(m.id, 0, ARMS.length - 1) && canUse(p, m.id) && !p.tools?.includes(m.id) && pay(p, MOD_PRICE, "tools", m.id),
+  mod: (p, m) => whole(m.id, 0, ARMS.length - 1) && whole(m.n, 0, MODS.length - 1) && !!p.tools?.includes(m.id) && !!((p.mods ||= {})[m.id] = m.n, 1),
+};
+const trade = (p, m) => own(OWN, m.what) && !!OWN[m.what](p, m);
 
 // 変わったら true
 function buy(p, kind, n) {
@@ -62,4 +85,4 @@ function tally(p, did, end, day = today()) {
   const done = []; let bonus = 0; questsOf(day).forEach(([k, need, text], i) => { if (!d.got.includes(i) && (d.n[k] || 0) >= need) { d.got.push(i); done.push(text); bonus += QUEST.one; if (d.got.length === 3) bonus += QUEST.all; } });
   p.points += bonus; return { done, bonus, left: 3 - d.got.length };
 }
-module.exports = { tally, QUEST, canUse, buyArm, canSub, buySub, blank, boosts, buy, merge, equip, KINDS, NEED, SLOTS, PRICE };
+module.exports = { trade, castFor, levelOf, formOf, cardsOf, modOf, trio, shine, raise, tally, QUEST, canUse, buyArm, canSub, buySub, blank, boosts, buy, merge, equip, KINDS, NEED, SLOTS, PRICE };

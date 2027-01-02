@@ -72,11 +72,18 @@ const kindOf = Stage.kindOf, dashing = (c) => c.roll > 0 && kindOf(c.team) === 3
 const NATURE = [null, { hp: 1.2 }, { rate: 1.12 }, {}, { heal: 1.6 }], LEAP = [1, 1, 1, 1.18, 1], SELF = 0.15;
 function respawn(c) {
   const p = c.player && clients.get(c.player);
-  c.b = Up.boosts(p && p.profile); for (const k in NATURE[kindOf(c.team)]) c.b[k] *= NATURE[kindOf(c.team)][k];
+  const own = p && p.profile, times = (up) => { for (const k in up) c.b[k] = (c.b[k] ?? 1) * up[k]; };
+  c.b = Up.boosts(own); times(NATURE[kindOf(c.team)]);
+  c.cast = p ? Up.castFor(own, kindOf(c.team)) : Stage.CAST[c.mask]?.kind === kindOf(c.team) ? c.mask : kindOf(c.team) - 1;
+  const { coin, grit, hops, ...up } = Stage.CAST[c.cast].up; times(up); Object.assign(c.b, { coin, grit, hops, sp: c.b.sp * (1 + 0.02 * (Up.levelOf(own, c.cast) - 1)) });
+  if (p && !SOLO) times(Up.modOf(own, chosen(p)));              // サバイバルは武器をひろうので、改造はない
+  c.form = Up.formOf(own, c.cast); c.cards = Up.cardsOf(own); c.sets = {}; for (const k in Stage.SETS) if (Up.trio(own, k)) c.sets[k] = true; c.shine = Up.shine(own);
+  if (c.sets.speed) c.b.leap = 1.14; if (c.sets.sp && !SOLO) c.gauge = Math.max(c.gauge, SP_NEED * 0.3);
   tower.bless(c);
   const home = tower.on ? { x: W / 2 + (c.team === 1 ? -1 : 1) * Stage.current.tower, y: H / 2 } : { x: c.team === 1 ? 105 : W - 105, y: H / 2 };
   const back = c.i > 4 ? (c.team === 1 ? 48 : -48) : 0;        // 10人のときは、5人ずつ2列
   Object.assign(c, { x: home.x + back, y: home.y + (MEGA ? (c.i % 5 - 2) * 42 : (c.i - 1.5) * 46), hp: 100 * c.b.hp, tea: 100,
+    gritted: false, hopped: false, hopAt: 0, zoom: 0, start: 8, popped: 0, heat: 0,
     weapon: p ? chosen(p) : cpuPick(SHOP_ARMS, Stage.FOLKS[c.folk].arm), kit: p ? chosenSub(p) : cpuPick(SHOP_SUBS, 0), throwAt: 0, sticky: 0, fizz: 0,
     cool: 0, dead: 0, dive: false, safe: 1.5, aim: c.team === 1 ? 0 : Math.PI,
     held: false, charge: 0, roll: 0, parry: 0, ran: 0, lit: 0, soft: 0, think: 0, pitch: 0, z: support(home.x, H / 2, 999), fresh: !tower.on, vz: 0, vx: 0, vy: 0, air: null, jump: false, onFloor: true, goal: null, route: null, mind: null, hurtBy: null, hurtAt: 0, resting: false, streak: 0, awake: false, calm: 0, back: 0, fill: 0, surf: null });
@@ -208,7 +215,7 @@ const PAY = { paint: 40, ko: 10, win: 60, dango: 8, ride: 1.5, star: 150, more: 
 // 今日のお題と記録。1つの試合で1回だけ
 function note(p, c, paint, win) { return Up.tally(p.profile, c.did, { win, paint, solo: SOLO || 0, place: c.place, half: SOLO > 0 && c.place <= Math.ceil(SOLO / (solo.duo || 1)) / 2 }); }
 // サバイバルで、やられたあと終わる前にぬけた人の分
-function early(p) { const c = slots[p.slot]; if (!SOLO || !solo.on || state !== "play" || !c || !(c.dead > 0) || !p.profile || store.noPay) return; const paint = Math.floor(c.did.paint / PAY.paint); if (paint + c.did.ko <= 0) return; note(p, c, paint, false); c.did = deeds(); save(p); tell(p); }
+function early(p) { const c = slots[p.slot]; if (!SOLO || !solo.on || state !== "play" || !c || !(c.dead > 0) || !p.profile || store.noPay) return; const paint = Math.floor(c.did.paint / PAY.paint); if (paint + c.did.ko <= 0) return; note(p, c, paint, false); Up.raise(p.profile, c.cast, paint + c.did.ko * PAY.solo.ko); c.did = deeds(); save(p); tell(p); }
 function reward() {
   const paid = new Set();
   for (const c of slots) {
@@ -220,13 +227,14 @@ function reward() {
     const mine = (l, from) => !!l && l.slice(from).some((w) => w[0] === slots.indexOf(c)), star = !stars || paint + ko + carried + ride <= 0 ? 0   // 表彰された分。何もしていない人にはなし
       : (mine(stars.paint, 2) + mine(stars.ko, 2)) * PAY.star + (stars.more || []).filter((l) => mine(l, 3)).length * PAY.more;
     if (SOLO) {                                                // サバイバル：残った順位が高いほど多い
-      const place = Math.round((c.place === 1 ? PAY.solo.first : PAY.solo.place * (1 - (c.place - 1) / Math.ceil(SOLO / (solo.duo || 1)))) * (0.5 + SOLO / 40)), used = paint + ko > 0; paid.add(p.profile); const quest = used && !store.noPay ? note(p, c, paint, c.place === 1) : null; if (used && !store.noPay) { p.profile.points += paint + ko + place; save(p); }
-      p.send(JSON.stringify({ type: "reward", paint, ko, win: 0, place: used ? place : 0, rank: c.place, quest })); tell(p); continue;
+      const place = Math.round((c.place === 1 ? PAY.solo.first : PAY.solo.place * (1 - (c.place - 1) / Math.ceil(SOLO / (solo.duo || 1)))) * (0.5 + SOLO / 40)), used = paint + ko > 0; paid.add(p.profile); const quest = used && !store.noPay ? note(p, c, paint, c.place === 1) : null; const coin = Math.round((paint + ko + place) * (c.b.coin || 0)), grew = used && !store.noPay ? Up.raise(p.profile, c.cast, paint + ko + place) : null; if (used && !store.noPay) { p.profile.points += paint + ko + place + coin; save(p); }
+      p.send(JSON.stringify({ type: "reward", paint, ko, win: 0, coin, grew, place: used ? place : 0, rank: c.place, quest })); tell(p); continue;
     }
     paid.add(p.profile); if (!store.noPay) p.profile.points += paint + ko + win + carried + ride + star;
     const quest = paint + ko + win + carried > 0 && !store.noPay ? note(p, c, paint, win > 0) : null;
+    const all = paint + ko + win + carried + ride + star, coin = Math.round(all * (c.b.coin || 0)), grew = all > 0 && !store.noPay ? Up.raise(p.profile, c.cast, all) : null; if (!store.noPay) p.profile.points += coin;
     if (paint + ko + win + carried + star) save(p);
-    p.send(JSON.stringify({ type: "reward", paint, ko, win, dango: carried, ride, star, quest }));
+    p.send(JSON.stringify({ type: "reward", coin, grew, paint, ko, win, dango: carried, ride, star, quest }));
     tell(p);
   }
 }
@@ -384,24 +392,37 @@ function mend(c, amount, who) {
   c.soft = 0.15; fx.push(["heal", c.x | 0, c.y | 0, c.z + 18 | 0, c.team, slots.indexOf(who)]);
 }
 // who は攻撃した人（いなければ巨大もち）
+// 技カードと、強化のおまけ
+const holds = (c, id) => !!c.cards?.includes(id);
+function prey(who, c) {                                        // 敵をたおしたとき
+  if (holds(who, 0)) who.zoom = 4;
+  if (holds(who, 2)) who.hp = Math.max(who.hp, Math.min(fullHp(who), who.hp + 40));
+  if (holds(who, 3)) who.tea = 100;
+  if (who.sets?.attack) paint(c.x, c.y, 95, who.team, who);
+}
 function damage(c, amount, team, who) {
   if (c.core) return c.team !== team && tower.hurt(amount, who);
   if (c.ride && team !== c.team && !gameOver) c = c.ride;       // 車に乗っている人のかわりに、車が受ける
   if (c.thing) { if (c.team === team || c.hp <= 0) return false; spark(c, team, who); return solo.strike(c, amount, team, who); }
-  if (c.team === team && !gameOver) { if (!c.knock) mend(c, amount * MEND, who); return false; }
+  if (c.team === team && !gameOver) { if (!c.knock) mend(c, amount * MEND * (who?.b?.care || 1), who); return false; }
   if (c.dead > 0 || c.safe > 0) return false;
   if (c.roll > 0) amount *= ROLL.guard;
   amount *= (c.b.guard || 1) * (c.back > 0 ? BACK.guard : 1) * (who ? who.b.attack * Math.max(awake(who, "attack"), who.back > 0 ? BACK.attack : 1) : 1);
+  if (who && who !== c) amount *= (who.b.close && Math.hypot(who.x - c.x, who.y - c.y) < 170 ? who.b.close : 1) * (holds(who, 6) && who.popped > 0 ? 1.2 : 1);
+  if (holds(c, 7) && c.start > 0) amount *= 0.7;
   c.hp -= SOLO && team ? solo.shield(c, amount) : amount;     // アーマーがあれば、先にアーマーがへる（もやもやは防げない）
   spark(c, team, who); c.hurtBy = who; c.hurtAt = tick; if (who && team !== c.team && !c.player) tactics.hit(c, who);
   if (tower.on) tower.struck(c, who);
+  if (c.hp <= 0 && c.b.grit && !c.gritted && team && amount < 900) { c.gritted = true; c.hp = 1; c.safe = Math.max(c.safe, 0.6); fx.push(["grit", slots.indexOf(c)]); return true; }   // ねばうぱ
   if (c.hp <= 0 && SOLO && !gameOver && solo.knock(c, who)) return true;   // 2人組：まだ助けられる
   if (SOLO && c.hp <= 0 && c.knock) who = c.knock.by || who;      // たおした数は、ダウンさせた人に入る
+  if (c.hp <= 0 && who && who !== c && !(who.dead > 0)) prey(who, c);
   if (c.hp <= 0 && c.foe) tower.felled(c, who);
   else if (c.hp <= 0) {
     c.dead = SOLO ? 9999 : tower.on ? 3 : DOWN; if (tower.on) tower.down(c); add(c, "down", 1); solo.down(c);
     if (who && !who.foe) { if (c.hold) add(who, "steal", c.hold); if (koshi.on && Math.hypot(c.x - koshi.x, c.y - koshi.y) < 190) add(who, "guard", 1); if (c.awake) add(who, "stop", 1); }
     dango.drop(c); c.charge = 0; c.gauge = Math.floor(c.gauge * 0.6);
+    if (holds(c, 5) && !SOLO) explode({ blast: 85, dab: 80, power: 0.5, team: c.team, by: c, who: c, z: c.z }, c.x, c.y);
     if (team) paint(c.x, c.y, 55, team); fx.push(["splash", c.x | 0, c.y | 0, 45, team || c.team]);   // team 0＝もやもやにやられた
     fx.push(["ko", slots.indexOf(c), who ? (who.foe ? -2 - who.kind : slots.indexOf(who)) : -1, c.x | 0, c.y | 0]);
     const level = c.awake ? c.streak : 0;
@@ -708,10 +729,10 @@ function newGear(o, near) {
 function special(c) {
   if (c.gauge < SP_NEED) return;
   c.gauge = 0; c.tea = 100; c.charge = 0; c.dive = false;
-  if (kindOf(c.team) === 1) { c.roll = ROLL.time * (koshi.on ? 0.8 : 1); c.hp = Math.max(c.hp, fullHp(c)); }                             // もちんもちんコロコロ
-  else if (kindOf(c.team) === 3) c.roll = DASH.time;
+  if (kindOf(c.team) === 1) { c.roll = ROLL.time * (koshi.on ? 0.8 : 1) * (c.form === 1 ? 1.35 : 1); c.hp = Math.max(c.hp, fullHp(c)); }                             // もちんもちんコロコロ
+  else if (kindOf(c.team) === 3) { c.roll = DASH.time; if (c.form === 1) c.gauge = SP_NEED * 0.35; }
   else if (kindOf(c.team) === 4) c.surf = { n: 0, t: 0 };
-  else turrets = [...turrets.filter((t) => t.by !== c), { x: c.x, y: c.y, z: support(c.x, c.y, c.z), hp: MACHINE, lit: 0, t: dango.on ? 2.4 : 4.8, cool: 0, aim: c.aim, team: SOLO ? c.team : 2, by: c }];   // 計算された機械。置けるのは1人1台で、前のは消える
+  else turrets = [...turrets.filter((t) => t.by !== c || (c.form === 2 && t === turrets.findLast((o) => o.by === c))), { x: c.x, y: c.y, z: support(c.x, c.y, c.z), hp: MACHINE, lit: 0, t: (dango.on ? 2.4 : 4.8) * (c.form === 1 ? 1.4 : 1), cool: 0, aim: c.aim, team: SOLO ? c.team : 2, by: c }];   // 計算された機械。置けるのは1人1台で、前のは消える
   fx.push(["sp", c.x | 0, c.y | 0, c.team]);
 }
 
@@ -719,13 +740,13 @@ function special(c) {
 function surfing() {
   for (const c of slots) {
     const q = c.surf; if (!q) continue; if (c.dead > 0) { c.surf = null; continue; } if ((q.t -= DT) > 0) continue;
-    const R = SURF.waves[q.n]; q.t = SURF.gap; fx.push(["wave", c.x | 0, c.y | 0, R, c.team, Math.round(c.z)]);
+    const waves = c.form === 1 ? [...SURF.waves, 205] : SURF.waves, cure = SURF.heal * (c.form === 2 ? 1.7 : 1), R = waves[q.n]; q.t = SURF.gap; fx.push(["wave", c.x | 0, c.y | 0, R, c.team, Math.round(c.z)]);
     const z = ground(c.x, c.y); for (let d = 0; d < R; d += 34) for (let k = 0, n = d ? Math.ceil(d / 6) : 1; k < n; k++) { const x = c.x + Math.cos(k / n * 6.2832) * d, y = c.y + Math.sin(k / n * 6.2832) * d; if (Math.abs(z - c.z) < 60 && Math.abs(ground(x, y) - z) < 45 && !Stage.outside(x, y, 0)) paint(x, y, 27, c.team, c); }
     for (const o of all()) {
       if (o.dead > 0 || Math.hypot(o.x - c.x, o.y - c.y) > R + (o.big || 0) || !sameHeight(c, o.z, o.big)) continue;
-      if (o.team !== c.team) { if (!walled(c, o, SURF.dmg)) damage(o, SURF.dmg, c.team, c); } else if (slots.includes(o) && !o.knock) { const gain = Math.min(SURF.heal, Math.max(0, fullHp(o) - o.hp)); o.hp += gain; if (o !== c) add(c, "heal", gain); }
+      if (o.team !== c.team) { if (!walled(c, o, SURF.dmg)) damage(o, SURF.dmg, c.team, c); } else if (slots.includes(o) && !o.knock) { const gain = Math.min(cure, Math.max(0, fullHp(o) - o.hp)); o.hp += gain; if (o !== c) add(c, "heal", gain); }
     }
-    hurtTurrets(c.x, c.y, R - 20, SURF.dmg, c.team, c, true); if (++q.n >= SURF.waves.length) c.surf = null;
+    hurtTurrets(c.x, c.y, R - 20, SURF.dmg, c.team, c, true); if (++q.n >= waves.length) c.surf = null;
   }
 }
 function updateTurrets() {
@@ -788,14 +809,14 @@ function move(c, dx, dy) {
   }
   const len = Math.hypot(dx, dy); if (scale(c, dx, dy, len)) return len > 0.01;
   const f = under(c);
-  let sp = c.dive && f === c.team ? 310 : 185;
+  let sp = c.dive && f === c.team ? 310 * (c.b.swim || 1) : 185;
   const a = armOf(c);
   if (a.kind === 1 && c.held) sp = a.run;
   if (a.kind === 2 && c.charge > 0) sp = 115;
   if (a.kind === 4 && !a.reach) sp *= 0.88;
   if (a.spin && c.held) sp *= 0.75;
-  if (f && f !== c.team) sp = 85;
-  sp *= c.b.speed;
+  if (f && f !== c.team) sp = 85 * (c.b.mire || 1);
+  sp *= c.b.speed * (c.zoom > 0 ? 1.25 : 1) * (holds(c, 4) && c.hp < fullHp(c) * 0.3 ? 1.3 : 1) * (c.onFloor ? 1 : c.b.air || 1);
   sp *= Math.max(awake(c, "speed"), c.back > 0 ? BACK.speed : 1, c.fizz > 0 ? 1.35 : 1) * dango.slow(c);                     // おだんごを持つほど、少し遅い
   if (c.fizz > 0 && (c.fizz -= DT) % 0.25 < DT && len > 0.01) fx.push(["fizz", c.x | 0, c.y | 0, c.z | 0, c.team]);   // ぴゅんぴゅんソーダをふんだ
   if (c.using) sp *= 0.5;
@@ -818,14 +839,15 @@ function move(c, dx, dy) {
     if (c.x > bx && c.x < bx + bw && c.y > by && c.y < by + bh && !stuck(c, c.x + vx * DT, c.y + vy * DT)) { c.x += vx * DT; c.y += vy * DT; }
 
   // ジャンプと落下。壁より高く跳べば、壁の上に乗れる
-  if (c.jump && c.onFloor) { add(c, "hop", 1); c.vz = 310 * LEAP[kindOf(c.team)]; c.onFloor = false; }
+  if (c.jump && c.onFloor) { add(c, "hop", 1); c.vz = 310 * LEAP[kindOf(c.team)] * (c.b.leap || 1); c.onFloor = false; c.hopAt = tick; }
+  else if (c.jump && c.b.hops && !c.hopped && !c.climb && tick - c.hopAt > 5) { c.hopped = true; c.vz = 290; c.hopAt = tick; add(c, "hop", 1); fx.push(["pop", c.x | 0, c.y | 0, c.z | 0, c.team]); }   // ポップんの2回目
   c.jump = false;
   const base = koshi.deck(c, support(c.x, c.y, c.z));
   if (c.onFloor && c.z - base < 8) c.z = base;               // みこしの台には、歩いてそのまま上がれる
   else {
-    c.vz -= (Stage.current.low ? 330 : 800) * DT; c.z += c.vz * DT;
+    c.vz -= (Stage.current.low ? 330 : 800) * (c.vz < 0 ? c.b.float || 1 : 1) * DT; c.z += c.vz * DT; const fast = c.vz;
     c.onFloor = c.z <= base;
-    if (c.onFloor) { c.z = base; c.vz = 0; }
+    if (c.onFloor) { c.z = base; c.vz = 0; c.hopped = false; if (fast < -150 && holds(c, 1)) { paint(c.x, c.y, 46, c.team, c); fx.push(["splash", c.x | 0, c.y | 0, 46, c.team]); } }
   }
   if (c.onFloor && !riding) for (const [x, y, tx, ty] of Stage.current.pads)
     if (Math.hypot(c.x - x, c.y - y) < Stage.PAD) { c.air = { t: 0, x: c.x, y: c.y, z: c.z, tx, ty }; c.onFloor = false; fx.push(["splash", x, y, 30, c.team]); break; }
@@ -833,14 +855,14 @@ function move(c, dx, dy) {
 }
 
 function rolling(c) {
-  c.roll -= DT; c.held = false; const star = kindOf(c.team) === 3, { dmg, paint: wide } = star ? DASH : { dmg: ROLL.dmg, paint: 52 };
+  c.roll -= DT; c.held = false; const star = kindOf(c.team) === 3, { dmg, paint: wide } = star ? DASH : { dmg: ROLL.dmg, paint: c.form === 2 ? 73 : 52 };
   const near = [0, 1, 2, 3, 4, 5].map((k) => [c.x + Math.cos(k * 1.047) * 34, c.y + Math.sin(k * 1.047) * 34]), flat = ([x, y]) => sameHeight(c, ground(x, y));
   if (near.every(flat) && flat([c.x, c.y])) paint(c.x, c.y, wide, c.team);
   else for (const p of [[c.x, c.y], ...near]) if (flat(p)) paint(...p, 20, c.team);   // 段のきわでは、同じ高さの所だけ塗る
   const back = c.back > 0 ? BACK.attack : 1;                   // ひくダメージに、覚醒の分は乗せない
   for (const o of all()) if (o.team !== c.team && o.ran <= 0 && sameHeight(c, o.z, o.big) && Math.hypot(o.x - c.x, o.y - c.y) < 46 + (o.big || 0) && damage(o, dmg * back / Math.max(awake(c, "attack"), back), c.team, c)) { o.ran = ROLL.gap; fx.push(["splash", o.x | 0, o.y | 0, 40, c.team]); }
   hurtTurrets(c.x, c.y, 30, 200 * DT, c.team, c, true);
-  if (star && c.roll <= 0) { c.roll = 0; explode({ blast: DASH.blast, dab: 74, power: 0.8, team: c.team, by: c, who: c, z: c.z }, c.x, c.y); }
+  if (star && c.roll <= 0) { c.roll = 0; explode({ blast: DASH.blast * (c.form === 2 ? 1.4 : 1), dab: c.form === 2 ? 104 : 74, power: 0.8, team: c.team, by: c, who: c, z: c.z }, c.x, c.y); }
 }
 
 // ---- CPU の道さがし（26ピクセルの升目で、目的地までの歩数を数える）
@@ -910,7 +932,7 @@ function levelOf(c) {
 function cast() {
   for (const team of SOLO ? [1, 2, 3, 4] : [1, 2]) {
     const list = Stage.FOLKS.map((_, i) => i).sort(() => Math.random() - 0.5);
-    slots.filter((c) => (SOLO ? kindOf(c.team) : c.team) === team).forEach((c, n) => { const f = Stage.FOLKS[list[n % list.length]]; c.folk = list[n % list.length]; c.knack = f.skill + rand(-0.14, 0.14); });
+    slots.filter((c) => (SOLO ? kindOf(c.team) : c.team) === team).forEach((c, n) => { const f = Stage.FOLKS[list[n % list.length]]; c.folk = list[n % list.length]; c.knack = f.skill + rand(-0.14, 0.14); const all = Stage.CAST.map((_, i) => i).filter((i) => Stage.CAST[i].kind === kindOf(c.team)); c.mask = all[Math.random() * all.length | 0]; });
   }
 }
 const mix = (a, b, k) => a + (b - a) * k;
@@ -953,7 +975,7 @@ function look(c, m, f, s, range) {
     if (o.team === c.team) { if (d < 300) m.pals++; continue; }
     if (o.thing && (o.thing === "car" ? !o.team : d > 420 || c.hp < 60)) continue;   // 空の車はねらわない。ぬしとは、元気なときだけ戦う
     if (rescue && d > 200) continue;                            // ダウンしたなかまを助けるときは、近い敵だけ相手にする
-    const dim = SOLO && o.player && under(o) === o.team ? 0.75 : 1;   // サバイバル：自分の色の上にいる人は、CPUにも見つかりにくい（人の地図にも映らない）
+    const dim = (SOLO && o.player && under(o) === o.team ? 0.75 : 1) * (o.b?.hush && under(o) === o.team ? o.b.hush : 1);   // サバイバル：自分の色の上にいる人は、CPUにも見つかりにくい（人の地図にも映らない）
     if (d > sight * dim || (o.dive && under(o) === o.team && d > 45)) continue;
     const front = Math.abs(turnTo(c.aim, Math.atan2(o.y - c.y, o.x - c.x))) < 1.15;
     if (!front && d > 95 && m.foe !== o && !(c.hurtBy === o && tick - c.hurtAt < 25)) continue;   // うしろは、撃たれるまで気づかない
@@ -1219,7 +1241,8 @@ function update() {
     if (c.fresh) { const p = c.player && clients.get(c.player); if (!c.air && c.safe > 0 && Stage.atHome(c.team, c.x, c.y) && !(p && (p.input.shoot || p.input.sub || p.input.sp))) c.safe = BACK.safe; else c.fresh = false; }
     if (!c.fresh) c.back = Math.max(0, c.back - DT);
     c.fill = Math.min(SP_NEED * 0.2, Math.max(0, c.fill) + SP_NEED / SP_WAIT * c.b.sp * (SOLO ? c.b.spfill || 0 : 1) * DT);
-    c.cool -= DT * awake(c, "rate") * c.b.rate; c.throwAt -= DT; c.safe -= DT; c.parry -= DT; c.ran -= DT; c.lit -= DT; c.soft -= DT;
+    c.zoom -= DT; c.start -= DT; c.popped -= DT; if (c.sets.rate) { const on = c.player ? !!clients.get(c.player)?.input.shoot : false; c.heat = clamp((c.heat || 0) + (on && !c.dive ? DT / 2.5 : -DT), 0, 1); }
+    c.cool -= DT * awake(c, "rate") * c.b.rate * (1 + 0.2 * (c.heat || 0)); c.throwAt -= DT; c.safe -= DT; c.parry -= DT; c.ran -= DT; c.lit -= DT; c.soft -= DT;
     const p = state === "play" && c.player && clients.get(c.player);
     if (c.sky) { solo.fly(c, p ? p.input : null); if (p) p.input.sub = p.input.take = p.input.sp = false; continue; }   // 飛行船に乗っているか、空から落ちている
     if (c.knock) {                                               // ダウン中：ゆっくりはうだけ
@@ -1233,9 +1256,11 @@ function update() {
     const ox = c.x, oy = c.y; p ? human(c, p.input) : cpu(c);
     const gone = Math.hypot(c.x - ox, c.y - oy); if (!c.air && gone < 40) add(c, "walk", gone); if (c.dive && under(c) === c.team) add(c, "dive", DT); add(c, "on", DT);
     if (c.awake && !tower.on && (c.calm += DT) >= AWAKE_TIME) { c.awake = false; c.streak = 0; c.calm = 0; c.hp = Math.min(c.hp, fullHp(c)); fx.push(["calm", slots.indexOf(c)]); }
-    const f = under(c);
-    c.tea = eventIs("rain") ? 100 : Math.min(100, c.tea + DT * (c.dive && f === c.team ? 55 : 6 * (SOLO ? c.b.refill || 0.35 : 1)));
-    if (c.out) {} else if (f && f !== c.team && c.safe <= 0 && c.roll <= 0) c.hp = Math.max(Math.min(c.hp, 25), c.hp - DT * 12);
+    const f = under(c), soak = c.dive && f === c.team; if (soak) c.soaked = tick; else if (tick - (c.soaked || -99) === 1) c.popped = 1;
+    if (c.sets.paint && c.onFloor && !c.dive && gone > 1 && tick % 4 === 0) paint(c.x, c.y, 17, c.team, c, true);
+    if (soak && c.sets.heal) for (const o of slots) if (o !== c && o.team === c.team && o.dead <= 0 && !o.knock && Math.hypot(o.x - c.x, o.y - c.y) < 150) o.hp = Math.max(o.hp, Math.min(fullHp(o), o.hp + 14 * DT));
+    c.tea = eventIs("rain") ? 100 : Math.min(100, c.tea + DT * (soak ? 55 * (c.sets.tea ? 1.6 : 1) : 6 * (SOLO ? c.b.refill || 0.35 : 1)));
+    if (c.out) {} else if (f && f !== c.team && c.safe <= 0 && c.roll <= 0) c.hp = c.sets.hp ? c.hp : Math.max(Math.min(c.hp, 25), c.hp - DT * 12);
     else c.hp = Math.min(fullHp(c), c.hp + DT * (c.dive || eventIs("rain") ? 50 : 15) * c.b.heal * (SOLO ? (c.b.regen || 0) + (kindOf(c.team) === 4 ? SELF : 0) : 1) * (c.back > 0 ? BACK.heal : 1));
   }
   updateTurrets(); surfing(); updateGear(); dripping();
@@ -1271,7 +1296,7 @@ function update() {
     const machine = turrets.find((t) => t.team !== s.team && hit(t, 14 + s.size)) || gear.find((o) => frail(o, s.team) && hit(o, 11 + s.size));
     // 味方はすりぬけて、1つの弾で1人1回だけ回復する
     if (s.dmg && s.who) for (const c of slots)
-      if (c.team === s.team && c !== s.who && !s.healed?.includes(c) && hit(c, 13 + s.size)) { (s.healed ||= []).push(c); mend(c, s.dmg * MEND, s.who); }
+      if (c.team === s.team && c !== s.who && !s.healed?.includes(c) && hit(c, 13 + s.size)) { (s.healed ||= []).push(c); mend(c, s.dmg * MEND * (s.who?.b?.care || 1), s.who); }
     if (s.blast) {
       if (!land && !target && !machine) return true;
       explode(s, lx, ly);
@@ -1350,7 +1375,7 @@ function snapshot() {
         c.dive && under(c) === c.team ? (c.climb ? 2 + c.climb.way : 1) : 0, c.safe > 0 ? 1 : 0, Math.round(c.tea), p ? p.name : "",
         c.bare ? -1 : c.weapon, +c.charge.toFixed(2), armOf(c).kind === 1 && c.held ? 1 : 0, Math.round(c.hp),
         +(c.gauge / SP_NEED).toFixed(2), c.roll > 0 ? dashing(c) ? 2 : 1 : 0, Math.round(c.z), +c.pitch.toFixed(2),
-        c.streak, p && p.ready ? 1 + p.mode : 0, Math.round(fullHp(c)), c.kit, Math.round(c.tea * tank(c)), Math.ceil(calmLeft(c)), Math.ceil(c.back), Math.round(100 * tank(c)), c.folk, (c.tosses || 0) * 10 + (c.acts || 0), ...(SOLO ? [Math.round(solo.armor(c)), c.sky || 0, c.knock ? 1 : c.ghost ? 2 : 0, c.knock ? Math.ceil(c.knock.t) : c.ghost ? Math.ceil(c.ghost.t) : 0, c.knock ? +c.knock.help.toFixed(2) : 0, solo.on ? solo.seatNo(c) : 0] : [])];
+        c.streak, p && p.ready ? 1 + p.mode : 0, Math.round(fullHp(c)), c.kit, Math.round(c.tea * tank(c)), Math.ceil(calmLeft(c)), Math.ceil(c.back), Math.round(100 * tank(c)), c.folk + 100 * (c.cast || 0) + 10000 * (c.shine || 0), (c.tosses || 0) * 10 + (c.acts || 0), ...(SOLO ? [Math.round(solo.armor(c)), c.sky || 0, c.knock ? 1 : c.ghost ? 2 : 0, c.knock ? Math.ceil(c.knock.t) : c.ghost ? Math.ceil(c.ghost.t) : 0, c.knock ? +c.knock.help.toFixed(2) : 0, solo.on ? solo.seatNo(c) : 0] : [])];
     }),
     shots: shots.map((s) => [s.id, Math.round(s.x), Math.round(s.y), Math.round(s.z), s.size, s.team, ...(s.back !== undefined ? [1] : s.trail ? [] : s.sub !== undefined ? [0, 1, s.sub] : [0, 1])]).concat(tower.on ? tower.orbs() : []),
     turrets: turrets.map((t) => [Math.round(t.x), Math.round(t.y), +t.aim.toFixed(2), Math.round(t.z), +Math.max(0, t.hp / MACHINE).toFixed(2), ...(SOLO ? [t.team] : [])]),
@@ -1512,6 +1537,11 @@ function connect(send) {
         const p = client.profile;
         if (!p) return;
         if (m.type === "buy" ? Up.buy(p, m.kind, m.n) : m.type === "merge" ? Up.merge(p, m.kind, m.lv) : Up.equip(p, m.list)) save(client);
+        for (const c of clients.values()) if (c.profile === p) tell(c);
+      } else if (m.type === "own") {                               // キャラ・成長・技カード・改造
+        const p = client.profile;
+        if (!p) return;
+        if (Up.trade(p, m)) save(client);
         for (const c of clients.values()) if (c.profile === p) tell(c);
       } else if (m.type === "arm" || m.type === "sub") {           // 新武器・サブ武器を買う
         const p = client.profile;
@@ -2821,7 +2851,7 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
 },
 "./upgrades.js": function (module, require) {
 // 強化とポイント。買う・合体・つけるの計算と、強化の効き目
-const { ARMS, SUBS, today, questsOf } = require("./docs/stage.js");
+const { ARMS, SUBS, today, questsOf, CAST, FORM_LV, levelFor, CARDS, HOLD, TRIO, MODS, MOD_PRICE } = require("./docs/stage.js");
 const QUEST = { one: 150, all: 150 };            // 今日のお題：1つできたとき、3つそろったときのポイント
 const NEED = 30, SLOTS = 5, PRICE = 100;          // NEED 個で1つ上へ、つけられる数、Lv1 の値段
 const STARS = 2, STAR = 1.5;                     // はじめの2わくは、効き目が1.5倍
@@ -2845,6 +2875,29 @@ function boosts(p) {
 }
 const whole = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
 const fits = (p, equip) => equip.every((a) => !a || equip.filter((e) => e && e[0] === a[0] && e[1] === a[1]).length <= count(p, a[0], a[1]));
+
+// ---- キャラ・成長・技カード・改造。前からいる人のデータには、どれもない
+const hasCast = (p, id) => !!CAST[id] && (!CAST[id].price || !!p?.cast?.includes(id));
+const castFor = (p, kind) => { const id = p?.face?.[kind]; return CAST[id]?.kind === kind && hasCast(p, id) ? id : kind - 1; };   // はじめの4人は、番号＝種類−1
+const levelOf = (p, id) => levelFor(p?.grow?.[id] || 0);
+const formOf = (p, id) => levelOf(p, id) >= FORM_LV ? p.form?.[id] || 0 : 0;
+const cardsOf = (p) => (p?.hold || []).filter((id) => p.cards?.includes(id)).slice(0, HOLD);
+const modOf = (p, arm) => p?.tools?.includes(arm) ? MODS[p.mods?.[arm]]?.[2] || {} : {};
+const trio = (p, kind) => !!p && p.equip.filter((e) => e && e[0] === kind).length >= TRIO;
+const shine = (p) => { const n = p ? p.equip.reduce((a, e) => a + (e ? e[1] : 0), 0) : 0; return n >= 11 ? 3 : n >= 8 ? 2 : n >= 5 ? 1 : 0; };   // つけた強化のLvの合計で、体が光る
+function raise(p, id, n) { const from = levelOf(p, id), g = p.grow ||= {}; g[id] = (g[id] || 0) + n; return { id, from, to: levelOf(p, id) }; }
+const pay = (p, price, box, id) => { if (p.points < price) return false; p.points -= price; (p[box] ||= []).push(id); return true; };
+// 買う・えらぶ。変わったら true
+const OWN = {
+  cast: (p, m) => whole(m.id, 0, CAST.length - 1) && !hasCast(p, m.id) && pay(p, CAST[m.id].price, "cast", m.id) && OWN.face(p, m),
+  face: (p, m) => whole(m.id, 0, CAST.length - 1) && hasCast(p, m.id) && !!((p.face ||= {})[CAST[m.id].kind] = m.id, 1),
+  form: (p, m) => whole(m.id, 0, CAST.length - 1) && whole(m.n, 0, 2) && levelOf(p, m.id) >= FORM_LV && !!((p.form ||= {})[m.id] = m.n, 1),
+  card: (p, m) => { if (!whole(m.id, 0, CARDS.length - 1) || p.cards?.includes(m.id) || !pay(p, CARDS[m.id].price, "cards", m.id)) return false; if (cardsOf(p).length < HOLD) p.hold = [...cardsOf(p), m.id]; return true; },
+  hold: (p, m) => { if (!Array.isArray(m.list) || m.list.length > HOLD || new Set(m.list).size !== m.list.length || !m.list.every((id) => whole(id, 0, CARDS.length - 1) && p.cards?.includes(id))) return false; p.hold = [...m.list]; return true; },
+  tool: (p, m) => whole(m.id, 0, ARMS.length - 1) && canUse(p, m.id) && !p.tools?.includes(m.id) && pay(p, MOD_PRICE, "tools", m.id),
+  mod: (p, m) => whole(m.id, 0, ARMS.length - 1) && whole(m.n, 0, MODS.length - 1) && !!p.tools?.includes(m.id) && !!((p.mods ||= {})[m.id] = m.n, 1),
+};
+const trade = (p, m) => own(OWN, m.what) && !!OWN[m.what](p, m);
 
 // 変わったら true
 function buy(p, kind, n) {
@@ -2884,7 +2937,7 @@ function tally(p, did, end, day = today()) {
   const done = []; let bonus = 0; questsOf(day).forEach(([k, need, text], i) => { if (!d.got.includes(i) && (d.n[k] || 0) >= need) { d.got.push(i); done.push(text); bonus += QUEST.one; if (d.got.length === 3) bonus += QUEST.all; } });
   p.points += bonus; return { done, bonus, left: 3 - d.got.length };
 }
-module.exports = { tally, QUEST, canUse, buyArm, canSub, buySub, blank, boosts, buy, merge, equip, KINDS, NEED, SLOTS, PRICE };
+module.exports = { trade, castFor, levelOf, formOf, cardsOf, modOf, trio, shine, raise, tally, QUEST, canUse, buyArm, canSub, buySub, blank, boosts, buy, merge, equip, KINDS, NEED, SLOTS, PRICE };
 
 },
 "./docs/stage.js": function (module, require) {
@@ -3340,7 +3393,39 @@ const build = (kind) => {
     [["win", 1, "どのルールでもいいから1回勝つ"], ["chain", 2, "やられずに、続けて2人たおす"], ["ko", 10, "10人たおす"]],
     [["box", 8, "サバイバルで、宝箱を8こ開ける"], ["drive", 300, "サバイバルで、大福カーで300m走る"], ["half", 1, "サバイバルで、半分より上まで残る"], ["gift", 1, "サバイバルで、空からの箱を開ける"], ["lord", 150, "島のぬしに、150ダメージあたえる"], ["saved", 1, "サバイバルの組で、なかまを助け起こすか、鐘で呼びもどす"]],
   ], today = (t = Date.now()) => Math.floor((t + 9 * 3600e3) / 86400e3), questsOf = (day) => { const out = []; QUESTS.forEach((list, n) => { let i = (day * 7 + n * 3 + Math.floor(day / list.length)) % list.length; while (out.some((q) => q[0] === list[i][0])) i = (i + 1) % list.length; out.push(list[i]); }); return out; };   // 同じ種類は、1日に2つ出さない
-  const Stage = { QUESTS, today, questsOf,
+  // キャラ。price がないものは、はじめから使える。up＝能力の倍率（game.js の c.b にかける）。並びの番号がそのままセーブに入るので、とちゅうに足さない
+  const CAST = [
+    { name: "もちたぴ", kind: 1, about: "体力が多い", up: {} }, { name: "こーん", kind: 2, about: "連射が速い", up: {} },
+    { name: "ほし", kind: 3, about: "高くジャンプできる", up: {} }, { name: "ウーパー", kind: 4, about: "HPのもどりが早い", up: {} },
+    { name: "よもぎん", kind: 1, price: 2000, look: "緑の草もち", about: "なかまに弾を当てたときの回復が1.6倍", up: { care: 1.6 } },
+    { name: "きなこん", kind: 1, price: 2000, look: "きな粉まみれのおもち", about: "足が8%速い。体力は10%少ない", up: { speed: 1.08, hp: 0.9 } },
+    { name: "さくらん", kind: 1, price: 2500, look: "葉っぱのマントの桜もち", about: "自分の色にもぐると18%速く泳げて、CPUに気づかれにくい", up: { swim: 1.18, hush: 0.6 } },
+    { name: "ポップん", kind: 2, price: 3000, look: "はじけたポップコーン", about: "空中で、もう1回ジャンプできる", up: { hops: 2 } },
+    { name: "やきとん", kind: 2, price: 2500, look: "こんがり焼きもろこし", about: "近くの敵へのダメージが15%多い。足は5%おそい", up: { close: 1.15, speed: 0.95 } },
+    { name: "ひげろう", kind: 2, price: 2000, look: "長いひげのおじいさんコーン", about: "エネルギーが30%多い。連射は6%おそい", up: { tea: 1.3, rate: 0.94 } },
+    { name: "ながれん", kind: 3, price: 2500, look: "しっぽのある流れ星", about: "空中にいる間、25%速く動ける", up: { air: 1.25 } },
+    { name: "つきみん", kind: 3, price: 2000, look: "月のかざりのねむそうな星", about: "ふわふわと、ゆっくり落ちる", up: { float: 0.4 } },
+    { name: "たいよん", kind: 3, price: 2500, look: "めらめらした太陽の星", about: "SPが15%早くたまる", up: { sp: 1.15 } },
+    { name: "くろっぱ", kind: 4, price: 2000, look: "夜の色のウーパー", about: "敵の色の上でも、あまりおそくならない", up: { mire: 1.5 } },
+    { name: "きんうぱ", kind: 4, price: 3000, look: "金ピカのウーパー", about: "試合でもらえるポイントが10%多い", up: { coin: 0.1 } },
+    { name: "ねばうぱ", kind: 4, price: 3000, look: "ねばねばをかぶったウーパー", about: "やられそうな攻撃を、1回だけHP1でこらえる", up: { grit: 1 } },
+  ];
+  // 育つとえらべるSPの形。[名前, 説明]
+  const FORMS = [null, [["長くころがる", "ころころの時間が1.35倍"], ["どっしり", "ころころで塗る幅が1.4倍"]], [["長持ち", "機械が1.4倍長く動く"], ["ふたごの機械", "機械を2台まで置ける"]],
+    [["おかわり", "使ったあと、ゲージが35%のこる"], ["大爆発", "最後の爆発が1.4倍広い"]], [["大波", "波が4回になる。最後の波がいちばん広い"], ["いやしの波", "なかまの回復が1.7倍"]]];
+  const FORM_LV = 3, TOP_LV = 10, needFor = (lv) => 150 * lv * (lv - 1), levelFor = (xp) => { let n = 1; while (n < TOP_LV && xp >= needFor(n + 1)) n++; return n; };   // 経験は、試合でもらったポイントと同じだけふえる
+  // 技カード。2まいまでつけられる
+  const CARDS = [
+    { name: "いきおい", price: 800, about: "敵をたおすと、4秒間、足が25%速くなる" }, { name: "どすん着地", price: 800, about: "ジャンプから着地すると、まわりを塗る" },
+    { name: "ひとくち休み", price: 1000, about: "敵をたおすと、HPが40もどる" }, { name: "まんたん", price: 800, about: "敵をたおすと、エネルギーが満タンになる" },
+    { name: "火事場のもち力", price: 800, about: "HPが30%より少ない間、足が30%速くなる" }, { name: "おきみやげ", price: 1000, about: "やられると、その場で爆発して大きく塗る" },
+    { name: "とびだし", price: 1000, about: "もぐった所から出て1秒間、ダメージが20%多い" }, { name: "出だし好調", price: 800, about: "出てきてから8秒間、受けるダメージが30%少ない" },
+  ], HOLD = 2;
+  // 同じ種類の強化を3つつけると出るおまけ
+  const SETS = { attack: "敵をたおすと、そこに色がどばっと広がる", hp: "敵の色の上でも、HPがへらない", heal: "もぐっている間、近くのなかまも回復する", sp: "出てくるとき、SPが30%たまっている", speed: "ジャンプが3割高くなる", rate: "うち続けると、連射がだんだん速くなる（最大20%）", tea: "もぐったときの、エネルギーのもどりが1.6倍", paint: "歩いた所も、少しずつ塗れる" }, TRIO = 3;
+  // 武器の改造。武器ごとに、いちど道具を買えば、えらび直しは自由
+  const MODS = [["改造なし", "もとのまま", {}], ["はやうち", "連射＋12%・ダメージ−10%", { rate: 1.12, attack: 0.9 }], ["ずっしり", "ダメージ＋12%・連射−10%", { attack: 1.12, rate: 0.9 }], ["ひろぬり", "塗り＋12%・ダメージ−8%", { paint: 1.12, attack: 0.92 }], ["しょうエネ", "エネルギー＋25%・連射−5%", { tea: 1.25, rate: 0.95 }]], MOD_PRICE = 600;
+  const Stage = { QUESTS, today, questsOf, CAST, FORMS, FORM_LV, TOP_LV, needFor, levelFor, CARDS, HOLD, SETS, TRIO, MODS, MOD_PRICE,
     Big, EXTRAS, USES, itemOf, itemName, fits,
     FOLKS, mega, solo, PLOT, AREAS, coastOf: (off, n) => coastOf(Stage.current.coast, off, n), shore: (x, y) => shoreOf(Stage.current.coast, x, y), SUBS, LOB: { v: 500, g: 1125 }, lobOf: (k) => SUBS[k]?.ball || Stage.LOB,               // LOB＝サブを投げる速さと重力
     W, H, PAD, list, battle: list.filter((s) => !s.tower).length,   // battle＝対戦で使うステージの数（はじめの方にならんでいる）

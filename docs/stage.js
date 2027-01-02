@@ -450,7 +450,39 @@ const build = (kind) => {
     [["win", 1, "どのルールでもいいから1回勝つ"], ["chain", 2, "やられずに、続けて2人たおす"], ["ko", 10, "10人たおす"]],
     [["box", 8, "サバイバルで、宝箱を8こ開ける"], ["drive", 300, "サバイバルで、大福カーで300m走る"], ["half", 1, "サバイバルで、半分より上まで残る"], ["gift", 1, "サバイバルで、空からの箱を開ける"], ["lord", 150, "島のぬしに、150ダメージあたえる"], ["saved", 1, "サバイバルの組で、なかまを助け起こすか、鐘で呼びもどす"]],
   ], today = (t = Date.now()) => Math.floor((t + 9 * 3600e3) / 86400e3), questsOf = (day) => { const out = []; QUESTS.forEach((list, n) => { let i = (day * 7 + n * 3 + Math.floor(day / list.length)) % list.length; while (out.some((q) => q[0] === list[i][0])) i = (i + 1) % list.length; out.push(list[i]); }); return out; };   // 同じ種類は、1日に2つ出さない
-  const Stage = { QUESTS, today, questsOf,
+  // キャラ。price がないものは、はじめから使える。up＝能力の倍率（game.js の c.b にかける）。並びの番号がそのままセーブに入るので、とちゅうに足さない
+  const CAST = [
+    { name: "もちたぴ", kind: 1, about: "体力が多い", up: {} }, { name: "こーん", kind: 2, about: "連射が速い", up: {} },
+    { name: "ほし", kind: 3, about: "高くジャンプできる", up: {} }, { name: "ウーパー", kind: 4, about: "HPのもどりが早い", up: {} },
+    { name: "よもぎん", kind: 1, price: 2000, look: "緑の草もち", about: "なかまに弾を当てたときの回復が1.6倍", up: { care: 1.6 } },
+    { name: "きなこん", kind: 1, price: 2000, look: "きな粉まみれのおもち", about: "足が8%速い。体力は10%少ない", up: { speed: 1.08, hp: 0.9 } },
+    { name: "さくらん", kind: 1, price: 2500, look: "葉っぱのマントの桜もち", about: "自分の色にもぐると18%速く泳げて、CPUに気づかれにくい", up: { swim: 1.18, hush: 0.6 } },
+    { name: "ポップん", kind: 2, price: 3000, look: "はじけたポップコーン", about: "空中で、もう1回ジャンプできる", up: { hops: 2 } },
+    { name: "やきとん", kind: 2, price: 2500, look: "こんがり焼きもろこし", about: "近くの敵へのダメージが15%多い。足は5%おそい", up: { close: 1.15, speed: 0.95 } },
+    { name: "ひげろう", kind: 2, price: 2000, look: "長いひげのおじいさんコーン", about: "エネルギーが30%多い。連射は6%おそい", up: { tea: 1.3, rate: 0.94 } },
+    { name: "ながれん", kind: 3, price: 2500, look: "しっぽのある流れ星", about: "空中にいる間、25%速く動ける", up: { air: 1.25 } },
+    { name: "つきみん", kind: 3, price: 2000, look: "月のかざりのねむそうな星", about: "ふわふわと、ゆっくり落ちる", up: { float: 0.4 } },
+    { name: "たいよん", kind: 3, price: 2500, look: "めらめらした太陽の星", about: "SPが15%早くたまる", up: { sp: 1.15 } },
+    { name: "くろっぱ", kind: 4, price: 2000, look: "夜の色のウーパー", about: "敵の色の上でも、あまりおそくならない", up: { mire: 1.5 } },
+    { name: "きんうぱ", kind: 4, price: 3000, look: "金ピカのウーパー", about: "試合でもらえるポイントが10%多い", up: { coin: 0.1 } },
+    { name: "ねばうぱ", kind: 4, price: 3000, look: "ねばねばをかぶったウーパー", about: "やられそうな攻撃を、1回だけHP1でこらえる", up: { grit: 1 } },
+  ];
+  // 育つとえらべるSPの形。[名前, 説明]
+  const FORMS = [null, [["長くころがる", "ころころの時間が1.35倍"], ["どっしり", "ころころで塗る幅が1.4倍"]], [["長持ち", "機械が1.4倍長く動く"], ["ふたごの機械", "機械を2台まで置ける"]],
+    [["おかわり", "使ったあと、ゲージが35%のこる"], ["大爆発", "最後の爆発が1.4倍広い"]], [["大波", "波が4回になる。最後の波がいちばん広い"], ["いやしの波", "なかまの回復が1.7倍"]]];
+  const FORM_LV = 3, TOP_LV = 10, needFor = (lv) => 150 * lv * (lv - 1), levelFor = (xp) => { let n = 1; while (n < TOP_LV && xp >= needFor(n + 1)) n++; return n; };   // 経験は、試合でもらったポイントと同じだけふえる
+  // 技カード。2まいまでつけられる
+  const CARDS = [
+    { name: "いきおい", price: 800, about: "敵をたおすと、4秒間、足が25%速くなる" }, { name: "どすん着地", price: 800, about: "ジャンプから着地すると、まわりを塗る" },
+    { name: "ひとくち休み", price: 1000, about: "敵をたおすと、HPが40もどる" }, { name: "まんたん", price: 800, about: "敵をたおすと、エネルギーが満タンになる" },
+    { name: "火事場のもち力", price: 800, about: "HPが30%より少ない間、足が30%速くなる" }, { name: "おきみやげ", price: 1000, about: "やられると、その場で爆発して大きく塗る" },
+    { name: "とびだし", price: 1000, about: "もぐった所から出て1秒間、ダメージが20%多い" }, { name: "出だし好調", price: 800, about: "出てきてから8秒間、受けるダメージが30%少ない" },
+  ], HOLD = 2;
+  // 同じ種類の強化を3つつけると出るおまけ
+  const SETS = { attack: "敵をたおすと、そこに色がどばっと広がる", hp: "敵の色の上でも、HPがへらない", heal: "もぐっている間、近くのなかまも回復する", sp: "出てくるとき、SPが30%たまっている", speed: "ジャンプが3割高くなる", rate: "うち続けると、連射がだんだん速くなる（最大20%）", tea: "もぐったときの、エネルギーのもどりが1.6倍", paint: "歩いた所も、少しずつ塗れる" }, TRIO = 3;
+  // 武器の改造。武器ごとに、いちど道具を買えば、えらび直しは自由
+  const MODS = [["改造なし", "もとのまま", {}], ["はやうち", "連射＋12%・ダメージ−10%", { rate: 1.12, attack: 0.9 }], ["ずっしり", "ダメージ＋12%・連射−10%", { attack: 1.12, rate: 0.9 }], ["ひろぬり", "塗り＋12%・ダメージ−8%", { paint: 1.12, attack: 0.92 }], ["しょうエネ", "エネルギー＋25%・連射−5%", { tea: 1.25, rate: 0.95 }]], MOD_PRICE = 600;
+  const Stage = { QUESTS, today, questsOf, CAST, FORMS, FORM_LV, TOP_LV, needFor, levelFor, CARDS, HOLD, SETS, TRIO, MODS, MOD_PRICE,
     Big, EXTRAS, USES, itemOf, itemName, fits,
     FOLKS, mega, solo, PLOT, AREAS, coastOf: (off, n) => coastOf(Stage.current.coast, off, n), shore: (x, y) => shoreOf(Stage.current.coast, x, y), SUBS, LOB: { v: 500, g: 1125 }, lobOf: (k) => SUBS[k]?.ball || Stage.LOB,               // LOB＝サブを投げる速さと重力
     W, H, PAD, list, battle: list.filter((s) => !s.tower).length,   // battle＝対戦で使うステージの数（はじめの方にならんでいる）
