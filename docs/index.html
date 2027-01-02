@@ -198,7 +198,10 @@
   .touch { font-size: 11px; padding: 0; position: fixed; display: none; width: 68px; height: 68px; border-radius: 50%; right: 14px; }
   body.touching .touch { display: block; }
   #fogin { position: absolute; inset: 0; opacity: 0; box-shadow: inset 0 0 180px 70px #cfe8fb; background: #cfe8fb2e; pointer-events: none; }
-  #spect { position: absolute; left: 50%; bottom: 9%; transform: translateX(-50%); text-align: center; color: #fff; background: #1d2340e0; border-radius: 18px; padding: 6px 26px 10px; max-width: 92vw; } #spect b { display: block; font-size: 34px; color: var(--hi); } #spect span { font-size: 15px; }
+  #spect { position: absolute; left: 50%; top: 104px; transform: translateX(-50%); text-align: center; color: #fff; background: #1d2340e0; border-radius: 18px; padding: 3px 22px 6px; max-width: 92vw; } #spect b { display: block; font-size: 22px; color: var(--hi); } #spect span { font-size: 13px; }
+  body.watching #kit > :last-child, body.watching #heal kbd { visibility: hidden; }
+  #foe { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); display: grid; grid-template-columns: auto 1fr; column-gap: 16px; align-items: center; max-width: min(620px, 94vw); box-sizing: border-box; background: #1d2340ec; color: #fff; border: 4px solid var(--t); border-radius: 22px; padding: 10px 22px 12px 14px; } #foe[hidden] { display: none; }
+  #foe > img { grid-row: span 4; width: clamp(70px, 13vh, 116px); aspect-ratio: 1; object-fit: contain; background: #fff; border-radius: 16px; } #foe h3 { margin: 0; font-size: clamp(18px, 2.6vw, 25px); line-height: 1.25; } #foe p { margin: 3px 0 0; font-size: 15px; display: flex; flex-wrap: wrap; gap: 5px 8px; align-items: center; } #foe p img { width: 34px; height: 34px; object-fit: contain; background: #fff; border-radius: 9px; } #foe i { font-style: normal; font-size: 13px; background: #ffffff26; border-radius: 99px; padding: 1px 10px; }
   #bag { position: absolute; right: 14px; bottom: 62px; display: flex; gap: 6px; } #bag div { position: relative; width: 60px; height: 60px; border-radius: 12px; border: 3px solid var(--ink); background: #1d234080; display: grid; place-items: center; pointer-events: auto; } #bag .full { background: #fffdf4d8; } #bag .on { background: #fff27a; transform: translateY(-7px); box-shadow: 0 0 0 3px #fff; } #bag img { width: 50px; height: 50px; object-fit: contain; } #bag img + img { position: absolute; right: -5px; bottom: -5px; width: 25px; height: 25px; border-radius: 50%; background: #fff; border: 2px solid var(--ink); } #bag b { position: absolute; left: -5px; top: -8px; min-width: 19px; border-radius: 99px; background: var(--ink); color: #fff; font-size: 12px; text-align: center; line-height: 19px; }
   @media (max-width: 900px) { #bag div { width: 46px; height: 46px; } #bag img { width: 37px; height: 37px; } } .touching #bag { right: auto; left: 50%; bottom: 8px; transform: translateX(-50%); }
   #take { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); white-space: nowrap; background: #1d2340e0; color: #fff; border-radius: 99px; padding: 5px 20px; font-size: 17px; } #take kbd { color: #1d2340; }
@@ -276,7 +279,7 @@
   <div id="mark"></div>
   <div id="charge" hidden></div>
   <div id="charged" hidden></div>
-  <div id="bag" hidden></div><div id="fogin"></div><div id="spect" hidden><b></b><span></span></div><div id="take" hidden></div><div id="use" hidden><span></span><div><i></i></div></div><div id="heal" hidden></div>
+  <div id="bag" hidden></div><div id="fogin"></div><div id="spect" hidden><b></b><span></span></div><div id="foe" hidden></div><div id="take" hidden></div><div id="use" hidden><span></span><div><i></i></div></div><div id="heal" hidden></div>
   <div id="msg"></div>
   <div id="feed"></div>
   <div id="bars">
@@ -399,7 +402,7 @@
       <div><span>移動</span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></div><div><span>見回す</span><kbd>マウス</kbd></div>
       <div><span>こうげき</span><kbd>右クリック</kbd></div><div><span>サブ武器</span><kbd>左クリック</kbd></div>
       <div><span>ジャンプ</span><kbd>スペース</kbd></div><div><span>必殺技</span><kbd>Q</kbd></div>
-      <div><span>溶ける</span><kbd>Shift</kbd> <kbd>C</kbd>　どこでも溶けられる。自分の色の上なら、かくれて速く泳げて補給もできる（ほかの所では、相手に見える）。壁も塗れば、溶けたまま登れる</div><div><span>もちもの</span><kbd>1</kbd>〜<kbd>5</kbd> かホイールで持ちかえ。いっぱいのときは <kbd>F</kbd> で取りかえ（サバイバル）</div><div><span>バッグ</span><kbd>M</kbd>　ひらいて、アタッチメントをドラッグでつける。<kbd>H</kbd> で回復（サバイバル）</div><div><span>合図</span><kbd>T</kbd> かマウスのまん中。見ている所を、なかまに知らせる（サバイバル）</div><div><span>大福カー</span><kbd>R</kbd>　乗る・おりる（サバイバル）</div><div><span>マップ</span><kbd>E</kbd>　大きく見る</div><div><span>スマホ</span>左半分をなぞって移動、右半分をなぞると向きを変えながらこうげき。ほかは右のボタン。地図・武器の枠・「バッグ」は、さわるとひらく</div></div></div>
+      <div><span>溶ける</span><kbd>Shift</kbd> <kbd>C</kbd>　どこでも溶けられる。自分の色の上なら、かくれて速く泳げて補給もできる（ほかの所では、相手に見える）。壁も塗れば、溶けたまま登れる</div><div><span>もちもの</span><kbd>1</kbd>〜<kbd>5</kbd> かホイールで持ちかえ。落ちている物は <kbd>F</kbd> で拾う。武器がいっぱいのときは取りかえ（サバイバル）</div><div><span>バッグ</span><kbd>M</kbd>　ひらいて、アタッチメントをドラッグでつける。<kbd>H</kbd> で回復（サバイバル）</div><div><span>合図</span><kbd>T</kbd> かマウスのまん中。見ている所を、なかまに知らせる（サバイバル）</div><div><span>大福カー</span><kbd>R</kbd>　乗る・おりる（サバイバル）</div><div><span>マップ</span><kbd>E</kbd>　大きく見る</div><div><span>スマホ</span>左半分をなぞって移動、右半分をなぞると向きを変えながらこうげき。ほかは右のボタン。地図・武器の枠・「バッグ」は、さわるとひらく</div></div></div>
   </div></div>
   <div class="foot"><button id="go" disabled>じゅんび中…</button></div>
 </div>
@@ -2127,7 +2130,7 @@ function gotNews(m) {
     else if (m.type === "pick") { offer = m.rooms; prize = m.got; extra = m.also; if (m.floor === 1) myChips = {}; if (document.pointerLockElement) document.exitPointerLock(); fire = dragging = false; drawPick(); }
     else if (m.type === "chips") { myChips = m.have; }
     else if (m.type === "fx") m.events.forEach(effect);
-    else { if (Stage.solo) (m.chars || []).forEach((c, i) => { c.bare = c[8] < 0; if (c.bare) c[8] = 0; if (c[28] === 2 && i !== me.slot) c[3] = 1; }); (m.chars || []).forEach((c) => { const v = c[24]; c[24] = v % 100; c.cast = Math.floor(v / 100) % 100; c.shine = Math.floor(v / 10000); }); snap = m; snapAt = performance.now(); }
+    else { if (Stage.solo) (m.chars || []).forEach((c, i) => { c.bare = c[8] < 0; if (c.bare) c[8] = 0; if (c[28] === 2 && i !== me.slot) c[3] = 1; }); (m.chars || []).forEach((c) => { const v = c[24]; c[24] = v % 100; c.cast = Math.floor(v / 100) % 100; c.shine = Math.floor(v / 10000); }); snap = m; snapAt = performance.now(); keepTrail(m); }
   };
 function lostLink(e) {
     endShow();
@@ -2424,6 +2427,7 @@ function cheer(text, team) {
   shake = Math.max(shake, 0.3);
 }
 let run = 0;                                                   // やられずにたおした数
+const quake = (v, x, y) => { const q = joined && snap?.chars[me.slot]; if (q) shake = Math.max(shake, v * Math.max(0, 1 - Math.hypot(q[0] - x, q[1] - y) / 500)); };   // 遠くのばくはつでは、ゆれない
 let shake = 0, killer = "", hurt = 0, foe = -1;                 // foe = たったいま自分をたおした人（決め台詞は、たおした知らせのすぐ次に届く）
 // CPU にも1人ずつ名前がある（Stage.FOLKS）
 const folkOf = (i) => Stage.FOLKS[snap?.chars[i]?.[24]], cpuName = (i) => folkOf(i)?.name[kindOf(teamOf(i)) - 1].concat(Stage.solo && snap.chars.some((q, k) => k < i && q[24] === snap.chars[i][24] && kindOf(teamOf(k)) === kindOf(teamOf(i))) ? " 2" : "") || `${TEAM[kindOf(teamOf(i))]}CPU${Stage.solo ? i + 1 : i % HALF + 1}`;
@@ -2479,7 +2483,7 @@ function effect([kind, a, b, c, d, t, u, v]) {
     burst(X(a), Z(b), COLOR[v], 16, 4, 170); burst(X(d), Z(t), COLOR[v], 22, 5, 210); burst(X(d), Z(t), "#ffffff", 8, 4, 150); heard("boing", d, t); return;
   }
   if (kind === "puff") {                          // すすのおばけが消えた
-    burst(X(a), Z(b), "#2c2438", 10 + c, 4 + c * 0.1, 150 + c * 3); burst(X(a), Z(b), "#ffe66b", 6 + (c >> 1), 3, 190 + c * 3); heard("ko", a, b, c > 30 ? 1 : 0.6, 0.06); if (c > 30) shake = 0.6; return;
+    burst(X(a), Z(b), "#2c2438", 10 + c, 4 + c * 0.1, 150 + c * 3); burst(X(a), Z(b), "#ffe66b", 6 + (c >> 1), 3, 190 + c * 3); heard("ko", a, b, c > 30 ? 1 : 0.6, 0.06); if (c > 30) quake(0.6, a, b); return;
   }
   if (kind === "pop") { heard("boing", a, b, 0.6); burst(X(a), Z(b), "#fff3c4", 9, 5, 150, c); return; }
   if (kind === "grit") { const o = actors[a]; heard("myko", o.x, o.y, 1); burst(X(o.x), Z(o.y), "#6fd08c", 26, 7, 230); if (joined && a === me.slot) cheer("ねばった！", o.team); return; }
@@ -2525,6 +2529,7 @@ function effect([kind, a, b, c, d, t, u, v]) {
   if (kind === "slam") { heard("boom", a, b, c > 100 ? 1.2 : 0.7, 0.05); burst(X(a), Z(b), "#ffffff", c > 100 ? 40 : 18, 8, c > 100 ? 300 : 220); ripple(X(a), ground(a, b) + 3, Z(b), "#ff5f6d", c); if (joined && snap.chars[me.slot] && Math.hypot(snap.chars[me.slot][0] - a, snap.chars[me.slot][1] - b) < c + 260) shake = Math.max(shake, 0.4); return; }
   if (kind === "crown") { if (!joined) return; Sound.play(a === me.slot ? "point" : "event"); const row = make("div", a === me.slot ? `賞金首になった！ みんなの地図に映る` : isMate(a) ? `なかまの ${nameOf(a)} が賞金首になった` : `${nameOf(a)} が賞金首になった！ たおすと最強の物が出る`); row.className = a === me.slot ? "mine" : "big"; notice(row); return; }
   if (kind === "crowndown") { if (!joined) return; Sound.play("merge"); const row = make("div", b === me.slot ? `賞金首の ${nameOf(a)} をたおした！` : b >= 0 ? `${nameOf(b)} が賞金首の ${nameOf(a)} をたおした` : `賞金首の ${nameOf(a)} がやられた`); row.className = b === me.slot ? "mine" : "big"; notice(row); return; }
+  if (kind === "foewear") { if (joined && a === me.slot && snap.chars[b]) { const q = snap.chars[b]; foeCam = { by: b, cards: c, wear: d, t: 0, turn: actors[b].turn ?? q[2], far: 120, w: Math.max(0, q[8]), sub: q[19] || 0 }; } return; }
   if (kind === "charm") { if (joined && isMate(a)) { const row = make("div", `${nameOf(a)} がやられた。お守りを鐘まで運ぶと、呼びもどせる`); row.className = "big"; notice(row); } return; }
   if (kind === "carry") { if (joined && (a === me.slot || isMate(a))) { Sound.play("grab"); const row = make("div", b === me.slot ? `${nameOf(a)} のお守りを拾った。地図の鐘へ！` : `${nameOf(b)} が ${nameOf(a)} のお守りを拾った`); row.className = "mine"; notice(row); } return; }
   if (kind === "bell") { heard("myko", a, b, 2); ripple(X(a), ground(a, b) + 4, Z(b), "#ffc62e", 110); burst(X(a), Z(b), "#ffc62e", 30, 7, 320); rung.set(`${a},${b}`, performance.now()); if (joined) { const row = make("div", isMate(c) || c === me.slot ? "鐘が鳴った！ なかまが空からもどってくる" : "どこかで呼びもどしの鐘が鳴った（地図に出る）"); row.className = isMate(c) || c === me.slot ? "mine" : "big"; notice(row); } return; }
@@ -2556,7 +2561,7 @@ function effect([kind, a, b, c, d, t, u, v]) {
     spray(X(a), 12 + ground(a, b), Z(b), COLOR[d], 46, 230); ripple(X(a), ground(a, b), Z(b), COLOR[d], c);
     add(m, 0.5, (e) => { m.scale.setScalar(c * (1.15 - e.life / e.max * 0.9)); m.material.opacity = e.life / e.max; });
     burst(X(a), Z(b), COLOR[d], 30, 7, 230); burst(X(a), Z(b), "#ffffff", 12, 6, 180);
-    shake = 0.35;
+    quake(0.35, a, b);
   } else if (kind === "splash") { spray(X(a), 6 + ground(a, b), Z(b), COLOR[d], 18, 150); ripple(X(a), ground(a, b), Z(b), COLOR[d], c * 0.8); }
   else if (kind === "beam") {
     const from = new THREE.Vector3(X(a), c, Z(b)), to = new THREE.Vector3(X(d), u, Z(t));
@@ -2888,7 +2893,7 @@ const band = new THREE.Mesh(new THREE.BoxGeometry(W, 100, 400), glow("#ff5f6d"))
 
 // ---------- 操作 ----------
 const keys = {}, stick = new Map();
-let MAPH = 160, MAP = 240 / W, yaw = 0, look = -0.35, jumpKey = false, fire = false, spKey = false, subKey = false, takeKey = false, handKey = 0, noLock = false, touchDive = false, dragging = false;
+let MAPH = 160, MAP = 240 / W, yaw = 0, look = -0.35, jumpKey = false, fire = false, spKey = false, subKey = false, takeKey = false, near_ = null, handKey = 0, noLock = false, touchDive = false, dragging = false;
 // マウスの固定。通知や Esc で外れることがあるので、試合中にキーかクリックがあれば、そのつど固定しなおす。
 // 外れている間も、カーソルは見せずに、動かした分だけ向きを変える（画面のはしでは回り続ける）
 let edge = 0;
@@ -2972,7 +2977,7 @@ addEventListener("keydown", (e) => {
   keys[e.code] = true;
   if (e.code !== "Escape") lock();
   if (e.code === "KeyQ") spKey = true;
-  if (e.code === "KeyF") takeKey = true;
+  if (e.code === "KeyF" && (!e.repeat || (near_ && !near_.swap))) takeKey = true;   // 押しっぱなしなら、つぎつぎ拾う（取りかえは、押すたびに1回）
   if (Stage.solo && !e.repeat && fighting()) { if (e.code === "KeyT") sendPing(); if (e.code === "KeyR") gear({ op: "ride" }); if (e.code === "KeyF" && snap?.chars[me.slot]?.[31]) gear({ op: "wheel" }); }
   if (Stage.solo && fighting() && /^Digit[1-5]$/.test(e.code)) handKey = +e.code[5];
   if (e.code === "Space") jumpKey = true;
@@ -3064,10 +3069,10 @@ function sendInput() {
   const c = Math.cos(yaw), s = Math.sin(yaw);
   const aim = Math.atan2(Math.sin(yaw), Math.cos(yaw));
   const near = (v) => Math.round(v * 100) / 100, fine = (v) => Math.round(v * 5000) / 5000;   // 角度は細かく送る（遠くをねらうとずれるので）
-  const input = { dx: near(c * f - s * r), dy: near(s * f + c * r), aim: fine(aim), pitch: fine(snap?.chars[me.slot]?.[27] ? look : aimPitch()), ...(Stage.solo ? { tilt: near(look) } : {}), jump: jumpKey || !!keys.Space, shoot, weapon, kit, sub: subKey, take: takeKey, hand: handKey,
+  const input = { dx: near(c * f - s * r), dy: near(s * f + c * r), aim: fine(aim), pitch: fine(snap?.chars[me.slot]?.[27] ? look : aimPitch()), ...(Stage.solo ? { tilt: near(look) } : {}), jump: jumpKey || !!keys.Space, shoot, weapon, kit, sub: subKey, take: takeKey && (near_ ? near_.id + 1 : false), hand: handKey,
     dive: !!(touchDive || keys.ShiftLeft || keys.ShiftRight || keys.KeyC), sp: spKey };
   // 今の画面に見えている時刻（通信の番号で数える）。動きをなめらかにしている分の遅れも入れる
-  if (ARMS[Stage.solo ? snap?.chars[me.slot]?.[8] ?? 0 : weapon].kind === 2 && (fire || wasFire)) input.seen = Math.round((snap.n + Math.min(3, (performance.now() - snapAt) * 0.03) - 2.9) * 10) / 10;
+  if (ARMS[Stage.solo ? snap?.chars[me.slot]?.[8] ?? 0 : weapon].kind === 2 && (fire || wasFire)) input.seen = Math.max(0, Math.round(playN * 10) / 10);
   wasFire = shoot;
   if (subKey) input.lob = fine(lob);
   // 通信の回数をへらす（Cloudflare の無料の枠は1日ごとに決まっている）。ボタンが変わったらすぐ、向きだけなら間をあけて送る
@@ -3581,7 +3586,7 @@ function drawFun(on, v, s, time, dt) {
   const eye = camera.position, near = (x, y, far) => Math.hypot(X(x) - eye.x, Z(y) - eye.z) < far, L = on ? v.lord : null, marks = on ? v.marks || [] : [], carry = on && (v.charms || []).some((q) => q[5] === me.slot);
   lordPool(L ? [L] : [], (o, [x, y, z, aim, hp]) => { const u = o.userData, k = marks.find((m) => m[2] > 150)?.[3] ?? -1, q = Math.min(1, dt * 8); if (Math.hypot(x - u.x, y - u.y) > 300) { u.x = x; u.y = y; } u.x += (x - u.x) * q; u.y += (y - u.y) * q; u.aim += Math.atan2(Math.sin(aim - u.aim), Math.cos(aim - u.aim)) * q; o.position.set(X(u.x), z, Z(u.y)); o.rotation.y = -u.aim; const hop = k >= 0 ? Math.sin(Math.min(1, Math.max(0, (k - 0.25) / 0.75)) * Math.PI) * 130 : 0, squash = k >= 0 && k < 0.25 ? 1 - k * 1.2 : 1 + Math.sin(time * 3) * 0.02; u.body.position.y = hop; u.body.scale.set(2 - squash, squash, 2 - squash); u.beam.visible = !near(x, y, 900); u.beam.material.opacity = 0.35; });
   markRings(marks, (o, [x, y, r, k]) => { const u = o.userData; o.position.set(X(x), ground(x, y) + 5, Z(y)); u.line.scale.setScalar(r); u.fill.scale.setScalar(Math.max(0.01, r * k)); u.drop.visible = r < 150; u.drop.position.y = 20 + (1 - k) * 620; });
-  bellPool(on && team3 && skyK < 0.3 ? Stage.bells().filter(([x, y]) => near(x, y, carry ? 9000 : 2600)) : [], (o, [x, y]) => { const u = o.userData, t = rung.get(`${x},${y}`), since = t ? (performance.now() - t) / 1000 : 99, mine = (v.ringing || []).some(([i]) => Math.hypot(s.chars[i][0] - x, s.chars[i][1] - y) < 90); o.position.set(X(x), ground(x, y), Z(y)); const close = Math.hypot(X(x) - eye.x, Z(y) - eye.z) < 190; if (u.close !== close) { u.close = close; for (const m of u.all_) { m.transparent = close; m.opacity = close ? 0.1 : 1; m.depthWrite = !close; m.needsUpdate = true; } }   // カメラが近い時は、すかして前を見えるようにする
+  bellPool(on && team3 && skyK < 0.3 ? bellsNow(v).filter(([x, y]) => near(x, y, carry ? 9000 : 2600)) : [], (o, [x, y]) => { const u = o.userData, t = rung.get(`${x},${y}`), since = t ? (performance.now() - t) / 1000 : 99, mine = (v.ringing || []).some(([i]) => Math.hypot(s.chars[i][0] - x, s.chars[i][1] - y) < 90); o.position.set(X(x), ground(x, y), Z(y)); const close = Math.hypot(X(x) - eye.x, Z(y) - eye.z) < 190; if (u.close !== close) { u.close = close; for (const m of u.all_) { m.transparent = close; m.opacity = close ? 0.1 : 1; m.depthWrite = !close; m.needsUpdate = true; } }   // カメラが近い時は、すかして前を見えるようにする
     u.bell.rotation.z = since < 6 ? Math.sin(since * 9) * 0.6 * (1 - since / 6) : mine ? Math.sin(time * 12) * 0.16 : 0; u.beam.visible = carry; u.beam.material.opacity = 0.32; u.zone.material.opacity = carry ? 0.9 : 0.3; });
   charmPool(on ? (v.charms || []).filter((q) => q[5] < 0 && isMate(q[4])) : [], (o, [, x, y, z]) => { o.position.set(X(x), z, Z(y)); o.userData.bag.rotation.y = time * 2; o.userData.bag.position.y = 34 + Math.sin(time * 3) * 4; });
   const me_ = on && me.slot >= 0 ? s.chars[me.slot] : null; $("lord").hidden = !(L && me_ && Math.hypot(L[0] - me_[0], L[1] - me_[1]) < 1300); if (L) $("lord").querySelector("i").style.width = `${L[4]}%`;
@@ -3595,11 +3600,12 @@ function funText(s, c) {
   const car = (v.cars || []).find((q) => Math.hypot(q[1] - c[0], q[2] - c[1]) < 95 && Math.abs(q[3] - c[14]) < 50 && (!q[6] || q[6] === teamOf(me.slot))); if (car) $("tride").hidden = false;
   if (haulNow.has(me.slot)) return workText(s, c, ride);
   const ringing = (v.ringing || []).find((q) => q[0] === me.slot); if (ringing) return `鐘を鳴らしている… ${Math.round(ringing[1] * 100)}%`;
-  const mine = (v.charms || []).find((q) => q[5] === me.slot); if (mine) { const d = Math.min(...Stage.bells().filter(([x, y]) => Math.hypot(x - v.z[3], y - v.z[4]) < v.z[5]).map(([x, y]) => Math.hypot(x - c[0], y - c[1]))); return Number.isFinite(d) ? `お守りを、光っている鐘まで運ぼう（${Math.round(d / 10)}m）` : "お守りを、地図の鐘まで運ぼう"; }
+  const mine = (v.charms || []).find((q) => q[5] === me.slot); if (mine) { const d = Math.min(...bellsNow(v).filter(([x, y]) => Math.hypot(x - v.z[3], y - v.z[4]) < v.z[5]).map(([x, y]) => Math.hypot(x - c[0], y - c[1]))); return Number.isFinite(d) ? `お守りを、光っている鐘まで運ぼう（${Math.round(d / 10)}m）` : "お守りを、地図の鐘まで運ぼう"; }
   const lost = (v.charms || []).filter((q) => q[5] < 0 && isMate(q[4])).map((q) => Math.hypot(q[1] - c[0], q[2] - c[1])).sort((a, b) => a - b)[0]; if (lost !== undefined && !car) return `なかまのお守りを拾うと、呼びもどせる（${Math.round(lost / 10)}m）`;
   return car ? `${ride} で大福カーに乗る` : workText(s, c, ride);
 }
 // ---------- 使える構造物の見た目（計算は works.js、動きの式は Stage.RIDES） ----------
+const bellsNow = (v) => v?.bell ? [...Stage.bells(), v.bell] : Stage.bells();   // 予備の鐘もふくめた、今ある鐘
 let workT = 0; const haulNow = new Map(), busyNow = new Map(), ballNow = new Map(), spyNow = new Map(), metWork = new Set();
 // サーバーの時計に合わせて、なめらかに進む時計と、だれかが動かしている物
 function keepWorks(s, dt) {
@@ -3741,7 +3747,7 @@ function aimedAt() {                                            // 見ている�
 // [名前, [パソコンのキー, 説明], [スマホ, 説明], いつ出すか, できたか]
 const LESSONS = [
   ["map", ["E", "地図を見る。★が多い所ほど、いい物が出る"], ["地図", "さわると大きくなる。★が多いほど、いい物が出る"], (q) => q.sky === 1, () => !$("bigmap").hidden],
-  ["box", ["宝箱", "光っている箱にさわると、武器が出る"], ["宝箱", "光っている箱にさわると、武器が出る"], (q) => !q.sky && q.c.bare, (q) => !q.sky && !q.c.bare],
+  ["box", ["F", "光っている箱にさわると、武器が出る。そばで押すと拾える"], ["宝箱", "光っている箱にさわると、武器が出る。「拾う」で拾おう"], (q) => !q.sky && q.c.bare, (q) => !q.sky && !q.c.bare],
   ["shoot", ["右クリック", "こうげき。通り道を、自分の色にぬれる"], ["右半分", "なぞると、向きを変えながらこうげき"], (q) => !q.sky && !q.c.bare, (q) => fire || (acts0 >= 0 && q.c[25] % 10 !== acts0)],
   ["heal", ["H", "回復アイテムを使う"], ["左下", "回復アイテムをさわると使える"], (q) => q.c[11] < q.c[18] * 0.6 && q.b.p.some((o) => o[0] >= 50), (q) => !!q.b.u],
   ["dive", ["Shift", "自分の色の上で押しっぱなし。溶けて、エネルギーがもどる"], ["溶ける", "自分の色の上で押しっぱなし。エネルギーがもどる"], (q) => !q.sky && !q.c.bare && q.c[6] < 55, (q) => q.c[4] > 0],
@@ -3787,13 +3793,16 @@ function drawPings(on, dt) {
 let soloUp = 0, ringNow = null, eyeOn = -1, myPlace = 0, fogT = 0;
 const soloOn = (s) => !!Stage.solo && !!s?.solo && s.state === "play";
 // やられたあとに見る人。クリックで次の人
-function watchWho(s, step = 0) {
-  const n = s.chars.length, live = (i) => i >= 0 && s.chars[i] && !s.chars[i][3]; if (!step && !(eyeOn >= 0 && isMate(eyeOn) && live(eyeOn))) { const pal = matesNo().find(live); if (pal !== undefined && (eyeOn < 0 || !live(eyeOn))) return eyeOn = pal; } if (!step && live(eyeOn)) return eyeOn;
-  for (let k = 1; k <= n; k++) { const i = (Math.max(0, eyeOn) + k) % n; if (live(i)) return eyeOn = i; } return Math.max(0, me.slot);
+let eyeSent = -1, eyeWas = -1;
+function watchWho(s, step = 0) {                               // なかまが生きている間は、なかまだけ。だれもいなければ、全員の中から
+  const live = (i) => i >= 0 && s.chars[i] && !s.chars[i][3], pals = matesNo().filter(live), list = pals.length ? pals : s.chars.map((_, i) => i).filter((i) => i !== me.slot && live(i)); if (!list.length) return Math.max(0, me.slot);
+  if (!list.includes(eyeOn)) eyeOn = list[0]; else if (step) eyeOn = list[(list.indexOf(eyeOn) + step) % list.length];
+  if (eyeSent !== eyeOn) { eyeSent = eyeOn; gear({ op: "watch", to: eyeOn }); } return eyeOn;
 }
 addEventListener("pointerdown", (e) => { if (soloOn(snap) && me.slot >= 0 && snap.chars[me.slot][3] && !e.target.closest?.("button")) watchWho(snap, 1); });
-addEventListener("keydown", (e) => { if (e.code === "Enter" && !e.repeat) { if (soloOn(snap) && joined && (me.slot < 0 || snap.chars[me.slot][3])) $("back").onclick(); else if (Stage.solo && finalT > 2.5) finalT = 99; } });
-$("leave").onclick = () => $("back").onclick(); $("rank").onclick = () => { if (finalT > 2.5) finalT = 99; };
+addEventListener("keydown", (e) => { if (e.code === "Enter" && !e.repeat) { if (soloOn(snap) && joined && (me.slot < 0 || snap.chars[me.slot][3])) $("back").onclick(); else if (Stage.solo) closeRank(); } });
+const closeRank = () => { if (finalT > 2.5 && !$("rank").hidden) finalT = snap?.stars ? AWARD_AT - 0.01 : 99; };   // 順位をとじたら、表彰へ
+$("leave").onclick = () => $("back").onclick(); $("rank").onclick = () => closeRank();
 let skyK = 0;                                                  // 空の高い所にいるほど1。もやを遠くまで晴らす
 function keepLand(dt, time) {
   { const o = actors[me.slot >= 0 ? me.slot : 0], d = Math.hypot(camera.position.x - X(o.x), camera.position.y - o.z, camera.position.z - Z(o.y)); leafCut.value.set(skyK < 0.05 && d < 420 ? d + 12 : 0, o.z + 6); }
@@ -3817,13 +3826,13 @@ function drawSolo(s, dt, time, mine, a) {
   if (haze_.visible && ringNow) { haze_.position.set(X(ringNow[0]), -40, Z(ringNow[1])); haze_.scale.set(Math.max(2, ringNow[2]), 620, Math.max(2, ringNow[2])); haze_.material.map.offset.x = time * 0.02; }
   const c = s.chars[mine], out = on && ringNow && Math.hypot(c[0] - v.z[0], c[1] - v.z[1]) > v.z[2], dead = on && me.slot >= 0 && !!s.chars[me.slot][3];
   fogT += ((out ? 1 : 0) - fogT) * Math.min(1, dt * 5); $("fogin").style.opacity = fogT * (0.8 + Math.sin(time * 5) * 0.15);
-  $("spect").hidden = $("leave").hidden = !dead; $("take").hidden = true; if (!on) { myPlace = 0; eyeOn = -1; $("bag").hidden = $("mates").hidden = $("jump").hidden = $("lord").hidden = $("teach").hidden = $("tping").hidden = $("tride").hidden = $("peek").hidden = true; document.body.classList.remove("ghosting", "downed"); return; }
+  $("spect").hidden = $("leave").hidden = !dead; $("take").hidden = true; if (!on) { myPlace = 0; eyeOn = -1; $("bag").hidden = $("mates").hidden = $("jump").hidden = $("lord").hidden = $("teach").hidden = $("tping").hidden = $("tride").hidden = $("peek").hidden = true; document.body.classList.remove("ghosting", "downed", "watching"); return; }
   { const p = Stage.plotOf(c[0], c[1]), area = p && Stage.current.areas[p[3]]; if (p && !dead && (areaT -= dt) < 0) { areaT = 0.5; const name = area.name; if (name !== areaNow) { areaNow = name; const row = make("div", `${name} ${"★".repeat(area.star)}${c[27] ? "" : area.star === 3 ? " いい物がとても出やすい" : area.star === 2 ? " いい物が出やすい" : ""}`); row.className = "big"; notice(row); } } }
-  const sky = c[27] || 0, mine_ = v.bags?.[me.slot]; if (dead || sky || haunt_ || c[28] === 1) { $("bag").hidden = true; if (packOpen) bagPanel(false); } else drawBag(mine_); drawPack(dead ? null : mine_); drawUse(dead ? null : mine_);
+  const sky = c[27] || 0, mine_ = v.bags?.[dead ? mine : me.slot]; if ((dead && !mine_) || sky || haunt_ || c[28] === 1) { $("bag").hidden = true; if (packOpen) bagPanel(false); } else drawBag(mine_, mine); if (dead && packOpen) bagPanel(false); drawPack(dead ? null : mine_); drawUse(mine_, mine);
   $("ttake").hidden = true; $("tsp").hidden = dead || !!haunt_ || !!sky || !(c[12] >= 1); $("bars").classList.toggle("plain", !mine_?.b?.[1]); $("tping").hidden = dead || !!haunt_; const clock = `${Math.floor(v.t / 60)}:${String(v.t % 60).padStart(2, "0")}`;
   $("top").textContent = sky === 2 ? `高さ ${Math.max(0, Math.round((a.z - ground(a.x, a.y)) / 10))}` : haunt_ ? `おばけ あと ${haunt_[0]}秒` : `のこり ${v.n}人${v.g ? `（${v.g}組）` : ""}`; $("dscore").hidden = false; { const [p, q, r] = $("dscore").children; p.textContent = r.textContent = ""; q.textContent = v.ship ? `飛行船がぬけるまで ${Math.max(0, Math.ceil((1 - v.ship[5]) * v.ship[6]))}秒` : v.last && !v.m && v.t > 900 ? "もやもやが島をおおった！" : v.m ? `もやもやがせまってくる！ ${clock}` : `もやもやが動くまで ${clock}`; }
-  if (dead) { a.tag.visible = false; a.bar(false); myPlace ||= (v.g || v.n) + 1; $("spect").firstChild.textContent = `${myPlace}位！`; $("spect").lastChild.textContent = `${nameOf(mine)} を見ています　${byTouch() ? "さわると次の人" : "クリックで次の人・Enter でぬける"}`; $("msg").textContent = ""; }
-  document.body.classList.toggle("downed", c[28] === 1 && !dead); const pals = matesNo().map((i) => [i, s.chars[i]]).filter((q) => q[1]), away = (q) => Math.hypot(q[0] - c[0], q[1] - c[1]), pal = pals.map((q) => q[1]).filter((q) => q[28] === 1 && !q[3]).sort((a, b) => away(a) - away(b))[0]; drawJump(s, mine_, pals, sky, dead); const extra_ = dead || sky || haunt_ || c[28] === 1 ? "" : funText(s, c); $("carry").hidden = !(out || extra_ || c.bare || sky || haunt_ || c[28] === 1 || (pal?.[28] === 1 && !pal[3])) || dead; if (sky && !dead) { const touch_ = document.body.classList.contains("touching"); $("carry").textContent = sky === 1 ? (!$("jump").hidden && mine_.j !== me.slot ? touch_ ? "ジャンプマスターを待とう" : "ジャンプマスターが飛ぶと、いっしょに飛びおりる　Eで地図" : `${touch_ ? "ジャンプボタン" : "スペース"}で${$("jump").hidden ? "" : "みんなと"}飛びおりる！　${touch_ ? "" : "Eで地図"}`) : mine_?.f !== undefined ? "地面の近くで、自由に動ける" : a.z - ground(a.x, a.y) > 1300 ? (touch_ ? "前を見ると遠くへ・下で急降下" : "前を見ると遠くまで飛べる・下を見ると急降下") : "着地するぞ！"; } else if (haunt_) $("carry").textContent = `光る だいふくを集めると、空からもどれる！ ${haunt_[1].filter((q) => q[2]).length}／${haunt_[1].length}`; else if (c[28] === 1) $("carry").textContent = c[30] > 0 ? `助けてもらっている… ${Math.round(c[30] * 100)}%` : `ダウン！ なかまが来るまで、はってにげよう（あと ${c[29]}秒）`; else if (pal?.[28] === 1 && !pal[3]) { const d = Math.round(Math.hypot(pal[0] - c[0], pal[1] - c[1]) / 10); $("carry").textContent = d < 6 ? `助けている… ${Math.round(pal[30] * 100)}%` : `なかまがダウン！ そばへ行くと助けられる（${d}m）`; } else if (out) $("carry").textContent = "もやもやの中！ 地図の白い円へ急ごう"; else if (extra_) $("carry").textContent = extra_; else if (c.bare) $("carry").textContent = "武器がない！ 光っている宝箱をさがそう";
+  if (dead) { a.tag.visible = false; a.bar(false); myPlace ||= (v.g || v.n) + 1; $("spect").firstChild.textContent = `${nameOf(mine)} の目線`; $("spect").lastChild.textContent = `${isMate(mine) ? "なかま・" : ""}あなたは ${myPlace}位　${byTouch() ? "さわると次の人" : "クリックで次の人・Enter でぬける"}`; $("msg").textContent = ""; }
+  document.body.classList.toggle("watching", dead); document.body.classList.toggle("downed", c[28] === 1 && !dead); const pals = matesNo().map((i) => [i, s.chars[i]]).filter((q) => q[1]), away = (q) => Math.hypot(q[0] - c[0], q[1] - c[1]), pal = pals.map((q) => q[1]).filter((q) => q[28] === 1 && !q[3]).sort((a, b) => away(a) - away(b))[0]; drawJump(s, mine_, pals, sky, dead); const extra_ = dead || sky || haunt_ || c[28] === 1 ? "" : funText(s, c); $("carry").hidden = !(out || extra_ || c.bare || sky || haunt_ || c[28] === 1 || (pal?.[28] === 1 && !pal[3])) || dead; if (sky && !dead) { const touch_ = document.body.classList.contains("touching"); $("carry").textContent = sky === 1 ? (!$("jump").hidden && mine_.j !== me.slot ? touch_ ? "ジャンプマスターを待とう" : "ジャンプマスターが飛ぶと、いっしょに飛びおりる　Eで地図" : `${touch_ ? "ジャンプボタン" : "スペース"}で${$("jump").hidden ? "" : "みんなと"}飛びおりる！　${touch_ ? "" : "Eで地図"}`) : mine_?.f !== undefined ? "地面の近くで、自由に動ける" : a.z - ground(a.x, a.y) > 1300 ? (touch_ ? "前を見ると遠くへ・下で急降下" : "前を見ると遠くまで飛べる・下を見ると急降下") : "着地するぞ！"; } else if (haunt_) $("carry").textContent = `光る だいふくを集めると、空からもどれる！ ${haunt_[1].filter((q) => q[2]).length}／${haunt_[1].length}`; else if (c[28] === 1) $("carry").textContent = c[30] > 0 ? `助けてもらっている… ${Math.round(c[30] * 100)}%` : `ダウン！ なかまが来るまで、はってにげよう（あと ${c[29]}秒）`; else if (pal?.[28] === 1 && !pal[3]) { const d = Math.round(Math.hypot(pal[0] - c[0], pal[1] - c[1]) / 10); $("carry").textContent = d < 6 ? `助けている… ${Math.round(pal[30] * 100)}%` : `なかまがダウン！ そばへ行くと助けられる（${d}m）`; } else if (out) $("carry").textContent = "もやもやの中！ 地図の白い円へ急ごう"; else if (extra_) $("carry").textContent = extra_; else if (c.bare) $("carry").textContent = "武器がない！ 光っている宝箱をさがそう";
   $("cross").style.visibility = c.bare ? "hidden" : ""; $("wname").textContent = c.bare ? `${Stage.CAST[c.cast]?.name || KIND[kindOf(teamOf(mine))]}・武器なし` : $("wname").textContent; if (c.bare) { $("sname").textContent = "サブ武器なし"; $("kit").hidden = $("tank").hidden = $("dry").hidden = true; }
   $("carry").style.bottom = $("kit").hidden || haunt_ ? "" : "118px";   // サブ武器の丸と重ならないように
   $("mates").hidden = !pals.length || (sky === 1 && !dead); [...$("mates").children].forEach((box, n) => {   // なかまのHP
@@ -3831,7 +3840,18 @@ function drawSolo(s, dt, time, mine, a) {
   });
   drawTurf(v.turf?.find((q) => q[0] === teamOf(me.slot)), dead || !!sky || !!haunt_);
   $("peek").hidden = dead || !!sky || !!haunt_; if (!$("peek").hidden) { const safe = covered(mine, c), box = mapBox(); const say_ = (byTouch() ? "" : "敵の地図に") + (safe ? "映っていない" : "映っている"), at_ = innerHeight <= 480 ? `top:${Math.round(box.top)}px;right:${Math.round(innerWidth - box.left + 6)}px` : `top:${Math.round(box.bottom + 5)}px;right:${Math.round(innerWidth - box.right)}px`; if (peekNow !== say_ + at_) { peekNow = say_ + at_; $("peek").className = safe ? "safe" : ""; $("peek").textContent = say_; $("peek").style.cssText = at_; } }
-  if (!dead && !haunt_ && c[28] !== 1 && (mine_?.w.length || 0) >= 5) { let best = null, top = 38; for (const o of fallen.values()) { if (o[4] > 99) continue; const d = Math.hypot(o[1] - c[0], o[2] - c[1]); if (d < top && Math.abs(o[3] - c[14]) < 50) { top = d; best = o; } } if (best) { $("take").hidden = $("ttake").hidden = false; $("ttake").textContent = "拾う"; $("take").replaceChildren(make("kbd", "F"), ` 今の武器と取りかえる：${ARMS[best[4]].name}${ARMS[best[4]].nosub ? "" : `＋${SUBS[best[5]].name}`}`); } }
+  drawTake(!dead && !haunt_ && !sky && !c[31] && !c[28] && !haulNow.has(me.slot) ? mine_ : null, c);
+}
+// 足もとの物：いちばん近い物の名前を出す。キーを押したときだけ拾う
+let takeSay = "";
+function drawTake(mine, c) {
+  near_ = null; if (!mine) { takeSay = ""; return; }
+  const p = mine.b?.p || [], fits = (w) => p.length < 12 || (w >= 150 && p.some(([k, n]) => k === w - 100 && n < Stage.itemOf(k).stack)); let top = 80, full = null;
+  for (const o of fallen.values()) { const d = Math.hypot(o[1] - c[0], o[2] - c[1]); if (d >= top || Math.abs(o[3] - c[14]) >= 50) continue; if (o[4] > 99 && !fits(o[4])) { full = o; continue; } top = d; near_ = { id: o[0], o, swap: o[4] < 100 && mine.w.length >= 5 }; }
+  const o = near_?.o || full; if (!o) { takeSay = ""; return; }
+  $("take").hidden = false; if (near_) { $("ttake").hidden = false; $("ttake").textContent = near_.swap ? "取りかえ" : "拾う"; }
+  const name = o[4] < 100 ? ARMS[o[4]].name + (ARMS[o[4]].nosub ? "" : `＋${SUBS[o[5]].name}`) : Stage.itemName(o[4] - 100) + (o[5] > 1 ? `×${o[5]}` : ""), text = near_ ? ` ${near_.swap ? "今の武器と取りかえる" : "拾う"}：${name}` : `バッグがいっぱいで拾えない：${name}`;
+  if (takeSay !== text) { takeSay = text; $("take").replaceChildren(...(near_ && !byTouch() ? [make("kbd", "F")] : []), text); }
 }
 // なわばり：島の中の、自分の組の色の割合。多いほど、遠くの敵まで地図に映る
 let turfWas = 0, turfTop = 0;   // 今のLvと、この試合でお祝いしたいちばん上のLv
@@ -3843,8 +3863,8 @@ function drawTurf(q, hide) {
 }
 // もちもの：5つの枠。中身が変わったときだけ作りなおす
 let bagNow = "";
-function drawBag(b) {
-  const key = JSON.stringify(b ? [b.h, b.w] : 0) + me.slot; $("bag").hidden = false; if (key === bagNow) return; bagNow = key; const team = -kindOf(teamOf(me.slot));
+function drawBag(b, who) {
+  const key = JSON.stringify(b ? [b.h, b.w] : 0) + who; $("bag").hidden = false; if (key === bagNow) return; bagNow = key; const team = -kindOf(teamOf(who));
     $("bag").replaceChildren(...Array.from({ length: 5 }, (_, n) => { const d = make("div", ""), q = b?.w[n]; d.dataset.n = n + 1; if (q) { d.className = b.h === n ? "full on" : "full"; d.append(armPic("a", q[0], team)); if (!ARMS[q[0]].nosub) d.append(armPic("s", q[1], team)); if (ARMS[q[0]].legend) d.style.boxShadow = "0 0 0 3px #ffb400"; if (q[2].length) { const u = make("u", ""); u.append(...q[2].map((k) => { const e = make("i", ""); e.style.background = tierOf(k); return e; })); d.append(u); } } d.append(make("b", n + 1)); return d; }));
 }
 // 島の地図。小さい方は自分のまわりだけ（宝箱も見える）、大きい方は島ぜんぶとエリアの名前
@@ -3876,8 +3896,8 @@ function soloMap(g, z, s, mine) {
     for (const [, x, y, , open, , wait] of v.gifts || []) if (!open) { const [a, b] = edge(x, y, 7), q = (big_ ? 3 : 5.5); if (wait !== undefined) continue; g.fillStyle = "#1d2340"; g.fillRect(a - q - u, b - q - u, (q + u) * 2, (q + u) * 2); g.fillStyle = "#ffc62e"; g.fillRect(a - q, b - q, q * 2, q * 2); g.fillStyle = "#ff5f8f"; g.fillRect(a - q / 4, b - q, q / 2, q * 2); g.fillRect(a - q, b - q / 4, q * 2, q / 2); }
     mapWorks(g, x_, y_, k, u, big_);
     for (const i of new Set([...(v.hot || []), ...spyNow.keys()])) { const o = s.chars[i], q = spyNow.get(i); if (!o || o[3] || teamOf(i) === teamOf(mine)) continue; const [a, b] = edge(q?.x ?? o[0], q?.y ?? o[1], 6); spot(a, b, big_ ? 2.4 : 3.8, "#ff3b4e"); }   // 塔から見えた敵と、温泉に入っている人
-    if (big_ && team3) for (const [x, y] of Stage.bells()) { const a = x_(x), b = y_(y); g.fillStyle = "#1d2340"; g.beginPath(); g.arc(a, b, 2.6, 0, 7); g.fill(); g.fillStyle = "#fff6da"; g.beginPath(); g.arc(a, b - 0.3, 1.5, Math.PI, 0); g.lineTo(a + 2, b + 1.3); g.lineTo(a - 2, b + 1.3); g.fill(); }
-    if (!big_ && team3 && (v.charms || []).some((q) => q[5] === me.slot)) { const near = Stage.bells().filter(([x, y]) => Math.hypot(x - v.z[3], y - v.z[4]) < v.z[5]).sort((p, q) => Math.hypot(p[0] - me_[0], p[1] - me_[1]) - Math.hypot(q[0] - me_[0], q[1] - me_[1]))[0]; if (near) spot(...edge(near[0], near[1], 7), 5.5, "#ffc62e"); }   // お守りを持っていると、いちばん近い鐘が出る
+    if (big_ && team3) for (const [x, y] of bellsNow(v)) { const a = x_(x), b = y_(y); g.fillStyle = "#1d2340"; g.beginPath(); g.arc(a, b, 2.6, 0, 7); g.fill(); g.fillStyle = "#fff6da"; g.beginPath(); g.arc(a, b - 0.3, 1.5, Math.PI, 0); g.lineTo(a + 2, b + 1.3); g.lineTo(a - 2, b + 1.3); g.fill(); }
+    if (!big_ && team3 && (v.charms || []).some((q) => q[5] === me.slot)) { const near = bellsNow(v).filter(([x, y]) => Math.hypot(x - v.z[3], y - v.z[4]) < v.z[5]).sort((p, q) => Math.hypot(p[0] - me_[0], p[1] - me_[1]) - Math.hypot(q[0] - me_[0], q[1] - me_[1]))[0]; if (near) spot(...edge(near[0], near[1], 7), 5.5, "#ffc62e"); }   // お守りを持っていると、いちばん近い鐘が出る
     for (const [, x, y] of v.cars || []) { const a = x_(x), b = y_(y), q = big_ ? 1.9 : 4; if (!big_ && (a < 0 || b < 0 || a > 240 || b > MAPH)) continue; g.fillStyle = "#1d2340"; g.beginPath(); g.ellipse(a, b, q * 1.45 + u, q + u, 0, 0, 7); g.fill(); g.fillStyle = "#ffd3e4"; g.beginPath(); g.ellipse(a, b, q * 1.45, q, 0, 0, 7); g.fill(); }
     if (v.lord) { const [a, b] = edge(v.lord[0], v.lord[1], 8), q = big_ ? 3.4 : 6; spot(a, b, q, "#ffffff"); g.fillStyle = "#ff9d3c"; g.beginPath(); g.arc(a, b - q * 0.7, q * 0.42, 0, 7); g.fill(); }
     for (const [, x, y, , i, by] of v.charms || []) if (by < 0 && (i === me.slot || isMate(i))) spot(...edge(x, y, 6), big_ ? 2.4 : 4.5, "#ff9dcb");
@@ -3984,8 +4004,8 @@ document.addEventListener("keydown", (e) => { if (e.code === "Escape" && packOpe
 $("heal").addEventListener("pointerdown", (e) => { e.stopPropagation(); e.target.closest("span") === $("heal").lastChild ? bagPanel(true) : gear({ op: "heal" }); });
 // 画面の右下：今もっている回復アイテムと、使っているときのゲージ
 let useKey = "", useAt = [0, 0, 0];
-function drawUse(b) {
-  const u = b?.u, sky = snap.chars[me.slot]?.[27]; $("use").hidden = !u; if (u) { if (useAt[0] !== u[0] || u[1] < useAt[1]) useAt = [u[0], u[1], performance.now()]; else if (u[1] > useAt[1]) useAt = [u[0], u[1], performance.now()]; const o = Stage.itemOf(u[0]); $("use").firstChild.textContent = `${o.name}を使っている…`; $("use").querySelector("i").style.width = Math.min(100, (u[1] + (performance.now() - useAt[2]) / 1000 / o.time) * 100) + "%"; } else useAt = [0, 0, 0];
+function drawUse(b, who) {
+  const u = b?.u, sky = snap.chars[who]?.[27]; $("use").hidden = !u; if (u) { if (useAt[0] !== u[0] || u[1] < useAt[1]) useAt = [u[0], u[1], performance.now()]; else if (u[1] > useAt[1]) useAt = [u[0], u[1], performance.now()]; const o = Stage.itemOf(u[0]); $("use").firstChild.textContent = `${o.name}を使っている…`; $("use").querySelector("i").style.width = Math.min(100, (u[1] + (performance.now() - useAt[2]) / 1000 / o.time) * 100) + "%"; } else useAt = [0, 0, 0];
   const list = (b?.p || []).filter((q) => q[0] >= 50), sum = [50, 51, 52, 53].map((k) => [k, list.filter((q) => q[0] === k).reduce((a, q) => a + q[1], 0)]).filter((q) => q[1]), key = JSON.stringify(sum); $("heal").hidden = !b || !!sky; if (key === useKey) return; useKey = key;
   const row = make("span", ""); for (const [k, n] of sum) row.append(itemPic(k), `×${n}`); if (sum.length) row.append(make("kbd", "H")); else row.append("　回復アイテムなし"); const bag_ = make("span", "　バッグ"); bag_.append(make("kbd", "M")); $("heal").replaceChildren(row, bag_);
 }
@@ -4079,8 +4099,8 @@ function soloFinal(dt, result, time) {
     box.querySelector("ol").append(...rows.map((q) => { const e = document.createElement("li"); if (q === mine) e.className = "me"; e.append(make("b", `${q[1]}位`), make("span", left(q[0])), make("em", `たおした ${q[2]}`)); return e; }));
     slam(box, 1.6, 420);
   }
-  const before = finalT; finalT += dt; const show = finalT < 13; $("rank").hidden = !show;
-  if (reward && !$("rank").querySelector("p").textContent) { const all = reward.paint + reward.ko + (reward.place || 0); if (all) { $("rank").querySelector("p").textContent = `＋${all}ポイント！（順位 ${reward.place || 0}・塗り ${reward.paint}・たおした ${reward.ko}）${questText()}`; Sound.play("point"); } }
+  const before = finalT; finalT += dt; const show = finalT < (snap.stars ? finalEnd() : 13), stage_ = !!snap.stars && finalT >= AWARD_AT && show; $("rank").hidden = !show || stage_; $("final").hidden = !stage_; award(before, teamOf(win));
+  if (reward && !$("rank").querySelector("p").textContent) { const all = reward.paint + reward.ko + (reward.place || 0) + (reward.star || 0); if (all) { $("rank").querySelector("p").textContent = `＋${all}ポイント！（順位 ${reward.place || 0}・塗り ${reward.paint}・たおした ${reward.ko}${reward.star ? `・表彰 ${reward.star}` : ""}）${questText()}`; Sound.play("point"); } }
   const a = actors[win], t = time * 0.35; if (Math.floor(before / 0.7) !== Math.floor(finalT / 0.7) && finalT < 7) fireworks(a.x + (Math.random() - 0.5) * 260, a.y + (Math.random() - 0.5) * 260, COLOR[a.team], true);
   const px = a.x + Math.sin(t) * 130, py = a.y + Math.cos(t) * 130, side = innerWidth > 760 ? 55 : 0; let up = a.z + 70; while (up < a.z + 420 && [1, 0.75, 0.5, 0.3].some((k) => Stage.wallAt(a.x + (px - a.x) * k, a.y + (py - a.y) * k, a.z + 25 + (up - a.z - 25) * k, 12))) up += 15;   // 壁のかげにならない高さから映す
   soloUp = before ? soloUp + (up - soloUp) * Math.min(1, dt * 4) : up; camera.position.set(X(px), soloUp, Z(py)); camera.lookAt(X(a.x) - Math.cos(t) * side, a.z + 25, Z(a.y) + Math.sin(t) * side); a.tag.visible = false; a.bar(false); drawPaper(dt, false); return !show;
@@ -4306,6 +4326,7 @@ function drawPaper(dt, on, color) {
 let popAt = 0;
 // そのほかの表彰。[名前, 数の単位, 数の前につける言葉]
 const PRIZE = {
+  bell: ["よみがえらせ王", "人", "復活させた"], help: ["助け起こし名人", "回", "助けた"], lord: ["ぬしハンター", "HP", "けずった"], gift: ["空の箱ハンター", "こ", "あけた"], box: ["宝箱ハンター", "こ", "あけた"], drive: ["大福ドライバー", "m", "走った"],
   pick: ["おだんご集め王", "こ", "集めた"], dango: ["おだんご運び王", "こ", "届けた"], steal: ["うばい返し名人", "こ", "落とさせた"],
   haul: ["みこし大将", "m", "進めた"], guard: ["みこしの守り神", "回", "守った"], gate: ["関門やぶり", "こ", "こわした"], ride: ["みこし大好き", "秒", "乗った"],
   chain: ["連続たおし王", "人", "連続"], stop: ["覚醒ストッパー", "回", "止めた"], heal: ["なかま思い賞", "HP", "回復"], alive: ["生きのこり賞", "回", "やられたの"],
@@ -4390,22 +4411,55 @@ function finalScene(dt, result) {
   return !show;
 }
 
+// 位置は1秒に15回だけ届く。0.1秒だけおくらせて、前の場所と次の場所の間を同じ速さで進む（追いかける形だと、1秒に15回、速くなったりおそくなったりする）
+const came = [], BEHIND = 3; let playN = 0, eyeWait = 0;                   // playN＝いま画面に出している時刻（通信の番号で数える）
+function keepTrail(m) { const q = came.at(-1); if (q && (m.n <= q.n || m.n > q.n + 30 || q.chars.length !== m.chars?.length)) came.length = 0; if (m.chars) came.push(m); if (came.length > 6) came.shift(); }
+function playClock(dt) {
+  const want = snap.n + Math.min(0.2, (performance.now() - snapAt) / 1000) * 30 - BEHIND; playN = Math.abs(want - playN) > 8 ? want : playN + dt * 30 + (want - playN) * Math.min(1, dt * 2.5);
+  let i = came.length - 1; while (i > 0 && came[i].n > playN) i--; if (i > 0 && i === came.length - 1) i--;
+  const a = came[i] || snap, b = came[i + 1] || a; return [a.chars, b.chars, b === a ? 1 : Math.max(0, Math.min(2, (playN - a.n) / (b.n - a.n)))];
+}
+function glideTo(a, i, [from, to, k], dt) {
+  const p = from[i], q = to[i], jump = Math.hypot(q[0] - p[0], q[1] - p[1]) > 80, x = jump ? q[0] : p[0] + (q[0] - p[0]) * k, y = jump ? q[1] : p[1] + (q[1] - p[1]) * k, z = jump ? q[14] : p[14] + (q[14] - p[14]) * Math.min(1, k);
+  if (a.first || Math.hypot(x - a.x, y - a.y) > 250) { a.gx = a.gy = a.gz = 0; a.first = false; } else if (a.mx !== a.x || a.my !== a.y) { a.gx = a.x - x; a.gy = a.y - y; a.gz = a.z - z; }   // 乗り物や空からもどったときは、今の場所からなめらかにつなぐ
+  const e = Math.exp(-dt * 12); a.gx *= e; a.gy *= e; a.gz *= e; a.x = a.mx = x + a.gx; a.y = a.my = y + a.gy; a.z = z + a.gz; a.fly = null;
+}
+let foeCam = null;                                            // 自分をたおした人：{ by, cards, wear, t, turn, w, sub }
+function foePanel(c, s) {
+  const box = $("foe"), q = c[3] ? foeCam : null; box.hidden = !q; if (!q) return; const head = `${killer} にやられた！　復活まで ${c[3]}`; if (q.made) { q.made.textContent = head; return; }
+  const o = s.chars[q.by], team = -kindOf(teamOf(q.by)), line = (...list) => { const p = make("p", ""); p.append(...list); return p; }, chips = (name, list) => line(make("span", name), ...(list.length ? list : ["なし"]).map((t) => make("i", t)));
+  box.style.setProperty("--t", COLOR[teamOf(q.by)]); const wear = {}; for (const [k, lv] of q.wear) (wear[k] ||= []).push(lv);
+  box.replaceChildren(Object.assign(make("img", ""), { alt: "", src: portrait(q.by, q.w) }), q.made = make("h3", head),
+    line(armPic("a", q.w, team), ARMS[q.w].name, ...(ARMS[q.w].nosub ? [] : [armPic("s", q.sub, team), SUBS[q.sub].name])),
+    chips("技カード", q.cards.map(([id, lv]) => `${Stage.CARDS[id].name}${lv > 0 ? ` Lv${lv + 1}` : ""}`)), chips("強化", Object.entries(wear).map(([k, l]) => `${UPS[k][0]} Lv${l.sort((a, b) => b - a).join("・")}`)));
+}
+function chaseFoe(dt, c) {
+  const q = foeCam, a = actors[q.by]; q.t += dt; q.turn += Math.atan2(Math.sin(a.turn - q.turn), Math.cos(a.turn - q.turn)) * Math.min(1, dt * 4); const k0 = Math.max(0, Math.min(1, (q.t - 0.5) / 0.9)), k = k0 * k0 * (3 - 2 * k0); if (!k) return;   // はじめの0.5秒は、やられた所を見せる
+  if (!snap.chars[q.by][3]) q.at = [a.x, a.y, a.z]; else if (!q.at) return; const o = { x: q.at[0], y: q.at[1], z: q.at[2] }, tip = -0.3, flat = Math.cos(tip), up = Math.sin(tip), dx = Math.cos(q.turn), dz = Math.sin(q.turn), want = eyeRoom(o, dx, dz, flat, up) * 1.1; q.far += (want - q.far) * Math.min(1, dt * 6);
+  const from = camera.position.clone(), turn = camera.quaternion.clone(); camera.position.set(X(o.x) - dx * q.far * flat, Math.max(ground(o.x - dx * q.far * flat, o.y - dz * q.far * flat) + 12, o.z + 58 - up * q.far), Z(o.y) - dz * q.far * flat); camera.lookAt(X(o.x), o.z + 34, Z(o.y));
+  camera.position.lerpVectors(from, camera.position.clone(), k); camera.quaternion.copy(turn.slerp(camera.quaternion.clone(), k));
+}
 function apply(dt, time) {
-  const s = snap, playing = joined && s.state === "play", k = Math.min(1, dt * 16);
+  const s = snap, playing = joined && s.state === "play", k = Math.min(1, dt * 16), now_ = playClock(dt);
   if (!playing || offer) $("bigmap").hidden = true;
   let mine = me.slot >= 0 ? me.slot : 0; if (soloOn(s) && s.chars[mine][3]) mine = watchWho(s);   // やられたあとは、生きている人を見る
   moveHaze(dt, time); driveCars(s, dt, time); if (Stage.solo) keepWorks(s, dt);
+  // やられたあと：見ている人の向きと上下の角度に、そのまま合わせる
+  const seeing = playing && soloOn(s) && me.slot >= 0 && s.chars[me.slot][3] && mine !== me.slot ? mine : -1;
+  if (seeing >= 0) {
+    const [from, to, k_] = now_, p = from[seeing][2], turn = p + Math.atan2(Math.sin(to[seeing][2] - p), Math.cos(to[seeing][2] - p)) * Math.min(1, k_), f = eyeWas === seeing ? Math.min(1, dt * 14) : 1;
+    yaw += Math.atan2(Math.sin(turn - yaw), Math.cos(turn - yaw)) * f; look += ((s.solo.bags?.[seeing]?.l ?? -0.3) - look) * f;
+  } else if (eyeWas >= 0) { eyeSent = -1; look = -0.35; } eyeWas = seeing;
   s.chars.forEach((c, i) => {
     const [x, y, aim, dead, dive, safe, , , wp, charge, rollerOn, hp, , rolling, z, pitch, streak] = c, a = actors[i];
     const sky = c[27] || 0; if (sky) flyActor(a, c, s, dt, i);
-    else { if (a.first || Math.hypot(x - a.x, y - a.y) > 80) { a.x = x; a.y = y; a.z = z; a.first = false; }
-    a.x += (x - a.x) * k; a.y += (y - a.y) * k; a.z += (z - a.z) * k; a.fly = null; }
+    else glideTo(a, i, now_, dt);
     const seat_ = c[31] ? carAt.get(c[31] - 1 >> 2) : null; if (seat_) { const [f_, d_] = SEATS[(c[31] - 1) % 4], p_ = Math.cos(seat_.aim), q_ = Math.sin(seat_.aim); a.x = seat_.x + p_ * f_ - q_ * d_; a.y = seat_.y + q_ * f_ + p_ * d_; a.z = seat_.z + 37; a.first = false; }
     const sit_ = Stage.solo ? seatedAt(i) : null; if (sit_) { [a.x, a.y, a.z] = sit_; a.first = false; }
     const moving = !seat_ && !sit_ && Math.hypot(x - a.x, y - a.y) > 1;
     a.root.visible = !dead && sky !== 1 && (!Stage.solo || (s.state !== "demo" && s.state !== "lobby" && Math.hypot(X(x) - camera.position.x, Z(y) - camera.position.z) < (sky ? 6000 : 2300)));
     a.root.matrixWorldAutoUpdate = a.root.visible; a.root.position.set(X(a.x), a.z, Z(a.y));   // 見えない人の体は計算しない
-    const face = i === me.slot ? yaw : aim;
+    a.turn = a.turn === undefined ? aim : a.turn + Math.atan2(Math.sin(aim - a.turn), Math.cos(aim - a.turn)) * Math.min(1, dt * 16); const face = i === me.slot || i === seeing ? yaw : a.turn;
     a.spin.rotation.y = -face; if (Stage.CAST[c.cast]?.kind === kindOf(a.team)) dress(a, c.cast);
     if (c.shine && !dead && !dive && !rolling && a.root.visible && (a.lux -= dt) <= 0) {   // 強化をたくさんつけた人は、体のまわりと通った跡がきらきらする
       a.lux = [0, 0.3, 0.16, 0.09][c.shine] * (moving ? 0.6 : 1); const t = Math.random() * 7, m = new THREE.Mesh(starBody, glow(c.shine > 2 ? ["#ffd84d", "#ff9fd0", "#8fe3ff"][Math.random() * 3 | 0] : c.shine > 1 ? "#ffd84d" : "#fff6c9")), r = moving ? 8 : 20;
@@ -4416,7 +4470,7 @@ function apply(dt, time) {
     a.big.visible = rolling === 1; if (rolling === 1) { a.big.rotation.set(0, -face, 0); a.big.rotateZ(-time * 14); }
     a.spin.scale.set(dive ? 1.25 : 1, dive ? 0.18 : 1 + (moving ? Math.sin(time * 14 + i) * 0.08 : 0), dive ? 1.25 : 1);
     a.spin.position.y = dive ? 3 : 18;
-    a.spin.visible = a.spin.visible && !(dive > 0 && i !== me.slot && Math.floor(time * 3) % 3);
+    a.spin.visible = a.spin.visible && !(dive > 0 && i !== me.slot && i !== seeing && i !== foeCam?.by && Math.floor(time * 3) % 3);
     if (a.armed !== wp) { a.armed = wp; a.held = heldGun(wp, a.team); a.gun.clear(); a.gun.add(a.held.root); a.swap = 0; a.act = 99; }
     leftHand(a, c[19] || 0, !dive && !rolling && !ARMS[wp].nosub, s.event?.[0] === "rain" || c[20] >= SUBS[c[19] || 0].cost, dt, time + i);
     a.gun.visible = !dive && !rolling && !c.bare; if (c.bare) a.left.root.visible = false; {                          // 武器の動き
@@ -4497,17 +4551,18 @@ function apply(dt, time) {
   if (playing && movie()) { yaw = Stage.solo ? s.chars[me.slot][2] : me.slot < HALF ? 0 : Math.PI; look = -0.35; }   // 開始のムービーの間は、視点を動かせない
   const dx = Math.cos(yaw), dz = Math.sin(yaw);
   shake = Math.max(0, shake - dt);
-  const jitter = () => (Math.random() - 0.5) * shake * 18;
+  const sway = calmEyes ? 0 : shake * 7, jitter = (f) => Math.sin(time * f) * sway;
   const flat = Math.cos(look), up = Math.sin(look), over = joined && s.state === "result";
   const sky = c[27] || 0, back = sky ? (sky === 1 ? 980 : 210) : c[31] ? eyeRoom(a, dx, dz, flat, up) * 1.45 : eyeRoom(a, dx, dz, flat, up);                   // うしろに建物や坂があれば、カメラを前へよせる
-  eyeBack = sky || eyeBack > 151 ? eyeBack + (back - eyeBack) * Math.min(1, dt * 5) : back < eyeBack ? back : Math.min(back, eyeBack + dt * 320);
+  eyeBack = sky || eyeBack > 151 ? eyeBack + (back - eyeBack) * Math.min(1, dt * 5) : back < eyeBack ? eyeBack + (back - eyeBack) * Math.min(1, dt * 20) : (eyeWait -= dt) > 0 ? eyeBack : eyeBack + (back - eyeBack) * Math.min(1, dt * 5); if (back < eyeBack) eyeWait = 0.3;   // うしろがあいても少し待つ（柱や岩がつづく所で、行ったり来たりしないように）
   const cx = X(a.x) - dx * eyeBack * flat, cz = Z(a.y) - dz * eyeBack * flat;
   const cy = Math.max(ground(cx + W / 2, cz + H / 2) + 12, a.z + (sky === 1 ? 430 : 58) - up * eyeBack); drawSky(s, a, sky, dt, time);
   if (!playing && !over) watchFight(s, dt, time);             // メニュー：デモ試合の、戦っている所を映す
   else if (!over) {
-    camera.position.set(cx + jitter(), cy + jitter(), cz + jitter());
+    camera.position.set(cx + jitter(37), cy + jitter(43), cz + jitter(31));
     camera.lookAt(camera.position.x + dx * flat, camera.position.y + up, camera.position.z + dz * flat);
   }
+  if (foeCam && (!playing || Stage.solo || (!c[3] && foeCam.t > 0.4) || !s.chars[foeCam.by])) foeCam = null; if (foeCam) chaseFoe(dt, c); foePanel(c, s);
   const before = playing ? Math.max(0, (s.intro || 0) - (performance.now() - snapAt) / 1000) : 0;   // 試合が始まるまでの秒数
   if (before > 0) {                                            // 空から見わたして、自分の後ろへ飛びこむ
     const k0 = Math.min(1, Math.max(0, (3.3 - before) / 2.6)), e = k0 * k0 * (3 - 2 * k0), to = camera.position.clone(), turn = camera.quaternion.clone(), a0 = 0.5 + before * 0.22;
@@ -4519,7 +4574,7 @@ function apply(dt, time) {
   // スコープ：目線を銃口に合わせる（弾の出る線＝見ている線）。切りかわるとき、ねらっていた場所が真ん中に残るようにする
   const zoom = playing && !before && !c[3] && !!ARMS[c[8]].scope && c[9] > 0.04;
   if (zoom !== scoped) {
-    if (playing && !c[3]) {
+    if (playing && !c[3] && seeing < 0) {
       camera.updateMatrixWorld(); aimPitch();
       const far = Math.hypot(aimAt.x - X(a.x), aimAt.z - Z(a.y));
       if (far > 20) look = Math.max(-1.2, Math.min(0.9, Math.atan2(aimAt.y - a.z - (zoom ? 18 : 58), far)));
@@ -4572,7 +4627,7 @@ function apply(dt, time) {
   if (hold) $("carry").textContent = `おだんご ×${hold}　${hold >= 5 ? "もう持てない！ " : ""}光っている自分の陣地へ運ぼう`;
   $("event").hidden = !ev;
   if (ev) $("event").textContent = EVENT[ev[0]];
-  $("msg").textContent = c[3] > 99 ? "やられた！ なかまが次の階へ行けば復活" : c[3] ? `${killer} にやられた！ ${c[3]}` : "";
+  $("msg").textContent = c[3] > 99 ? "やられた！ なかまが次の階へ行けば復活" : c[3] && !foeCam ? `${killer} にやられた！ ${c[3]}` : "";
   const awake = c[16] >= KOS, max = c[18];
   const left = c[3] ? 0 : Math.max(0, c[11] / max);
   $("hp").style.width = left * 100 + "%"; $("hpn").textContent = `HP ${c[3] ? 0 : c[11]} / ${max}` + (c[26] ? `　アーマー ${c[26]}` : ""); $("armor").hidden = !(c[26] > 0) || !!c[3]; $("armor").firstChild.style.width = Math.min(100, c[26] / 1.5) + "%";
@@ -4603,7 +4658,7 @@ function apply(dt, time) {
   $("dry").lastChild.textContent = c[4] > 0 ? "補給中…" : `自分の色の上で ${document.body.classList.contains("touching") ? "「溶ける」ボタン" : "Shift を押しっぱなし"}で補給`;
   $("sp").style.width = c[12] * 100 + "%";
   const team = kindOf(teamOf(mine));
-  $("spl").textContent = c[12] >= 1 ? `Q で「${SPS[team]}」！` : Stage.solo && !c.bare && snap.solo?.bags?.[me.slot] && !snap.solo.bags[me.slot].b[1] ? "SP：バッジをつけるとたまる" : `SP ${Math.floor(c[12] * 100)}%`; $("spl").className = c[12] >= 1 ? "ok" : "";
+  $("spl").textContent = c[12] >= 1 ? `Q で「${SPS[team]}」！` : Stage.solo && !c.bare && snap.solo?.bags?.[mine] && !snap.solo.bags[mine].b[1] ? "SP：バッジをつけるとたまる" : `SP ${Math.floor(c[12] * 100)}%`; $("spl").className = c[12] >= 1 ? "ok" : "";
   $("enl").textContent = ENERGY[team]; $("enl").textContent += ` ${c[20]} / ${c[23] || 100}`;
   $("sname").textContent = `${byTouch() ? "サブ" : "左クリック"}：${subFor(c[8], c[19]).name}`; $("sname").className = subFor(c[8], c[19]) !== NO_SUB && (ev?.[0] === "rain" || c[20] >= subFor(c[8], c[19]).cost) ? "" : "no";
   const sub = c[19] || 0, price = subFor(c[8], sub).cost, ready = ev?.[0] === "rain" || c[20] >= price, badge = $("kit");

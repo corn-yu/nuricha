@@ -5,7 +5,7 @@
 // [待つ秒, ちぢむ秒, ちぢんだあとの半径（1＝島ぜんぶ）, 円の外で1秒にへるHP]。秒は、島のはしから真ん中まで走る時間を1とする（広い島ほど、ゆっくり）
 const PACE = [[0.42, 0.45, 0.351, 1], [0.24, 0.3, 0.15, 2], [0.18, 0.2, 0.065, 5], [0.12, 0.15, 0.022, 10], [0.08, 0.1, 0, 25]];   // 1つ目の円の中の陸が、島ぜんぶの陸の1/3の広さ
 const BAG = 5, POUCH = 12;                                     // 持てる武器の数・「いろいろ入れ」のわくの数（武器は入らない）
-const REACH = 38, OPEN = 40, CURE = 25;                          // 物を拾える・宝箱があく・宝箱でもどるHP
+const REACH = 38, GRAB = 80, OPEN = 40, CURE = 25;                          // CPUが物を拾う・人がキーで拾える・宝箱があく・宝箱でもどるHP
 const KNOCK = { time: 40, help: 4, reach: 58, hp: 0.4 };           // ダウン：たえられる秒・助けるのにかかる秒・とどく距離・起きたときのHP（1＝満タン）
 const GHOST = { time: 30, need: 3, speed: 340, cpu: 0.3, until: 2 };  // おばけ：秒・集める数・速さ・CPUがもどる割合・円が何回ちぢむまでか
 const GRAVE = { time: 150, seen: 20 };                          // たおれた所の印：消えるまでの秒・なかまが行ったあと消えるまでの秒
@@ -217,6 +217,7 @@ module.exports = ({ turf, W, H, DT, Stage, slots, rand, clamp, ground, blocked, 
   s.gear = (c, m) => {
     if (m.op === "give" || m.op === "take" || m.op === "alone") return squad(c, m);
     if (s.on && m.op === "ride" && !c.ride && (c.haul || !fun.carNear(c)) && c.dead <= 0 && kit_.press(c)) return;
+    if (m.op === "watch") { if (s.on && c.dead > 0 && slots[m.to]) c.eye = m.to; return; }   // やられたあと、だれを見ているか
     const note = s.on && fun.gear(c, m); if (note) return note === true ? undefined : note; if (c.ride || c.haul) return;
     if (!s.on || c.dead > 0 || c.sky || c.knock) return; const whole = (v, top) => Number.isInteger(v) && v >= 0 && v < top, q = whole(m.i, c.pouch.length) ? c.pouch[m.i] : null; if (q && m.k !== undefined && q.k !== m.k) return;   // 見ている間に中身が変わっていたら、何もしない
     if (m.op === "on" && q) {
@@ -257,8 +258,10 @@ module.exports = ({ turf, W, H, DT, Stage, slots, rand, clamp, ground, blocked, 
   s.pick = (c, n) => { if (s.on && !c.sky && !c.knock && c.dead <= 0 && c.bag[n] && n !== c.hand && !(c.roll > 0)) { c.using = null; hold(c, n); fx(["hand", who(c)]); } };
   // CPU は、相手との距離に合った武器に持ちかえる
   const choose = (c) => { const foe = c.mind?.foe; if (!foe || c.bag.length < 2) return; const d = dist(c, foe), fit = (q) => Math.abs((Stage.arm(q.w, c.team).range || 150) - d); let best = c.hand; c.bag.forEach((q, n) => { if (fit(q) < fit(c.bag[best]) - 60) best = n; }); s.pick(c, best); };
-  const nearby = (c, r = REACH) => [-r, r].flatMap((b) => [-r, r].map((a) => spotOf(c.x + a, c.y + b))).filter((k, i, all) => all.indexOf(k) === i).flatMap((k) => T.spots.get(k) || []).filter((o) => Math.abs(o.z - c.z) < 50 && Math.abs(o.x - c.x) < r && dist(c, o) < r && !(o.by === c && o.t > 0)).sort((a, b) => dist(c, a) - dist(c, b));
-  s.swap = (c) => { if (!s.on || c.dead > 0 || c.sky || c.knock) return; const o = nearby(c).find((q) => q.w < 100); if (o) take(c, o); };
+  const nearby = (c, r = REACH) => [-r, 0, r].flatMap((b) => [-r, 0, r].map((a) => spotOf(c.x + a, c.y + b))).filter((k, i, all) => all.indexOf(k) === i).flatMap((k) => T.spots.get(k) || []).filter((o) => Math.abs(o.z - c.z) < 50 && Math.abs(o.x - c.x) < r && dist(c, o) < r && !(o.by === c && o.t > 0)).sort((a, b) => dist(c, a) - dist(c, b));
+  const store = (c, o) => { const left = stow(c, o); if (left <= 0) gone(o); else if (left !== o.n) { o.n = left; T.fresh.set(o.id, o); } };
+  // 人は、キーを押したときだけ拾う。no＝画面に名前が出ている物の番号＋1（true なら、いちばん近い物）
+  s.swap = (c, no) => { if (!s.on || c.dead > 0 || c.sky || c.knock || c.ride || c.haul) return; const o = nearby(c, GRAB).find((q) => (no === true || q.id === no - 1) && (q.w < 100 || room(c, q))); if (!o) return; if (o.w < 100) take(c, o); else store(c, o); };
   // ---- ダウン（2人組・3人組）。元気ななかまがいる間は、すぐにはやられない。true＝ダウンになった
   s.knock = (c, by) => {
     const pals = matesOf(c).filter(up_); if (!s.on || c.knock || !pals.length) return false;
@@ -308,10 +311,10 @@ module.exports = ({ turf, W, H, DT, Stage, slots, rand, clamp, ground, blocked, 
       for (const b of boxesNear(c.x, c.y, OPEN)) {
         if (Math.abs(b.z - c.z) > 45) continue; T.opened.push(b.no); T.got.add(b.no); c.hp = Math.max(c.hp, Math.min(top(c), c.hp + CURE)); bump(c, "box"); fx(["chest", Math.round(b.x), Math.round(b.y), who(c), Math.round(b.z)]);
         let [w, kit] = loot(c); for (let k = 0; k < 8 && c.bag.some((q) => q.w === w); k++) [w, kit] = loot(c);
-        if (c.bag.length < BAG) gain(c, w, kit); else toss(c, { w, kit, at: [] });
+        if (!human(c) && c.bag.length < BAG) gain(c, w, kit); else toss(c, { w, kit, at: [] });
         legend(c, Stage.LEGEND.box, loot(c)[1]); const star = Stage.areaOf(b.x, b.y).star, up = (b.house && b.n ? 0.05 + b.n * 0.05 : 0) + Stage.UPS_[star]; for (let n = (b.house && b.n === b.house.floors ? 3 : Math.random() < 0.6 ? 2 : 1) + (star === 3 ? 1 : 0); n > 0; n--) toss(c, prize(up));   // 建物の上の階ほど、いい物が出やすい。屋上は3つ
       }
-      for (const o of nearby(c)) { if (o.w < 100) { if (c.bag.length < BAG && !has(c, o.w, o.kit)) take(c, o); } else if (room(c, o)) { const left = stow(c, o); if (left <= 0) gone(o); else if (left !== o.n) { o.n = left; T.fresh.set(o.id, o); } } }
+      if (!human(c)) for (const o of nearby(c)) { if (o.w < 100) { if (c.bag.length < BAG && !has(c, o.w, o.kit)) take(c, o); } else if (room(c, o)) store(c, o); }
       if (c.using) working(c);
       if (!human(c) && (c.swapT = (c.swapT || 0) - DT) < 0) { c.swapT = 1.5; choose(c); if (!c.using && (!c.mind?.foe || (c.mind.plan?.rest && !c.mind.plan.seen))) { const k = top(c) - c.hp > 30 || (armor(c) && armor(c).hp < 30) ? bestCure(c) : 0; if (k) use(c, k); } else if (c.mind?.foe && dist(c, c.mind.foe) < 260) c.using = null; }
     }
@@ -378,6 +381,9 @@ module.exports = ({ turf, W, H, DT, Stage, slots, rand, clamp, ground, blocked, 
   s.risky = (c) => Math.hypot(c.x - T.x, c.y - T.y) > T.r - 30;
   // 画面に送る分。me＝人のバッグ { h: 手に持つ番号, w: [[武器, サブ, [つけた物]]], p: [[番号, こ数, のこり]], b: 体 [番号, のこり], u: 使っている物 }
   const sack = (c) => ({ h: c.hand, w: c.bag.map((q) => [q.w, q.kit, q.at]), p: c.pouch.map((q) => q.hp !== undefined ? [q.k, q.n, Math.round(q.hp)] : [q.k, q.n]), b: c.body.map((q) => q ? [q.k, ...(q.hp !== undefined ? [Math.round(q.hp)] : [])] : 0), ...(c.using ? { u: [c.using.k, +(c.using.t / USES[c.using.k - 50].time).toFixed(2)] } : {}), ...(s.duo > 1 && T.ship && c.sky === 1 ? { j: c.alone ? -1 : who(bossOf(c)) } : {}), ...(c.sky === 2 && c.tail ? { f: who(c.tail) } : {}), ...(c.ghost ? { g: [Math.ceil(c.ghost.t), c.ghost.list] } : {}) });
-  s.view = () => T && s.on ? { ...fun.view(), ...kit_.view(), z: [T.x, T.y, T.r, T.to.x, T.to.y, T.to.r].map(Math.round), t: Math.ceil(Math.min(T.t, 999)), m: T.moving ? 1 : 0, last: T.step === RINGS.length - 1 ? 1 : 0, n: alive().length, ...(s.duo ? { g: teams() } : {}), ...(T.graves.length ? { graves: T.graves.map((g) => [who(g.who), Math.round(g.x), Math.round(g.y), Math.round(g.z), g.left.length, g.left.reduce((n, o) => n + (o.w >= 150 ? o.n || 1 : 0), 0)]) } : {}), ...(T.drops.length ? { gifts: T.drops.map((o) => [o.id, o.x, o.y, Math.round(o.z), o.open ? 1 : 0, Math.round(o.to), ...(o.top ? [Math.max(0, Math.ceil(o.wait))] : [])]) } : {}), bags: Object.fromEntries(slots.map((c, i) => [i, c]).filter(([, c]) => human(c)).map(([i, c]) => [i, sack(c)])), ...(T.ship ? { ship: [T.ship.x0, T.ship.y0, T.ship.x1, T.ship.y1, SKY].map(Math.round).concat(+T.ship.k.toFixed(4), T.ship.time) } : {}) } : null;
+  // 見られている人の、目線の上下。CPUは、見つけた敵の方を向く
+  const gaze = (c) => { if (human(c)) return clamp(c.tilt ?? -0.35, -1.1, 0.7); const o = c.mind?.foe; return o && o.hp > 0 && !(o.dead > 0) ? clamp(Math.atan2(o.z + 20 - c.z - 58, Math.max(60, dist(c, o))), -1.1, 0.7) : -0.3; };
+  let seen = new Set();
+  s.view = () => { seen = new Set(T && s.on ? slots.filter((c) => c.dead > 0 && human(c) && c.eye >= 0).map((c) => c.eye) : []); return T && s.on ? { ...fun.view(), ...kit_.view(), z: [T.x, T.y, T.r, T.to.x, T.to.y, T.to.r].map(Math.round), t: Math.ceil(Math.min(T.t, 999)), m: T.moving ? 1 : 0, last: T.step === RINGS.length - 1 ? 1 : 0, n: alive().length, ...(s.duo ? { g: teams() } : {}), ...(T.graves.length ? { graves: T.graves.map((g) => [who(g.who), Math.round(g.x), Math.round(g.y), Math.round(g.z), g.left.length, g.left.reduce((n, o) => n + (o.w >= 150 ? o.n || 1 : 0), 0)]) } : {}), ...(T.drops.length ? { gifts: T.drops.map((o) => [o.id, o.x, o.y, Math.round(o.z), o.open ? 1 : 0, Math.round(o.to), ...(o.top ? [Math.max(0, Math.ceil(o.wait))] : [])]) } : {}), bags: Object.fromEntries(slots.map((c, i) => [i, c]).filter(([i, c]) => human(c) || seen.has(i)).map(([i, c]) => [i, seen.has(i) ? { ...sack(c), l: +gaze(c).toFixed(2) } : sack(c)])), ...(T.ship ? { ship: [T.ship.x0, T.ship.y0, T.ship.x1, T.ship.y1, SKY].map(Math.round).concat(+T.ship.k.toFixed(4), T.ship.time) } : {}) } : null; };
   return s;
 };

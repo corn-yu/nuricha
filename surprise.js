@@ -1,7 +1,7 @@
 // サバイバルのおたのしみ5つ：合図ピン・仲間の呼びもどし・賞金首・島のぬし・ころがり大福カー。survive.js が使う
 const CAR = { hp: 260, speed: 470, crush: 45, every: 5, near: 95, hurt: 25 };   // 大福カー：HP・速さ・ひいたときのダメージ・何人に1台か・乗れる距離・こわれたとき乗っていた人がうけるダメージ
 const LORD = { hp: 1500, big: 70, sight: 700, roam: 260, rest: 2.4, stomp: [210, 40, 1.1], throw: [85, 35, 1.3] };   // 島のぬし：HP・大きさ・気づく距離・動く広さ・休む秒・ふみつけと投げもちの[広さ, ダメージ, 当たるまでの秒]
-const BELL = { time: 3, reach: 75, until: 2 };                  // 鐘：鳴らすのにかかる秒・とどく距離・円が何回ちぢむまで呼べるか
+const BELL = { time: 3, reach: 75 };                            // 鐘：鳴らすのにかかる秒・とどく距離。試合が終わるまで、何回でも呼べる
 const CROWN = { ko: 2, every: 3 };                              // 賞金首：何人たおしたらなれるか・調べる間かくの秒
 const PING = { wait: 0.4, time: 14 };                           // 合図：つぎに出せるまでの秒・CPUのなかまがおぼえている秒
 const PILOT = { rest: 40, far: 2600, time: 60, ram: 450, weak: 80 };   // CPUの運転：おりてから次に乗るまでの秒・さがす距離・乗っている長さ・敵にぶつかりに行く距離・HPがこれより減ったらおりる
@@ -14,14 +14,14 @@ module.exports = ({ lure, W, H, DT, Stage, slots, rand, clamp, ground, blocked, 
   const alive = (c) => c.dead <= 0, safeAt = (o, k = 0.95) => Math.hypot(o.x - T.to.x, o.y - T.to.y) < T.to.r * k;
 
   x.begin = (t) => {
-    T = t; Object.assign(x, { cars: [], lord: null, marks: [], charms: [], top: -1 }); crownT = 0; x.notes = []; told = new Map(); for (const c of slots) Object.assign(c, { ride: null, order: null, pingT: 0, bellT: 0, wantCar: null, carRest: 0 });
+    T = t; bellFor = null; Object.assign(x, { cars: [], lord: null, marks: [], charms: [], top: -1, bell: null }); crownT = 0; x.notes = []; told = new Map(); for (const c of slots) Object.assign(c, { ride: null, order: null, pingT: 0, bellT: 0, wantCar: null, carRest: 0 });
     for (let n = Math.round(slots.length / CAR.every) + 1; n > 0; n--) for (let k = 0; k < 60; k++) {
       const a = rand(0, 7), r = Math.sqrt(Math.random()) * T.r * 0.9, u = Math.round(T.x + Math.cos(a) * r), v = Math.round(T.y + Math.sin(a) * r); if (Stage.shore(u, v) < 500 || !clear(u, v, 90) || Stage.indoors(u, v) || Stage.gustAt(u, v) || x.cars.some((o) => Math.hypot(o.x - u, o.y - v) < Math.min(2500, T.r * 0.25))) continue;
       x.cars.push({ thing: "car", id: id++, x: u, y: v, z: ground(u, v), vx: 0, vy: 0, vz: 0, aim: rand(-3, 3), hp: CAR.hp, team: 0, big: 34, crew: [null, null, null], want: [0, 0], paintT: 0, dead: 0, safe: 0, ran: 0, lit: 0, roll: 0, dive: false }); break;
     }
     crowd();
   };
-  x.stop = () => { T = null; Object.assign(x, { cars: [], lord: null, marks: [], charms: [], top: -1, crowd: slots }); for (const c of slots) c.ride = null; };
+  x.stop = () => { T = null; Object.assign(x, { cars: [], lord: null, marks: [], charms: [], top: -1, crowd: slots, bell: null }); for (const c of slots) c.ride = null; };
   // 弾や攻撃が当たる相手。乗っている人のかわりに、車が当たる
   function crowd() { const list = slots.filter((c) => !c.ride).concat(x.cars); if (x.lord) list.push(x.lord); x.crowd = list; }
 
@@ -124,21 +124,27 @@ module.exports = ({ lure, W, H, DT, Stage, slots, rand, clamp, ground, blocked, 
   }
 
   // ---- 呼びもどし：やられた人は「お守り」を落とす。なかまが拾って、鐘のそばに立つと、空からもどれる
-  const teamUp = (c) => mates(c).some(alive), ringable = () => T.step <= BELL.until;
+  const teamUp = (c) => mates(c).some(alive), bells = () => x.bell ? [...Stage.bells(), x.bell] : Stage.bells();
+  // つぎの円の中に鐘がないときは、円の真ん中の近くに予備の鐘を出す
+  let bellFor = null;
+  function spareBell() {
+    if (T.to === bellFor) return; bellFor = T.to; x.bell = null; const { x: u, y: v, r } = T.to; if (!(s.duo > 1) || Stage.bells().some(([a, b]) => Math.hypot(a - u, b - v) < r * 0.8)) return;
+    for (let k = 0; k < 400; k++) { const a = k * 2.4, d = Math.sqrt(k) * 40, p = Math.round(u + Math.cos(a) * d), w = Math.round(v + Math.sin(a) * d); if (Stage.shore(p, w) < 200 || Stage.indoors(p, w) || !clear(p, w, 70)) continue; x.bell = [p, w]; return; }
+  }
   x.down = (c, by) => {
     if (c.ride) getOff(c, false); c.order = null; if (x.top === who(c)) {
       x.top = -1; crownT = CROWN.every; fx(["crowndown", who(c), by && !by.foe ? who(by) : -1]); toss(c, { w: 100 + (Math.random() * 10 | 0) * 4 + 3, n: 1 }); toss(c, { w: 151, n: 1 }); legend(c, Stage.LEGEND.prize, c.kit);   // ごほうび：最強1つと医療キット。60%で伝説の武器
     }
     for (const q of x.charms) if (q.by === c) Object.assign(q, { by: null, x: c.x, y: c.y, z: c.z });
-    x.charms = x.charms.filter((q) => q.who !== c); if (ringable() && teamUp(c)) { x.charms.push({ id: id++, who: c, x: c.x, y: c.y, z: c.z, by: null }); fx(["charm", who(c)]); }
+    x.charms = x.charms.filter((q) => q.who !== c); if (teamUp(c)) { x.charms.push({ id: id++, who: c, x: c.x, y: c.y, z: c.z, by: null }); fx(["charm", who(c)]); }
   };
   x.back = (c) => { x.charms = x.charms.filter((q) => q.who !== c); };
   function charms() {
-    if (!x.charms.length) return; x.charms = x.charms.filter((q) => ringable() && q.who.dead > 0 && teamUp(q.who));
+    if (!x.charms.length) return; x.charms = x.charms.filter((q) => q.who.dead > 0 && teamUp(q.who));
     for (const q of x.charms) if (!q.by) { const c = mates(q.who).find((o) => up(o) && !o.sky && dist(o, q) < 55 && Math.abs(o.z - q.z) < 60); if (c) { q.by = c; fx(["carry", who(q.who), who(c)]); } }
     for (const c of slots) {
       const mine = alive(c) && !c.knock && !c.sky && x.charms.filter((q) => q.by === c); if (!mine || !mine.length) { c.bellT = 0; continue; }
-      const bell = Stage.bells().find(([u, v]) => Math.hypot(u - c.x, v - c.y) < BELL.reach); if (!bell || c.ride || Math.abs(c.z - ground(...bell)) > 60) { c.bellT = 0; continue; }
+      const bell = bells().find(([u, v]) => Math.hypot(u - c.x, v - c.y) < BELL.reach); if (!bell || c.ride || Math.abs(c.z - ground(...bell)) > 60) { c.bellT = 0; continue; }
       if ((c.bellT = (c.bellT || 0) + DT) < BELL.time) continue; c.bellT = 0; fx(["bell", bell[0], bell[1], who(c)]); bump(c, "bell", mine.length); for (const q of mine) { const o = q.who; o.x = bell[0]; o.y = bell[1]; comeBack(o); } x.charms = x.charms.filter((q) => q.by !== c);
     }
   }
@@ -148,7 +154,7 @@ module.exports = ({ lure, W, H, DT, Stage, slots, rand, clamp, ground, blocked, 
     const bus = mates(c).find((o) => alive(o) && o.ride && o.ride.crew.slice(1).includes(null) && dist(c, o) < 700); if (bus) return [bus.ride.x, bus.ride.y];
     if (c.wantCar && (!x.cars.includes(c.wantCar) || crewOf(c.wantCar).length || c.wantT < now())) c.wantCar = null; if (c.wantCar) return [c.wantCar.x, c.wantCar.y];
     if (c.carRest < now() && !T.ship && !mates(c).some((o) => alive(o) && (human(o) || o.wantCar)) && Math.random() < 0.4) { const o = x.cars.filter((q) => !crewOf(q).length && q.hp > PILOT.weak * 1.5 && safeAt(q) && dist(c, q) < PILOT.far && Math.abs(q.z - c.z) < 60).sort((a, b) => dist(c, a) - dist(c, b))[0]; if (o) { c.wantCar = o; c.wantT = now() + 26; return [o.x, o.y]; } }
-    const mine = x.charms.find((q) => q.by === c); if (mine) { const b = Stage.bells().map(([u, v]) => ({ x: u, y: v })).filter((o) => safeAt(o) && dist(c, o) < 9000).sort((a, b) => dist(c, a) - dist(c, b))[0]; if (b) return dist(c, b) < 50 ? [c.x, c.y] : [b.x, b.y]; }
+    const mine = x.charms.find((q) => q.by === c); if (mine) { const b = bells().map(([u, v]) => ({ x: u, y: v })).filter((o) => safeAt(o) && dist(c, o) < 9000).sort((a, b) => dist(c, a) - dist(c, b))[0]; if (b) return dist(c, b) < 50 ? [c.x, c.y] : [b.x, b.y]; }
     const lost = x.charms.find((q) => !q.by && mates(c).includes(q.who) && safeAt(q) && dist(c, q) < 4000); return lost ? [lost.x, lost.y] : null;
   };
 
@@ -174,13 +180,13 @@ module.exports = ({ lure, W, H, DT, Stage, slots, rand, clamp, ground, blocked, 
   x.tick = () => {
     for (const o of [...x.cars]) drive(o); for (const c of slots) if (!human(c) && !c.ride && up(c) && !c.sky) { const o = x.carNear(c); if (o && (crewOf(o).length ? crewOf(o).some(human) || c.carRest < now() : c.wantCar === o) && Math.hypot(o.vx, o.vy) < 140) board(c); }
     call();
-    if (x.lord) rule(x.lord); crown(); charms(); crowd();
+    if (x.lord) rule(x.lord); crown(); spareBell(); charms(); crowd();
   };
   x.seatNo = (c) => c.ride ? c.ride.id * 4 + c.seat + 1 : 0;
   x.view = () => {
     const ringing = slots.filter((c) => c.bellT > 0).map((c) => [who(c), +(c.bellT / BELL.time).toFixed(2)]), L = x.lord;
     return { ...(x.cars.length ? { cars: x.cars.map((o) => [o.id, Math.round(o.x), Math.round(o.y), Math.round(o.z), +o.aim.toFixed(2), Math.ceil(o.hp / CAR.hp * 100), o.team]) } : {}), ...(L ? { lord: [Math.round(L.x), Math.round(L.y), Math.round(L.z), +L.aim.toFixed(2), Math.ceil(L.hp / LORD.hp * 100)] } : {}), ...(x.marks.length ? { marks: x.marks.map((m) => [Math.round(m.x), Math.round(m.y), m.r, +clamp(1 - m.t / m.all, 0, 1).toFixed(2)]) } : {}),
-      ...(x.top >= 0 ? { top: x.top } : {}), ...(x.charms.length ? { charms: x.charms.map((q) => [q.id, Math.round(q.x), Math.round(q.y), Math.round(q.z), who(q.who), q.by ? who(q.by) : -1]) } : {}), ...(ringing.length ? { ringing } : {}) };
+      ...(x.top >= 0 ? { top: x.top } : {}), ...(x.charms.length ? { charms: x.charms.map((q) => [q.id, Math.round(q.x), Math.round(q.y), Math.round(q.z), who(q.who), q.by ? who(q.by) : -1]) } : {}), ...(ringing.length ? { ringing } : {}), ...(x.bell ? { bell: x.bell } : {}) };
   };
   return x;
 };

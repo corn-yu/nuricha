@@ -92,7 +92,7 @@ function respawn(c) {
   c.cast = p ? Up.castFor(own, kindOf(c.team)) : Stage.CAST[c.mask]?.kind === kindOf(c.team) ? c.mask : kindOf(c.team) - 1;
   const { coin, grit, hops, ...up } = Stage.CAST[c.cast].up; times(up); Object.assign(c.b, { coin, grit, hops, sp: c.b.sp * (1 + 0.02 * (Up.levelOf(own, c.cast) - 1)) });
   if (p && !SOLO) times(Up.modOf(own, chosen(p)));              // サバイバルは武器をひろうので、改造はない
-  c.form = Up.formOf(own, c.cast); c.cards = Up.cardsOf(own); c.cardPow = c.cards.map((id) => Stage.CARD_POW[Up.cardLv(own, id)]); c.sets = {}; for (const k in Stage.SETS) if (Up.trio(own, k)) c.sets[k] = true; c.shine = Up.shine(own);
+  c.form = Up.formOf(own, c.cast); c.cards = Up.cardsOf(own); c.cardLvs = c.cards.map((id) => Up.cardLv(own, id)); c.wear = (own?.equip || []).filter(Boolean); c.cardPow = c.cards.map((id) => Stage.CARD_POW[Up.cardLv(own, id)]); c.sets = {}; for (const k in Stage.SETS) if (Up.trio(own, k)) c.sets[k] = true; c.shine = Up.shine(own);
   if (c.sets.speed) c.b.leap = 1.14; if (c.sets.sp && !SOLO) c.gauge = Math.max(c.gauge, SP_NEED * 0.3);
   tower.bless(c);
   const home = tower.on ? { x: W / 2 + (c.team === 1 ? -1 : 1) * Stage.current.tower, y: H / 2 } : { x: c.team === 1 ? 105 : W - 105, y: H / 2 };
@@ -298,8 +298,8 @@ function reward() {
     const mine = (l, from) => !!l && l.slice(from).some((w) => w[0] === slots.indexOf(c)), star = !stars || paint + ko + carried + ride <= 0 ? 0   // 表彰された分。何もしていない人にはなし
       : (mine(stars.paint, 2) + mine(stars.ko, 2)) * PAY.star + (stars.more || []).filter((l) => mine(l, 3)).length * PAY.more;
     if (SOLO) {                                                // サバイバル：残った順位が高いほど多い
-      const place = Math.round((c.place === 1 ? PAY.solo.first : PAY.solo.place * (1 - (c.place - 1) / Math.ceil(SOLO / (solo.duo || 1)))) * (0.5 + SOLO / 40)), used = paint + ko > 0; paid.add(p.profile); const quest = used && !store.noPay ? note(p, c, paint, c.place === 1) : null; const coin = Math.round((paint + ko + place) * (c.b.coin || 0)), grew = used && !store.noPay ? Up.raise(p.profile, c.cast, paint + ko + place) : null; if (used && !store.noPay) { p.profile.points += paint + ko + place + coin; save(p); }
-      p.send(JSON.stringify({ type: "reward", paint, ko, win: 0, coin, grew, place: used ? place : 0, rank: c.place, quest })); tell(p); continue;
+      const place = Math.round((c.place === 1 ? PAY.solo.first : PAY.solo.place * (1 - (c.place - 1) / Math.ceil(SOLO / (solo.duo || 1)))) * (0.5 + SOLO / 40)), used = paint + ko > 0; paid.add(p.profile); const quest = used && !store.noPay ? note(p, c, paint, c.place === 1) : null; const coin = Math.round((paint + ko + place + star) * (c.b.coin || 0)), grew = used && !store.noPay ? Up.raise(p.profile, c.cast, paint + ko + place) : null; if (used && !store.noPay) { p.profile.points += paint + ko + place + star + coin; save(p); }
+      p.send(JSON.stringify({ type: "reward", paint, ko, win: 0, coin, grew, star, place: used ? place : 0, rank: c.place, quest })); tell(p); continue;
     }
     paid.add(p.profile); if (!store.noPay) p.profile.points += paint + ko + win + carried + ride + star;
     const quest = paint + ko + win + carried > 0 && !store.noPay ? note(p, c, paint, win > 0) : null;
@@ -394,22 +394,23 @@ function prizes() {
   const seen = new Set([...(paint || []).slice(2), ...(ko || []).slice(2)].map((w) => w[0])), more = [];
   const played = slots.filter((c) => (c.did.on || 0) > MATCH * 0.5), most = Math.max(0, ...slots.map((c) => c.did.down || 0));
   for (const c of played) if (most >= 3 && (c.did.down || 0) < most - 1) c.did.alive = 100 - (c.did.down || 0);
-  const list = Object.entries({ pick: 3, dango: 3, steal: 2, haul: 100, guard: 2, gate: 1, ride: 5, chain: 3, stop: 1, heal: 30, alive: 90, walk: 1500, dive: 5, hop: 8, sub: 3, down: 3 })
-    .map(([key, least]) => { const got = top(key); return got && got[0] >= least && got[1] <= 2 ? [key, ...got] : null; }).filter(Boolean);
-  const rule = ["pick", "dango", "steal", "haul", "guard", "gate", "ride"], luck = new Map(list.map((l) => [l[0], Math.random()]));
+  const list = Object.entries(SOLO ? { bell: 1, help: 1, lord: 50, gift: 1, drive: 50, box: 4, chain: 3, heal: 30, walk: 3000, dive: 5, hop: 15, sub: 3 } : { pick: 3, dango: 3, steal: 2, haul: 100, guard: 2, gate: 1, ride: 5, chain: 3, stop: 1, heal: 30, alive: 90, walk: 1500, dive: 5, hop: 8, sub: 3, down: 3 })
+    .map(([key, least]) => { const got = top(key); return got && got[0] >= least && (got[1] <= 2 || key === "bell") ? [key, ...got] : null; }).filter(Boolean);
+  const rule = ["pick", "dango", "steal", "haul", "guard", "gate", "ride", "bell", "help", "lord"], luck = new Map(list.map((l) => [l[0], Math.random()]));
   while (more.length < 6 && list.length) {
-    const worth = (l) => (rule.includes(l[0]) ? 3 : 0) + (l.slice(3).some((w) => !seen.has(w[0])) ? 2 : 0) + (l.slice(3).some((w) => slots[w[0]].player) ? 1.5 : 0) + luck.get(l[0]);
+    const worth = (l) => (l[0] === "bell" ? 9 : rule.includes(l[0]) ? 3 : 0) + (l.slice(3).some((w) => !seen.has(w[0])) ? 2 : 0) + (l.slice(3).some((w) => slots[w[0]].player) ? 1.5 : 0) + luck.get(l[0]);
     list.sort((a, b) => worth(b) - worth(a)); const l = list.shift(); more.push(l); for (const w of l.slice(3)) seen.add(w[0]);
   }
-  for (const l of more) l[1] = l[0] === "alive" ? 100 - l[1] : l[0] === "walk" || l[0] === "haul" ? Math.round(l[1] / 20) : Math.round(l[1]);   // 20 で 1m
+  for (const l of more) l[1] = l[0] === "alive" ? 100 - l[1] : l[0] === "walk" || l[0] === "haul" ? Math.round(l[1] / (SOLO ? 10 : 20)) : Math.round(l[1]);   // ふつうは 20、サバイバルは 10 で 1m
   return { paint, ko, ...(more.length ? { more } : {}) };
 }
+const resultLong = () => stars ? (stars.more ? 21 + 2.2 + stars.more.length * 0.55 + 2.6 : 21) : 16;   // 結果を見せる秒
 function finish() {
   if (state === "demo") return start(-1, true);
   if (SOLO) {                                                  // 順位。[0, 0, "solo", 1位の枠, [枠, 順位, たおした数, 名前]…]
-    const list = solo.result((c) => clients.get(c.player)?.name || ""); result = [0, 0, "solo", list[0][0], list]; solo.stop(); state = "result"; time = 0; best = stars = null; resultWait = 16; setTimeout(announce, 0); reward(); return;
+    const list = solo.result((c) => clients.get(c.player)?.name || ""); result = [0, 0, "solo", list[0][0], list]; solo.stop(); state = "result"; time = 0; best = null; stars = prizes(); resultWait = resultLong(); setTimeout(announce, 0); reward(); return;
   }
-  result = dango.on ? dango.result() : koshi.on ? koshi.result() : ratio(); dango.stop(); koshi.stop(); state = "result"; time = 0; event = null; stars = prizes(); resultWait = stars ? (stars.more ? 21 + 2.2 + stars.more.length * 0.55 + 2.6 : 21) : 16;
+  result = dango.on ? dango.result() : koshi.on ? koshi.result() : ratio(); dango.stop(); koshi.stop(); state = "result"; time = 0; event = null; stars = prizes(); resultWait = resultLong();
   // いちばんがんばった人
   const score = (c) => c.did.ko * PAY.ko + c.did.paint / PAY.paint + (c.did.dango || 0) * PAY.dango + (c.did.ride || 0) * PAY.ride, top = slots.reduce((a, c) => score(c) > score(a) ? c : a);
   setTimeout(announce, 0);
@@ -497,6 +498,7 @@ function damage(c, amount, team, who) {
     if (holds(c, 5) && !SOLO) explode({ blast: 85 * holds(c, 5), dab: 80 * holds(c, 5), power: 0.5, team: c.team, by: c, who: c, z: c.z }, c.x, c.y);
     if (team) paint(c.x, c.y, 55, team); fx.push(["splash", c.x | 0, c.y | 0, 45, team || c.team]);   // team 0＝もやもやにやられた
     fx.push(["ko", slots.indexOf(c), who ? (who.foe ? -2 - who.kind : slots.indexOf(who)) : -1, c.x | 0, c.y | 0]);
+    if (!SOLO && c.player && who && who !== c && !who.foe && !tower.on) fx.push(["foewear", slots.indexOf(c), slots.indexOf(who), (who.cards || []).map((id, n) => [id, who.cardLvs?.[n] ?? 0]), who.wear || []]);   // やられた人の画面に、たおした人の持ちものを出す
     const level = c.awake ? c.streak : 0;
     c.awake = false; c.streak = 0; c.run = 0;
     if (who && who.dead <= 0 && !who.foe) {
@@ -1349,10 +1351,11 @@ function gunner(c) {
   weapon(c, Math.abs(off) < 0.2 && d < a.range + 60 && (a.kind !== 2 || c.charge < 0.7), false);
 }
 function human(c, input) {
+  c.tilt = input.tilt;
   c.aim = input.aim; c.pitch = input.pitch; c.jump = input.jump;
   c.dive = input.dive && c.roll <= 0;
   if (input.sp) special(c);
-  if (input.take) { input.take = false; solo.swap(c); }
+  if (input.take) { const no = input.take; input.take = false; solo.swap(c, no); }
   if (input.hand) { solo.pick(c, input.hand - 1); input.hand = 0; }
   if (input.sub) { input.sub = false; toss(c, input.lob); }
   const moving = move(c, input.dx, input.dy);
@@ -1718,7 +1721,7 @@ function connect(send) {
       } else if (m.type === "input") {
         client.input = { dx: num(m.dx, -1, 1), dy: num(m.dy, -1, 1), aim: num(m.aim, -7, 7), shoot: !!m.shoot, dive: !!m.dive,
           sp: !!m.sp, jump: !!m.jump, pitch: num(m.pitch, -1.4, 1.4), weapon: Math.floor(num(m.weapon, 0, ARMS.length - 1)),
-          kit: Math.floor(num(m.kit, 0, SUBS.length - 1)), lob: num(m.lob, -1.4, 1.4), sub: !!m.sub || client.input.sub, take: !!m.take || client.input.take, hand: Math.floor(num(m.hand, 0, 9)) || client.input.hand || 0, tilt: num(m.tilt, -2, 2), seen: num(m.seen, 0, 1e12) };   // sub は、投げるまで覚えておく
+          kit: Math.floor(num(m.kit, 0, SUBS.length - 1)), lob: num(m.lob, -1.4, 1.4), sub: !!m.sub || client.input.sub, take: m.take === true || Math.floor(num(m.take, 0, 1e9)) || client.input.take, hand: Math.floor(num(m.hand, 0, 9)) || client.input.hand || 0, tilt: num(m.tilt, -2, 2), seen: num(m.seen, 0, 1e12) };   // sub は、投げるまで覚えておく
         // 試合中の持ちかえは、次に出てくるときから
         if (state !== "play" && client.slot >= 0) { slots[client.slot].weapon = chosen(client); slots[client.slot].kit = chosenSub(client); }
       }
