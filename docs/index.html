@@ -81,6 +81,7 @@
   #map { width: 210px; height: 140px; border: 3px solid var(--ink); border-radius: 8px; background: #e6e2d6; }
   #mapbox { position: absolute; right: 10px; top: 10px; } #mapkey { position: absolute; right: 5px; bottom: 9px; font: 800 13px/20px inherit; font-family: inherit; min-width: 20px; text-align: center; border-radius: 6px; background: #fff; border: 2px solid var(--ink); } body.touching #map { pointer-events: auto; } body.touching #mapkey { display: none; }
   #bigmap { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 6; padding: 8px 8px 4px; background: #1d2340e8; border-radius: 16px; color: #fff; text-align: center; } #bigmap[hidden] { display: none; } #bigmap canvas { display: block; width: min(76vw, 114vh); aspect-ratio: 3 / 2; border-radius: 10px; background: #0d1128; } #bigmap p { margin: 4px 0; font-size: 14px; }
+  #bigmap canvas { touch-action: none; } #bigmap .zoom { display: none; position: absolute; right: 16px; top: 16px; flex-direction: column; gap: 10px; } body.touching #bigmap .zoom { display: flex; } #bigmap .zoom button { width: 52px; height: 52px; border-radius: 16px; border: 3px solid var(--ink); background: #fff; color: var(--ink); font: 900 28px/1 inherit; font-family: inherit; padding: 0; } #bigmap .zoom button:disabled { opacity: .45; } #bigmap .many { position: absolute; left: 16px; top: 16px; background: #1d2340d0; border-radius: 99px; padding: 2px 12px; font-weight: 800; font-size: 15px; pointer-events: none; }
   #bigmap p span:last-child, body.touching #bigmap p span:first-child { display: none; } #bigmap .pin { display: none; position: absolute; left: 0; top: 0; width: 26px; height: 26px; margin: -13px; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px #1d2340, inset 0 0 0 2px #1d2340; pointer-events: none; } #bigmap .pin::after { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: #6fe08a; } body:not(.touching) #bigmap.solo .pin { display: block; } body.touching #bigmap { pointer-events: auto; } body.touching #bigmap p span:last-child { display: inline; } body.touching #bigmap p { padding: 9px; }
   #msg { position: absolute; top: 34%; width: 100%; text-align: center; font-size: 34px; text-shadow: 0 0 8px #fff, 0 0 8px #fff; }
   #feed { position: absolute; left: 14px; top: 14px; font-size: 13px; line-height: 1.8; }
@@ -257,7 +258,7 @@
   <div id="tower" hidden><b id="tfloor"></b> <span id="tlives"></span><div id="tgoal"></div><div class="bar"><i id="tbar" style="background:#9b5fd0"></i></div></div>
   <div id="event" hidden></div>
   <div id="mapbox"><canvas id="map" width="240" height="160"></canvas><kbd id="mapkey">E</kbd></div>
-  <div id="bigmap" hidden><canvas width="1200" height="800"></canvas><i class="pin"></i><p><span>E でとじる　・　溶けるのは Shift か C</span><span>さわるととじる</span></p></div>
+  <div id="bigmap" hidden><canvas width="1200" height="800"></canvas><i class="pin"></i><b class="many" hidden></b><div class="zoom"><button aria-label="地図を大きくする">＋</button><button aria-label="地図を小さくする">－</button></div><p><span>E でとじる　・　溶けるのは Shift か C</span><span>さわるととじる</span></p></div>
   <div id="cross"></div>
   <div id="tank" hidden><i></i></div>
   <div id="kit" hidden><div><img alt=""></div><b></b></div>
@@ -385,7 +386,7 @@
       <div><span>移動</span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></div><div><span>見回す</span><kbd>マウス</kbd></div>
       <div><span>こうげき</span><kbd>右クリック</kbd></div><div><span>サブ武器</span><kbd>左クリック</kbd></div>
       <div><span>ジャンプ</span><kbd>スペース</kbd></div><div><span>必殺技</span><kbd>Q</kbd></div>
-      <div><span>溶ける</span><kbd>Shift</kbd> <kbd>C</kbd>　自分の色の上で補給。壁も塗れば、溶けたまま登れる</div><div><span>もちもの</span><kbd>1</kbd>〜<kbd>5</kbd> かホイールで持ちかえ。いっぱいのときは <kbd>F</kbd> で取りかえ（サバイバル）</div><div><span>バッグ</span><kbd>M</kbd>　ひらいて、アタッチメントをドラッグでつける。<kbd>H</kbd> で回復（サバイバル）</div><div><span>合図</span><kbd>T</kbd> かマウスのまん中。見ている所を、なかまに知らせる（サバイバル）</div><div><span>大福カー</span><kbd>R</kbd>　乗る・おりる（サバイバル）</div><div><span>マップ</span><kbd>E</kbd>　大きく見る</div><div><span>スマホ</span>左半分をなぞって移動、右半分をなぞると向きを変えながらこうげき。ほかは右のボタン。地図・武器の枠・「バッグ」は、さわるとひらく</div></div></div>
+      <div><span>溶ける</span><kbd>Shift</kbd> <kbd>C</kbd>　どこでも溶けられる。自分の色の上なら、かくれて速く泳げて補給もできる（ほかの所では、相手に見える）。壁も塗れば、溶けたまま登れる</div><div><span>もちもの</span><kbd>1</kbd>〜<kbd>5</kbd> かホイールで持ちかえ。いっぱいのときは <kbd>F</kbd> で取りかえ（サバイバル）</div><div><span>バッグ</span><kbd>M</kbd>　ひらいて、アタッチメントをドラッグでつける。<kbd>H</kbd> で回復（サバイバル）</div><div><span>合図</span><kbd>T</kbd> かマウスのまん中。見ている所を、なかまに知らせる（サバイバル）</div><div><span>大福カー</span><kbd>R</kbd>　乗る・おりる（サバイバル）</div><div><span>マップ</span><kbd>E</kbd>　大きく見る</div><div><span>スマホ</span>左半分をなぞって移動、右半分をなぞると向きを変えながらこうげき。ほかは右のボタン。地図・武器の枠・「バッグ」は、さわるとひらく</div></div></div>
   </div></div>
   <div class="foot"><button id="go" disabled>じゅんび中…</button></div>
 </div>
@@ -464,7 +465,10 @@ function factoryFloor(g) {
 const TILE = 512, TILES = 14, TPX = 192; let held = new Map(), stains = new Map(), UW = W, UH = H;   // held＝絵の何番目に、どのタイルがあるか。stains＝タイルごとの塗り [x, y, 半径（マイナスは升の長さ）, 色]
 const slotOf = (i, j) => (j % TILES) * TILES + i % TILES, tileNo = (i, j) => j * 512 + i, inWorld = (i, j) => i >= 0 && j >= 0 && i * TILE < W && j * TILE < H;
 function onTile(i, j, clip) { const a = (i % TILES) * TPX, b = (j % TILES) * TPX; ictx.save(); ictx.setTransform(1, 0, 0, 1, 0, 0); if (clip) { ictx.beginPath(); ictx.rect(a, b, TPX, TPX); ictx.clip(); } ictx.setTransform(INK, 0, 0, INK, a - i * TILE * INK, b - j * TILE * INK); return [a, b]; }
-function blot(x, y, r, t) { ictx.fillStyle = COLOR[t]; if (r < 0) { ictx.fillRect(x, y, -r, CELL); return; } ictx.beginPath(); ictx.arc(x, y, r, 0, 7); ictx.fill(); }
+function blot(x, y, r, t) {                                      // 丸いインク。かべの向こうや、段の上・下には広がらない（game.js と同じ決まり）
+  ictx.fillStyle = COLOR[t]; if (r < 0) { ictx.fillRect(x, y, -r, CELL); return; } const q = Stage.spill(x, y, r + (Stage.solo ? 3 : 0), CELL); if (q) { ictx.save(); ictx.beginPath(); for (let j = 0; j < q.h; j++) for (let i = 0; i < q.w; i++) if (q.ok[j * q.w + i]) { let n = 1; while (i + n < q.w && q.ok[j * q.w + i + n]) n++; ictx.rect((q.i0 + i) * q.size, (q.j0 + j) * q.size, n * q.size, q.size); i += n; } ictx.clip(); }
+  ictx.beginPath(); ictx.arc(x, y, r, 0, 7); ictx.fill(); if (q) ictx.restore();
+}
 function laying(i, j) {                                          // タイルを1枚かく
   const st = Stage.current, x0 = i * TILE, y0 = j * TILE, lots = [], M = 260; for (let b = Math.floor((y0 - M) / Stage.PLOT); b <= Math.floor((y0 + TILE + M) / Stage.PLOT); b++) for (let a = Math.floor((x0 - M) / Stage.PLOT); a <= Math.floor((x0 + TILE + M) / Stage.PLOT); a++) { if (a >= 0 && b >= 0 && a * Stage.PLOT < W && b * Stage.PLOT < H) lots.push(Stage.plotNo(b * Math.round(W / Stage.PLOT) + a)); }
   const all = (k) => lots.flatMap((q) => q[4][k]), [a, b] = onTile(i, j, true); held.set(slotOf(i, j), tileNo(i, j));
@@ -596,7 +600,7 @@ function wallPlanes() {
   const at = [], uv = [], nor = [];
   list.forEach((f, i) => {
     const s = wallSpots[i], c = (u, z) => { at.push(X(f.x + f.dx * f.long * u + f.nx * f.out), f.low + (f.top - f.low) * z, Z(f.y + f.dy * f.long * u + f.ny * f.out)); uv.push((s.x + s.w * u) / wide, 1 - (s.y + s.h * (1 - z)) / wallInk.height); nor.push(f.nx, 0, f.ny); };
-    c(0, 0); c(1, 0); c(1, 1); c(0, 0); c(1, 1); c(0, 1);
+    const e = f.edge ? f.edge.map((z) => (z - f.low) / (f.top - f.low)) : [1, 1]; c(0, 0); c(1, 0); c(1, e[1]); c(0, 0); c(1, e[1]); c(0, e[0]);
   });
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(at, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
   const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: wallTex, color: "#ececec", alphaTest: 0.5, side: THREE.DoubleSide })); m.frustumCulled = false; land.add(m);
@@ -607,16 +611,31 @@ function wallGive(i) {
   const f = Stage.faceNo(i); if (!f) return null; const w = Math.min(2046, Math.ceil(f.long * wallScale)), h = Math.ceil((f.top - f.low) * wallScale);
   if (shelf.x + w + 1 > 2048) { shelf.x = 1; shelf.y += shelf.row + 2; shelf.row = 0; } if (shelf.y + h + 1 > 4096) return null;
   const s = wallSpots[i] = { x: shelf.x, y: shelf.y, w, h }; shelf.x += w + 2; shelf.row = Math.max(shelf.row, h);
-  const at = [], uv = [], c = (u, z) => { at.push(X(f.x + f.dx * f.long * u + f.nx * f.out), f.low + (f.top - f.low) * z, Z(f.y + f.dy * f.long * u + f.ny * f.out)); uv.push((s.x + w * u) / 2048, 1 - (s.y + h * (1 - z)) / 4096); }; c(0, 0); c(1, 0); c(1, 1); c(0, 0); c(1, 1); c(0, 1);
+  const at = [], uv = [], c = (u, z) => { at.push(X(f.x + f.dx * f.long * u + f.nx * f.out), f.low + (f.top - f.low) * z, Z(f.y + f.dy * f.long * u + f.ny * f.out)); uv.push((s.x + w * u) / 2048, 1 - (s.y + h * (1 - z)) / 4096); }; const e = f.edge ? f.edge.map((z) => (z - f.low) / (f.top - f.low)) : [1, 1]; c(0, 0); c(1, 0); c(1, e[1]); c(0, 0); c(1, e[1]); c(0, e[0]);
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(at, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); land.add(new THREE.Mesh(g, wallMat)); return s;
 }
 function wallSpot([i, u, v, r, t]) {                            // まるい塗りと、下へたれるすじ
   const s = wallSpots[i] || (Stage.solo ? wallGive(i) : null), f = Stage.faceNo(i); if (!s || !wallTex) return; const k = wallScale, cx = s.x + u * k, cy = s.y + s.h - v * k, rr = r * k;
   wctx.save(); wctx.beginPath(); wctx.rect(s.x, s.y, s.w, s.h); wctx.clip(); wctx.fillStyle = COLOR[t]; wctx.beginPath(); wctx.arc(cx, cy, rr, 0, 7); wctx.fill();
-  for (const [o, w, long] of [[0, 0.5, 1], [-0.62, 0.2, 0.55 + (u * 7 % 10) / 25], [0.6, 0.22, 0.35 + (v * 3 % 10) / 20]]) { const end = o ? cy + (s.y + s.h - cy) * long : s.y + s.h + 9; wctx.beginPath(); wctx.lineCap = "round"; wctx.lineWidth = Math.max(2, rr * w * 2); wctx.strokeStyle = COLOR[t]; wctx.moveTo(cx + o * rr, cy); wctx.lineTo(cx + o * rr, end); wctx.stroke(); }
+  for (const [o, w, long] of [[0, 0.5, 1], [-0.62, 0.2, 0.55 + (u * 7 % 10) / 25], [0.6, 0.22, 0.35 + (v * 3 % 10) / 20]]) {
+    const end = o ? cy + (s.y + s.h - cy) * long : s.y + s.h + 9, wide = Math.max(2, rr * w * 2); if (runs.length < 90) { runs.push({ s, x: cx + o * rr, at: cy, end, wide, t, sp: (60 + (u * 13 + v * 7 + o * 50) % 50) * k }); continue; }
+    wctx.beginPath(); wctx.lineCap = "round"; wctx.lineWidth = wide; wctx.strokeStyle = COLOR[t]; wctx.moveTo(cx + o * rr, cy); wctx.lineTo(cx + o * rr, end); wctx.stroke();
+  }
   wctx.restore(); const x0 = Math.max(s.x - 1, Math.floor(cx - rr - 1)), x1 = Math.min(s.x + s.w + 1, Math.ceil(cx + rr + 1)), y0 = Math.max(s.y - 1, Math.floor(cy - rr - 1)); if (x1 > x0) wallDirty.push([x0, y0, x1, s.y + s.h + 1]);
 }
+const runs = [];                                               // たれている途中のインク
+function running(dt) {                                         // 少しずつ下へのばす。はじめは速く、だんだんおそく
+  for (let i = runs.length - 1; i >= 0; i--) {
+    const q = runs[i], was = q.at; if (q.vol) { q.at -= q.sp * dt; q.sp = Math.max(8, q.sp * (1 - dt * 0.7)); q.gone = (q.gone || 0) + was - q.at; if (q.gone > 7) { q.gone = 0; volBall(q.x, q.y, q.at, q.r, q.t); } if (q.at <= q.end) runs.splice(i, 1); continue; }
+    q.sp = Math.max(9 * wallScale, q.sp * (1 - dt * 0.6)); q.next = (q.next ?? q.at) + q.sp * dt; if (q.next - q.at < 1 && q.next < q.end) continue; q.at = Math.min(q.end, q.next); const { s } = q;
+    wctx.save(); wctx.beginPath(); wctx.rect(s.x, s.y, s.w, s.h); wctx.clip(); wctx.beginPath(); wctx.lineCap = "round"; wctx.lineWidth = q.wide; wctx.strokeStyle = COLOR[q.t]; wctx.moveTo(q.x, was); wctx.lineTo(q.x, q.at); wctx.stroke(); wctx.restore();
+    const x0 = Math.max(s.x - 1, Math.floor(q.x - q.wide / 2 - 1)), x1 = Math.min(s.x + s.w + 1, Math.ceil(q.x + q.wide / 2 + 1)), y0 = Math.max(s.y - 1, Math.floor(was - q.wide / 2 - 1)), y1 = Math.min(s.y + s.h + 1, Math.ceil(q.at + q.wide / 2 + 1)); if (x1 > x0 && y1 > y0) wallDirty.push([x0, y0, x1, y1]); if (q.at >= q.end) runs.splice(i, 1);
+  }
+}
 function flushWalls() {
+  if (wallDirty.length > 12) {                                 // 近い四角は1つにまとめる（たれるすじは細かいので）
+    const out = []; for (const a of wallDirty) { const q = out.find((b) => (Math.max(a[2], b[2]) - Math.min(a[0], b[0])) * (Math.max(a[3], b[3]) - Math.min(a[1], b[1])) <= ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1])) * 2); if (q) { q[0] = Math.min(q[0], a[0]); q[1] = Math.min(q[1], a[1]); q[2] = Math.max(q[2], a[2]); q[3] = Math.max(q[3], a[3]); } else out.push(a); } wallDirty.splice(0, wallDirty.length, ...out);
+  }
   if (wallDirty.length > 24 && !Stage.solo) { wallTex.needsUpdate = true; wallDirty.length = 0; return; }
   for (const [l, t, rr, b] of wallDirty.splice(0, 24)) { const w = rr - l, h = b - t; if (h > 0) renderer.copyTextureToTexture(new THREE.Vector2(l, wallInk.height - b), new THREE.DataTexture(new Uint8Array(wctx.getImageData(l, t, w, h).data.buffer), w, h), wallTex); }
 }
@@ -644,6 +663,58 @@ function skirts(st, mat) {
   const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(at, 3)); geo.computeVertexNormals();
   const m = new THREE.Mesh(geo, mat.clone()); m.material.side = THREE.DoubleSide; land.add(m);
 }
+// ---------- 立体のインク ----------
+// 丸い物・屋根・飾りなど、形がいろいろな物は、空間を細かい升に分けた「立体の絵」にインクを置いて、建物の色にその場で重ねる
+const vol = { size: [1, 1, 1], cell: 12, loop: false, data: null, tex: null, used: false, cols: null, all: [], box: [] }, volU = { inkVol: { value: null }, inkFit: { value: new THREE.Vector4(1, 1, 1, 0) }, inkOff: { value: new THREE.Vector2() } };
+function volReset() {
+  const loop = !!Stage.solo, cell = loop || Stage.mega ? 16 : 12, size = loop ? [224, 224, 24] : [Math.ceil(W / cell), Math.ceil(H / cell), 32], same = vol.tex && String(size) === String(vol.size); runs.length = 0; vol.box.length = 0; vol.all = [];
+  if (same && !vol.used) return; Object.assign(vol, { size, cell, loop, used: false });
+  if (same) vol.data.fill(0); else { vol.tex?.dispose(); vol.data = new Uint8Array(size[0] * size[1] * size[2] * 4); vol.tex = new THREE.Data3DTexture(vol.data, ...size); vol.tex.format = THREE.RGBAFormat; vol.tex.minFilter = vol.tex.magFilter = THREE.LinearFilter; vol.tex.wrapS = vol.tex.wrapT = loop ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; vol.tex.unpackAlignment = 1; }
+  vol.cols = loop ? new Int32Array(size[0] * size[1]).fill(-1) : null; vol.tex.needsUpdate = true; volU.inkVol.value = vol.tex; volU.inkFit.value.set(size[0] * cell, size[1] * cell, size[2] * cell, loop ? 1 : 0); volU.inkOff.value.set(W / 2, H / 2);
+}
+const volHue = COLOR.map(() => null), volTone = (t) => { const c = COLOR[t], o = volHue[t]; if (o?.c === c) return o.v; const k = new THREE.Color(c), v = [k.r, k.g, k.b].map((n) => Math.round(n * 255)); volHue[t] = { c, v }; return v; };
+function volBall(x, y, z, r, t) {                                // (x, y, z) に、半径 r の玉のインクを置く
+  const { size: [nx, ny, nz], cell, data, loop, cols } = vol, [cr, cg, cb] = volTone(t), i0 = Math.floor((x - r) / cell - 1), i1 = Math.ceil((x + r) / cell), j0 = Math.floor((y - r) / cell - 1), j1 = Math.ceil((y + r) / cell), k0 = Math.max(0, Math.floor((z - r) / cell - 1)), k1 = Math.min(nz - 1, Math.ceil((z + r) / cell)); if (k1 < k0) return; vol.used = true;
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    if (!loop && (i < 0 || j < 0 || i >= nx || j >= ny)) continue; const a = ((i % nx) + nx) % nx, b = ((j % ny) + ny) % ny;
+    if (loop) { const no = j * 100000 + i; if (cols[b * nx + a] !== no) { cols[b * nx + a] = no; for (let k = 0; k < nz; k++) data.fill(0, ((k * ny + b) * nx + a) * 4, ((k * ny + b) * nx + a) * 4 + 4); } }   // 島が広いので、遠くの升は使いまわす
+    for (let k = k0; k <= k1; k++) { const d = Math.hypot((i + 0.5) * cell - x, (j + 0.5) * cell - y, (k + 0.5) * cell - z), v = Math.round(255 * Math.max(0, Math.min(1, 0.5 + (r - d) / cell / 1.6))), q = ((k * ny + b) * nx + a) * 4; if (v > 127 || v > data[q + 3]) { data[q] = cr * v / 255; data[q + 1] = cg * v / 255; data[q + 2] = cb * v / 255; data[q + 3] = v; } }
+  }
+  vol.box.push([i0, j0, i1, j1]);
+}
+function flushVol() {                                           // 変わった所だけを送る
+  const { size: [nx, ny, nz], data, loop } = vol, list = vol.box.splice(0, 10); if (list.length > 9) { vol.box.length = 0; vol.tex.needsUpdate = true; return; }
+  for (const [i0, j0, i1, j1] of list) {
+    if (loop && (Math.floor(i0 / nx) !== Math.floor(i1 / nx) || Math.floor(j0 / ny) !== Math.floor(j1 / ny))) { vol.box.length = 0; vol.tex.needsUpdate = true; return; }
+    const a = loop ? ((i0 % nx) + nx) % nx : Math.max(0, i0), b = loop ? ((j0 % ny) + ny) % ny : Math.max(0, j0), w = (loop ? a + i1 - i0 : Math.min(nx - 1, i1)) - a + 1, h = (loop ? b + j1 - j0 : Math.min(ny - 1, j1)) - b + 1; if (w < 1 || h < 1) continue;
+    const part = new Uint8Array(w * h * nz * 4); for (let k = 0; k < nz; k++) for (let j = 0; j < h; j++) { const q = ((k * ny + b + j) * nx + a) * 4; part.set(data.subarray(q, q + w * 4), (k * h + j) * w * 4); }
+    const bit = new THREE.Data3DTexture(part, w, h, nz); bit.format = THREE.RGBAFormat; bit.unpackAlignment = 1; renderer.copyTextureToTexture3D(new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(w - 1, h - 1, nz - 1)), new THREE.Vector3(a, b, 0), bit, vol.tex); bit.dispose();
+  }
+}
+function volBlot([x, y, z, r, t], still) {
+  if (vol.loop) vol.all.push([x, y, z, r, t]); if (vol.loop && vol.all.length > 4000) vol.all.shift(); if (!vol.loop || Math.hypot(X(x) - camera.position.x, Z(y) - camera.position.z) < 1700) volBall(x, y, z, r, t);
+  const low = Stage.ground(x, y); if (r < 15 || z - low < 20) return;
+  for (let n = 0; n < 2; n++) { const a = Math.random() * 7, u = x + Math.cos(a) * r * 0.5 * n, v = y + Math.sin(a) * r * 0.5 * n, end = Math.max(low, z - r - (30 + Math.random() * 70) * (r / 26)); if (still) { for (let q = z; q > end; q -= 9) volBall(u, v, q, 9, t); } else if (runs.length < 50) runs.push({ vol: true, x: u, y: v, at: z - r * 0.5, end, r: 9, t, sp: 26 + Math.random() * 30 }); }
+}
+let volSeen = new THREE.Vector3(1e9, 0, 0);
+function volKeep() {                                             // サバイバル：遠くへ来たら、そのあたりのインクを置きなおす
+  if (!vol.loop || Math.hypot(camera.position.x - volSeen.x, camera.position.z - volSeen.z) < 350) return; volSeen.copy(camera.position); if (!vol.all.length) return; vol.cols.fill(-1); vol.data.fill(0);
+  for (const q of vol.all) if (Math.hypot(X(q[0]) - camera.position.x, Z(q[1]) - camera.position.z) < 1700) volBall(...q); vol.box.length = 0; vol.tex.needsUpdate = true;
+}
+function inky(m) {                                              // 材質に、立体のインクを重ねる
+  if (!m || m === floorMat || m.userData.inky || m.transparent || m.alphaTest || !(m.isMeshLambertMaterial || m.isMeshBasicMaterial)) return; m.userData.inky = true; const before = Object.hasOwn(m, "onBeforeCompile") ? m.onBeforeCompile : null, key = before ? m.customProgramCacheKey() : "";
+  m.onBeforeCompile = (q, r) => {
+    before?.(q, r); Object.assign(q.uniforms, volU);
+    q.vertexShader = q.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vInk;").replace("#include <project_vertex>", "#include <project_vertex>\n{ vec4 p = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\np = instanceMatrix * p;\n#endif\nvInk = (modelMatrix * p).xyz; }");
+    q.fragmentShader = q.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vInk; uniform mediump sampler3D inkVol; uniform vec4 inkFit; uniform vec2 inkOff;").replace("#include <opaque_fragment>", `
+      { vec3 p = vec3((vInk.xz + inkOff) / inkFit.xy, vInk.y / inkFit.z);
+        bool near_ = inkFit.w > 0.5 ? distance(vInk.xz, cameraPosition.xz) < 1700.0 : all(greaterThan(p.xy, vec2(0.0))) && all(lessThan(p.xy, vec2(1.0)));
+        if (near_ && p.z > -0.01 && p.z < 1.0) { vec3 w = vInk * 0.16; vec4 k = texture(inkVol, p + vec3(sin(w.y + w.z), sin(w.y * 1.3 + w.x), 0.0) * 2.0 / inkFit.xyz); float e = clamp((k.a - 0.5) / max(fwidth(k.a), 0.02) + 0.5, 0.0, 1.0) * step(0.3, k.a); if (e > 0.0) outgoingLight = mix(outgoingLight, k.rgb / max(k.a, 0.01) * (0.74 + 0.12 * smoothstep(0.5, 0.72, k.a)), e); } }
+#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => key + "ink"; m.needsUpdate = true;
+}
+const inkyAll = (o) => o.traverse((m) => { if (m.isMesh && !m.userData.dry) for (const q of [m.material].flat()) inky(q); });
 // ---------- もち工場 ----------
 // 動くもの：きね・ベルトのもち・ゆげ・歯車。buildStage のたびに作りなおす
 const hazeTex = (() => { const cv = document.createElement("canvas"); cv.width = cv.height = 64; const g = cv.getContext("2d"), q = g.createRadialGradient(32, 32, 2, 32, 32, 31); q.addColorStop(0, "#ffffffd0"); q.addColorStop(0.45, "#ffffff70"); q.addColorStop(1, "#ffffff00"); g.fillStyle = q; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(cv); })();
@@ -1055,7 +1126,7 @@ let skyBox = null;
 let clean = null;                                              // 作ったまま、まだ塗られていないステージ（同じものを作り直さないため）
 function buildStage(n) {
   Stage.set(n);
-  const st = Stage.current; if (clean === st && cleanSoot === sooty) return; cleanSoot = sooty; clean = st;
+  volReset(); const st = Stage.current; if (clean === st && cleanSoot === sooty) return; cleanSoot = sooty; clean = st;
   if (land) { scene.remove(land); land.traverse((o) => { o.geometry?.dispose(); if (o.material && o.material !== floorMat) o.material.dispose(); }); }
   land = new THREE.Group(); scene.add(land); works = []; skyBox = null;
   scene.background.set(st.sky); scene.fog.color.set(st.sky);
@@ -1110,6 +1181,7 @@ function buildStage(n) {
     }
   }
   wallDirty.length = 0; if (Stage.solo) { wallReset(); held = new Map(); stains = new Map(); overview.draw(st); inkAll(); } else { wallPlanes(); cutInk(st); clearInk(); inkAll(); }
+  inkyAll(land);
 }
 let cleanSoot = 0, sooty = 0, nearFloor = null, nearAt = "";
 buildStage(0);
@@ -1907,14 +1979,14 @@ function connect() {
     } else if (m.type === "rooms") { rooms = m.rooms; drawRooms(); }
     else if (m.type === "no") { $("joinnote").textContent = $("hubnote").textContent = NO[m.why] || ""; if (screen === "make") go("hub", true); }
     else if (m.type === "grid") {
-      if ((Stage.solo ? m.grid.length : /[^0]/.test(m.grid)) || m.walls?.length) clean = null;
+      if ((Stage.solo ? m.grid.length : /[^0]/.test(m.grid)) || m.walls?.length || m.blots?.length) clean = null;
       const cells = floorOwner = Stage.solo ? new Stage.Big(W / CELL, H / CELL) : Uint8Array.from(m.grid, Number);
       if (Stage.solo) for (const [no, text] of m.grid) { const list = cells.tiles[no] = unrun(text), bx = no % cells.wide * 64, by = (no / cells.wide | 0) * 64; for (let i = 0; i < 4096; i++) if (list[i]) { let n = 1; while (n < 30 && (i + n) % 64 && list[i + n] === list[i]) n++; stain((bx + i % 64) * CELL, (by + (i >> 6)) * CELL, -n * CELL, list[i]); i += n - 1; } }
       else for (let i = 0; i < cells.length; i++) if (cells[i]) {
         ictx.fillStyle = COLOR[cells[i]];
         ictx.fillRect(i % (W / CELL) * CELL, (i / (W / CELL) | 0) * CELL, CELL, CELL);
       }
-      if (m.walls) wallGrid(m.walls); inkAll();
+      if (m.walls) wallGrid(m.walls); m.blots?.forEach((q) => volBlot(q, true)); inkAll();
     } else if (m.type === "reset") {
       offer = null;
       run = 0; resize(+m.mega > 1 ? m.mega : !!m.mega); setSides(m.sides || Stage.sides); pairUp(m.duo); soot(m.tower ? 3 - m.tower : 0); buildStage(m.stage); floorOwner = Stage.solo ? new Stage.Big(W / CELL, H / CELL) : new Uint8Array(W * H / CELL / CELL); packOpen && bagPanel(false); clearLoot(); look = -0.35; killer = ""; $("feed").textContent = "";
@@ -1924,8 +1996,8 @@ function connect() {
       if (m.all) clearLoot(); for (const id of m.gone) fallen.delete(id); for (const q of m.items) fallen.set(q[0], q); for (const no of m.open) boxDone.add(no);
     } else if (m.type === "paint") {
       clean = null;
-      for (const [x, y, r, t] of m.ops) { if (Stage.solo) stain(x, y, r, t); else { ictx.fillStyle = COLOR[t]; ictx.beginPath(); ictx.arc(x, y, r, 0, 7); ictx.fill(); touch(x, y, r); } ownFloor(x, y, r, t); }
-      m.walls?.forEach(wallSpot);
+      for (const [x, y, r, t] of m.ops) { if (Stage.solo) stain(x, y, r, t); else { blot(x, y, r, t); touch(x, y, r); } ownFloor(x, y, r, t); }
+      m.walls?.forEach(wallSpot); m.blots?.forEach((q) => volBlot(q));
     } else if (m.type === "me") {
       gotBag(m);
       drawShop();
@@ -2027,7 +2099,7 @@ function hearSelf(s, dt, playing) {
     if (now.dead && !was.dead) Sound.play("down"); else if (!now.dead && was.dead) Sound.play("back");
     if (!now.dead) {
       if (now.hp < was.hp - 7) Sound.play("hurt", Math.min(1, 0.5 + (was.hp - now.hp) / 60));
-      if (now.dive !== was.dive) Sound.play(now.dive ? "dive" : "rise");
+      if (!now.dive !== !was.dive) Sound.play(now.dive ? "dive" : "rise");
       if (now.z > 6 && was.z <= 6) Sound.play("jump"); if (now.z > 75 && was.z <= 75) Sound.play("boing"); if (now.z <= 2 && was.z > 6) Sound.play("land");
       if (now.sp >= 1 && was.sp < 1) Sound.play("spready"); if (now.charge >= 1 && was.charge < 1) Sound.play("full");
       if (fire && now.tea < 3) Sound.play("empty", 1, 0, 0.35);
@@ -2089,7 +2161,7 @@ function emit(pool, o, color, light = 0) {
 let floorOwner = new Uint8Array(W * H / CELL / CELL);
 const ownedBy = (k) => Stage.solo ? floorOwner.get?.(k) : floorOwner[k];
 const floorAt = (x, y) => (y / CELL | 0) * (W / CELL) + (x / CELL | 0);
-function ownFloor(x, y, r, t) { for (let cy = Math.max(0, (y - r) / CELL | 0); cy <= Math.min(H / CELL - 1, (y + r) / CELL | 0); cy++) for (let cx = Math.max(0, (x - r) / CELL | 0); cx <= Math.min(W / CELL - 1, (x + r) / CELL | 0); cx++) if (Math.hypot(cx * CELL + CELL / 2 - x, cy * CELL + CELL / 2 - y) <= r + (Stage.solo ? 3 : 0)) { const k = cy * (W / CELL) + cx; if (Stage.solo) floorOwner.set(k, t); else floorOwner[k] = t; } }
+function ownFloor(x, y, r, t) { const part = Stage.spill(x, y, r + (Stage.solo ? 3 : 0), CELL); for (let cy = Math.max(0, (y - r) / CELL | 0); cy <= Math.min(H / CELL - 1, (y + r) / CELL | 0); cy++) for (let cx = Math.max(0, (x - r) / CELL | 0); cx <= Math.min(W / CELL - 1, (x + r) / CELL | 0); cx++) if (Math.hypot(cx * CELL + CELL / 2 - x, cy * CELL + CELL / 2 - y) <= r + (Stage.solo ? 3 : 0) && (!part || part.has(cx * CELL + CELL / 2, cy * CELL + CELL / 2))) { const k = cy * (W / CELL) + cx; if (Stage.solo) floorOwner.set(k, t); else floorOwner[k] = t; } }
 const sprayAt = new THREE.Vector3(), nearby = (x, y, z) => { const d = camera.position.distanceTo(sprayAt.set(x, y, z)); return d < 500 ? 1 : d < 1000 ? 0.5 : d < 1500 ? 0.25 : 0; };
 const shadeOf = () => { const r = Math.random(); return r < 0.15 ? 0.34 : r < 0.4 ? 0.15 : r > 0.85 ? -0.14 : 0; };
 // n つぶを上と外へはね上げる。大きなかたまり少しと、細かいつぶたくさん。ときどき、同じ方へ大小がつらなって、糸を引く
@@ -2304,6 +2376,7 @@ function effect([kind, a, b, c, d, t, u, v]) {
     else { burst(X(actors[a].x), Z(actors[a].y), COLOR[actors[a].team], 12 + b * 4, 5, 230); if (joined && a === me.slot) { row.className = "mine"; Sound.play("point"); cheer(`${b}こ とどけた！`, actors[a].team); } }
     notice(row); return;
   }
+  if (kind === "gush") { spray(X(a), c + 4, Z(b), COLOR[d], 16, 120); return; }   // インクから飛び出した
   if (kind === "leap") { const o = actors[a]; if (o && joined) { if (a === me.slot) { Sound.play("dive"); flashWhite(0.25); } else if (snap.solo?.ship) heard("dive", snap.chars[a][0], snap.chars[a][1], 0.3); } return; }
   if (kind === "land" && Stage.solo) { heard("land", a, b, 1.3); landMark(X(a), c, Z(b), COLOR[teamOf(d)], d === me.slot); return; }
   if (["item", "wear", "used", "full", "crack"].includes(kind)) { if (!joined || a !== me.slot) return; bagNews(kind, b); return; }
@@ -2658,7 +2731,7 @@ function drawGear(list, time) {
     if (k === 4) b.rotation.y = -time * 9;
     if (k === 6) b.scale.set(1 + Math.sin(time * 30) * 0.05, 1 + Math.abs(Math.sin(time * 22)) * 0.16, 1);
     if (k === 7) b.rotation.z = Math.sin(time * 50) * (hp < 0.4 ? 0.05 : 0);   // われそうになると、ふるえる
-    if (k === 8) { b.rotation.y = time * 11; b.scale.setScalar(1 + Math.sin(time * 18) * 0.08); }
+    if (k === 8) { b.rotation.y = time * 11; b.scale.setScalar(1 + Math.sin(time * 18) * 0.08); for (let i = 0; i < 3; i++) { const q = Math.random() * 7, r = SUBS[8].near * (0.25 + Math.random() * 0.75), c = Math.cos(q), d = Math.sin(q); emit(drop, { x: X(x) + c * r, y: z + 12 + Math.random() * 30, z: Z(y) + d * r, vx: (-c - d * 0.5) * r * 2.2, vy: 60, vz: (-d + c * 0.5) * r * 2.2, max: 0.42, r: 2.4, fall: null }, COLOR[team], 0.25); } }   // まわりから、うずをまいて吸いこまれるしぶき
     if (k === 10) { b.position.y = Math.abs(Math.sin(time * 16)) * 7; b.rotation.x = Math.sin(time * 16) * 0.16; }
     const full = hp ?? 1; if (full < u.hp) u.hit = time + 0.14; u.hp = full; if (time < u.hit) b.scale.multiplyScalar(1.22);   // 当たると、ぷくっとする
     u.bar(full < 1, full);
@@ -2711,6 +2784,13 @@ let freeAt = 0;                                                // 固定が外�
 if (matchMedia("(pointer: coarse)").matches) document.body.classList.add("touching");   // 指で使う機械では、はじめからボタンを出す
 const byTouch = () => document.body.classList.contains("touching");   // 指で遊んでいるか
 // 大きい地図の上の、ピンをさす丸（サバイバル）。マウスが固定されている間は動いた分だけ、固定されていなければその場所へ動かす
+// 大きい地図の拡大。s＝倍率、x・y＝見えている左上の場所（0〜1）。mapAim は、見えている地図の上での、丸の場所（0〜1）
+const zoom = { s: 1, x: 0, y: 0, free: false }, zoomMost = () => Stage.solo ? 12 : 5, zoomSee = () => { const k = 1 / zoom.s; zoom.x = Math.max(0, Math.min(1 - k, zoom.x)); zoom.y = Math.max(0, Math.min(1 - k, zoom.y)); };
+const zoomTo = (x, y) => { zoom.x = x - 0.5 / zoom.s; zoom.y = y - 0.5 / zoom.s; zoomSee(); };   // (x, y) を真ん中に
+function zoomBy(times, x = 0.5, y = 0.5) {                       // (x, y) にある所を動かさずに、times 倍する
+  const wx = zoom.x + x / zoom.s, wy = zoom.y + y / zoom.s, was = zoom.s; zoom.s = Math.max(1, Math.min(zoomMost(), zoom.s * times)); if (zoom.s < 1.04) zoom.s = 1; zoom.x = wx - x / zoom.s; zoom.y = wy - y / zoom.s; zoomSee(); zoomSay(); if (zoom.s !== was) mapAt = 0;
+}
+function zoomSay() { const b = $("bigmap").querySelector(".many"), [up, down] = $("bigmap").querySelectorAll(".zoom button"); b.hidden = zoom.s === 1; b.textContent = `${zoom.s.toFixed(1).replace(".0", "")}倍`; up.disabled = zoom.s >= zoomMost(); down.disabled = zoom.s === 1; }
 const mapAim = { x: 0.5, y: 0.5 }, pinning = () => !$("bigmap").hidden && Stage.solo;
 const aimMap = (x, y) => { mapAim.x = Math.max(0, Math.min(1, x)); mapAim.y = Math.max(0, Math.min(1, y)); const c = $("bigmap").querySelector("canvas"); $("bigmap").querySelector(".pin").style.transform = `translate(${c.offsetLeft + mapAim.x * c.offsetWidth}px, ${c.offsetTop + mapAim.y * c.offsetHeight}px)`; };
 const onMap = (e) => { const b = $("bigmap").querySelector("canvas").getBoundingClientRect(); return [(e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height]; };
@@ -2734,7 +2814,7 @@ canvas.addEventListener("pointerdown", (e) => {
 addEventListener("pointermove", (e) => {
   if (e.pointerType === "mouse") {
     edge = locked() || packOpen || !fighting() ? 0 : e.clientX < 4 ? -1 : e.clientX > innerWidth - 5 ? 1 : 0;
-    if (pinning()) { if (locked()) { const b = $("bigmap").querySelector("canvas"); aimMap(mapAim.x + e.movementX / b.offsetWidth, mapAim.y + e.movementY / b.offsetHeight); } else aimMap(...onMap(e)); edge = 0; return; }   // 地図をひらいている間は、向きではなく、ピンをさす丸が動く
+    if (pinning()) { if (locked()) { const b = $("bigmap").querySelector("canvas"); const x = mapAim.x + e.movementX / b.offsetWidth, y = mapAim.y + e.movementY / b.offsetHeight; aimMap(x, y); if (zoom.s > 1) { zoom.x += (x - mapAim.x) / zoom.s; zoom.y += (y - mapAim.y) / zoom.s; zoomSee(); } } else aimMap(...onMap(e)); edge = 0; return; }   // 地図をひらいている間は、向きではなく、ピンをさす丸が動く
     if (!packOpen && !movie() && (locked() || dragging || fighting())) { yaw += e.movementX * 0.004 * slow(); tilt(-e.movementY * 0.003 * slow()); }
     return;
   }
@@ -2764,6 +2844,7 @@ addEventListener("keydown", (e) => {
 addEventListener("keyup", (e) => { keys[e.code] = false; });
 let wheelAt = 0;
 addEventListener("wheel", (e) => {                             // サバイバル：ホイールで、つぎの武器へ
+  if (!$("bigmap").hidden) { const k = Math.exp(-Math.max(-120, Math.min(120, e.deltaY * (e.deltaMode ? 33 : 1))) * 0.0026); pinning() ? zoomBy(k, mapAim.x, mapAim.y) : zoomBy(k); return; }   // 地図をひらいている間は、拡大
   const b = Stage.solo && fighting() && snap?.solo?.bags?.[me.slot]; if (!b || b.w.length < 2 || packOpen || performance.now() - wheelAt < 110 || !e.deltaY) return; wheelAt = performance.now(); const n = b.w.length; handKey = (b.h + (e.deltaY > 0 ? 1 : n - 1)) % n + 1;
 }, { passive: true });
 addEventListener("blur", () => { for (const k in keys) keys[k] = false; fire = dragging = touchDive = false; stick.clear(); });
@@ -2795,7 +2876,7 @@ const aimAt = new THREE.Vector3(); let aimHit = false, lob = 0, scoped = false, 
 // 照準の先にいる相手（敵の人・すすのおばけ・機械）。これを見ないと、弾が敵の下を通って奥の床に当たる
 function targets() {
   const list = [], mine = teamOf(me.slot);
-  snap.chars.forEach((c, i) => { const a = actors[i]; if (teamOf(i) !== mine && !c[3] && !c[4]) list.push([a.root.position, c[13] ? 30 : 15, c[13] ? 60 : 36]); });
+  snap.chars.forEach((c, i) => { const a = actors[i]; if (teamOf(i) !== mine && !c[3] && !(c[4] > 0)) list.push([a.root.position, c[13] ? 30 : 15, c[13] ? 60 : 36]); });
   for (const o of foes.values()) list.push([o.root.position, 13 * SIZE[o.kind], 26 * SIZE[o.kind]]);
   for (const q of snap.solo?.cars || []) if (q[6] !== mine) list.push([new THREE.Vector3(X(q[1]), q[3], Z(q[2])), 40, 56]);
   if (snap.solo?.lord) { const q = snap.solo.lord; list.push([new THREE.Vector3(X(q[0]), q[2], Z(q[1])), 76, 150]); }
@@ -3180,7 +3261,7 @@ function raise(p) {
     const rings = Array.from({ length: 5 }, () => { const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 6, 28).rotateX(Math.PI / 2), glow(pad ? "#ffc4dc" : "#d6f4ff")); root.add(m); return m; }), high = pad ? 190 : Math.min(330, up); root.position.set(X(x), z, Z(y)); g.add(root);
     works.push((time) => rings.forEach((m, i) => { const k = (time * 0.55 + i / 5) % 1; m.position.y = 8 + k * high; m.scale.set(30 + k * 10, 40, 30 + k * 10); m.material.opacity = 0.75 * Math.sin(k * Math.PI); }));
   }
-  still.push(land); bake(still, g); if (green.length) bake(green, g, true); p.works = works; works = before; land = ground_; land.add(g);
+  still.push(land); bake(still, g); if (green.length) bake(green, g, true); p.works = works; works = before; land = ground_; land.add(g); inkyAll(g);
 }
 function raze(p) { p.g.traverse((o) => { if (!o.isSprite) o.geometry?.dispose(); if (o.material && o.material !== floorMat) o.material.dispose(); }); land.remove(p.g); p.g = null; p.works = []; }
 // カメラの近くの区画だけを組み立てて、遠くなったらかたづける
@@ -3348,7 +3429,7 @@ const LESSONS = [
   ["box", ["宝箱", "光っている箱にさわると、武器が出る"], ["宝箱", "光っている箱にさわると、武器が出る"], (q) => !q.sky && q.c.bare, (q) => !q.sky && !q.c.bare],
   ["shoot", ["右クリック", "こうげき。通り道を、自分の色にぬれる"], ["右半分", "なぞると、向きを変えながらこうげき"], (q) => !q.sky && !q.c.bare, (q) => fire || (acts0 >= 0 && q.c[25] % 10 !== acts0)],
   ["heal", ["H", "回復アイテムを使う"], ["左下", "回復アイテムをさわると使える"], (q) => q.c[11] < q.c[18] * 0.6 && q.b.p.some((o) => o[0] >= 50), (q) => !!q.b.u],
-  ["dive", ["Shift", "自分の色の上で押しっぱなし。溶けて、エネルギーがもどる"], ["溶ける", "自分の色の上で押しっぱなし。エネルギーがもどる"], (q) => !q.sky && !q.c.bare && q.c[6] < 55, (q) => !!q.c[4]],
+  ["dive", ["Shift", "自分の色の上で押しっぱなし。溶けて、エネルギーがもどる"], ["溶ける", "自分の色の上で押しっぱなし。エネルギーがもどる"], (q) => !q.sky && !q.c.bare && q.c[6] < 55, (q) => q.c[4] > 0],
   ["bag", ["M", "バッグをひらいて、拾った物を武器や体につける"], ["バッグ", "拾った物を、武器や体につけよう"], (q) => !q.sky && q.b.p.some((o) => o[0] < 40), () => packOpen],
   ["hand", ["1〜5", "ホイールでも。武器を持ちかえる"], ["下の絵", "さわると、武器を持ちかえる"], (q) => q.b.w.length > 1, (q) => hand0 >= 0 && q.b.h !== hand0],
   ["sp", ["Q", "必殺技がたまった！"], ["SP", "必殺技がたまった！"], (q) => q.c[12] >= 1, (q) => !!q.c[13] || (lesson?.[0] === "sp" && q.c[12] < 0.9)],
@@ -3368,14 +3449,14 @@ function drawTeach(s, c, b, sky, off, dt) {
 }
 function pinMap() {                                            // 地図の上でえらんだ所に、合図のピンをさす
   if (!snap?.solo || me.slot < 0 || snap.chars[me.slot][3] || snap.chars[me.slot][28] === 2) return;
-  const x = Math.round(mapAim.x * W), y = Math.round(mapAim.y * H); if (Stage.shore(x, y) < 0) { cheer("海の上には、ピンをさせないよ", teamOf(me.slot)); return; }
+  const x = Math.round((zoom.x + mapAim.x / zoom.s) * W), y = Math.round((zoom.y + mapAim.y / zoom.s) * H); if (Stage.shore(x, y) < 0) { cheer("海の上には、ピンをさせないよ", teamOf(me.slot)); return; }
   gear({ op: "ping", x, y, k: 0 });
 }
 function sendPing() { if (!snap?.solo || me.slot < 0 || snap.chars[me.slot][3] || snap.chars[me.slot][28] === 2) return; const q = aimedAt(); if (q) gear({ op: "ping", x: Math.round(q.x), y: Math.round(q.y), z: Math.round(q.z), k: q.k, ...(q.w !== undefined ? { w: q.w } : {}) }); }
 const pingWords = (m) => m.k === 10 ? (m.slot === me.slot ? "あなたがたおれた所" : `${nameOf(m.slot)} がたおれた所`) : m.k === 2 && m.w >= 0 ? `${m.w < 100 ? Stage.arm(m.w, teamOf(me.slot)).name : Stage.itemName(m.w - 100)}がある` : PINGS[m.k][0];
 function gotPing(m) {
   if (!Stage.solo || !PINGS[m.k] || (m.k < 9 && !snap?.chars[m.who])) return; const old = pings.get(m.who); if (old) { scene.remove(old.mark); old.mark.material.map.dispose(); old.mark.material.dispose(); } const cv = document.createElement("canvas"); cv.width = 512; cv.height = 176; const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-  const mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, fog: false, sizeAttenuation: false })); mark.center.set(0.5, 0); mark.renderOrder = 7; mark.position.set(X(m.x), m.z + 12, Z(m.y)); scene.add(mark); pings.set(m.who, { ...m, mark, cv, t: m.k === 1 ? 7 : 14, far: -1 });
+  const mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, fog: false, sizeAttenuation: false })); mark.center.set(0.5, 0); mark.renderOrder = 7; mark.position.set(X(m.x), m.z + 12, Z(m.y)); scene.add(mark); pings.set(m.who, { ...m, mark, cv, t: m.k === 1 ? 7 : snap?.chars[m.who]?.[7] ? 120 : 14, far: -1 });
   if (m.k >= 9) return; Sound.play(m.k === 1 ? "event" : "point"); const row = make("div", `${nameOf(m.who)}：${pingWords(m)}`); row.className = m.who === me.slot ? "" : "mine"; notice(row);
 }
 function drawPings(on, dt) {
@@ -3444,12 +3525,12 @@ function drawBag(b) {
 }
 // 島の地図。小さい方は自分のまわりだけ（宝箱も見える）、大きい方は島ぜんぶとエリアの名前
 function soloMap(g, z, s, mine) {
-  const me_ = s.chars[mine], big_ = z > 1, k = big_ ? 240 / W : 240 / 4400, ox = big_ ? 0 : me_[0] - 120 / k, oy = big_ ? 0 : me_[1] - MAPH / 2 / k, u = big_ ? 0.6 : 1, x_ = (x) => (x - ox) * k, y_ = (y) => (y - oy) * k;
+  const me_ = s.chars[mine], big_ = z > 1, k = big_ ? 240 / W * zoom.s : 240 / 4400, ox = big_ ? zoom.x * W : me_[0] - 120 / k, oy = big_ ? zoom.y * H : me_[1] - MAPH / 2 / k, u = big_ ? 0.6 : 1, x_ = (x) => (x - ox) * k, y_ = (y) => (y - oy) * k;
   g.setTransform(z, 0, 0, z, 0, 0); g.fillStyle = Stage.current.sea; g.fillRect(0, 0, 240, MAPH);
-  if (big_) g.drawImage(overview.cv, 0, 0, 240, MAPH);
-  else {
+  if (big_) g.drawImage(overview.cv, x_(0), y_(0), W * k, H * k);
+  if (!big_ || 240 / k < 15000) {                              // 近くまで拡大したら、塗りや建物をくっきりかく
     for (let j = Math.floor(oy / TILE); j * TILE < oy + MAPH / k; j++) for (let i = Math.floor(ox / TILE); i * TILE < ox + 240 / k; i++) if (inWorld(i, j) && held.get(slotOf(i, j)) === tileNo(i, j)) g.drawImage(ink, (i % TILES) * TPX, (j % TILES) * TPX, TPX, TPX, x_(i * TILE), y_(j * TILE), TILE * k + 0.4, TILE * k + 0.4);
-    for (const p of lotsNear(X(me_[0]), Z(me_[1]), 3000)) { const h_ = p.bits.house; if (h_) { g.fillStyle = "#1d2340"; g.fillRect(x_(h_.x) - 1, y_(h_.y) - 1, h_.w * k + 2, h_.h * k + 2); g.fillStyle = "#fff3d6"; g.fillRect(x_(h_.x), y_(h_.y), h_.w * k, h_.h * k); } for (const q of p.bits.walls) { if (q[6] !== undefined) continue; if (q[5] === "tree" || q[5] === "pine") { g.fillStyle = "#3f7a4a"; g.beginPath(); g.arc(x_(q[0] + 25), y_(q[1] + 25), 62 * k, 0, 7); g.fill(); } else { g.fillStyle = q[5] === "rock" ? "#7f7b70" : q[5] === "barn" ? "#c24b3a" : "#8a5c38"; g.fillRect(x_(q[0]), y_(q[1]), q[2] * k, q[3] * k); } } g.fillStyle = Stage.current.pond; for (const [x, y, r] of p.bits.ponds) { g.beginPath(); g.arc(x_(x), y_(y), r * k, 0, 7); g.fill(); } }
+    for (const p of (big_ ? lotsNear(X(ox + 120 / k), Z(oy + MAPH / 2 / k), 150 / k + Stage.PLOT) : lotsNear(X(me_[0]), Z(me_[1]), 3000))) { const h_ = p.bits.house; if (h_) { g.fillStyle = "#1d2340"; g.fillRect(x_(h_.x) - 1, y_(h_.y) - 1, h_.w * k + 2, h_.h * k + 2); g.fillStyle = "#fff3d6"; g.fillRect(x_(h_.x), y_(h_.y), h_.w * k, h_.h * k); } for (const q of p.bits.walls) { if (q[6] !== undefined) continue; if (q[5] === "tree" || q[5] === "pine") { g.fillStyle = "#3f7a4a"; g.beginPath(); g.arc(x_(q[0] + 25), y_(q[1] + 25), 62 * k, 0, 7); g.fill(); } else { g.fillStyle = q[5] === "rock" ? "#7f7b70" : q[5] === "barn" ? "#c24b3a" : "#8a5c38"; g.fillRect(x_(q[0]), y_(q[1]), q[2] * k, q[3] * k); } } g.fillStyle = Stage.current.pond; for (const [x, y, r] of p.bits.ponds) { g.beginPath(); g.arc(x_(x), y_(y), r * k, 0, 7); g.fill(); } }
   }
   const v = s.solo; if (v) {
     const [x, y, r, nx, ny, nr] = v.z; g.save(); g.beginPath(); g.rect(0, 0, 240, MAPH); g.moveTo(x_(x) + Math.max(0.1, r * k), y_(y)); g.arc(x_(x), y_(y), Math.max(0.1, r * k), 0, 7, true); g.fillStyle = "#d6ecfcb0"; g.fill("evenodd"); g.restore();
@@ -3477,10 +3558,10 @@ function soloMap(g, z, s, mine) {
     if (me_[28] === 2) for (const [x, y, got] of v.bags?.[me.slot]?.g?.[1] || []) if (!got) spot(...edge(x, y, 6), 5 * u, "#ff9dcb");
     for (const i of matesNo()) { const pal = s.chars[i]; if (i !== mine && pal && !pal[3]) spot(...edge(pal[0], pal[1], 6), 5 * u, pal[28] === 1 ? "#ff5f6d" : "#6fe08a"); }
   }
-  if (big_) { g.font = "800 6.5px sans-serif"; g.textAlign = "center"; g.lineJoin = "round"; for (const a of Stage.current.areas) { const t = a.name, w = g.measureText(t).width / 2 + 2, x = Math.max(w, Math.min(240 - w, a.i * Stage.PLOT * k)), y = Math.max(7, a.j * Stage.PLOT * k); g.lineWidth = 2; g.strokeStyle = "#1d2340"; g.strokeText(t, x, y); g.fillStyle = "#fff"; g.fillText(t, x, y); const star = "★".repeat(a.star) + (a.mark ? ` ${a.mark.name}` : ""); g.font = "800 5px sans-serif"; g.strokeText(star, x, y + 6.5); g.fillStyle = ["", "#dfe6ea", "#ffe58a", "#ffc62e"][a.star]; g.fillText(star, x, y + 6.5); g.font = "800 6.5px sans-serif"; } }
+  if (big_) { g.font = "800 6.5px sans-serif"; g.textAlign = "center"; g.lineJoin = "round"; for (const a of Stage.current.areas) { const t = a.name, w = g.measureText(t).width / 2 + 2, ax = x_(a.i * Stage.PLOT), ay = y_(a.j * Stage.PLOT); if (ax < -5 || ay < -5 || ax > 245 || ay > MAPH + 5) { continue; } const x = Math.max(w, Math.min(240 - w, ax)), y = Math.max(7, ay); g.lineWidth = 2; g.strokeStyle = "#1d2340"; g.strokeText(t, x, y); g.fillStyle = "#fff"; g.fillText(t, x, y); const star = "★".repeat(a.star) + (a.mark ? ` ${a.mark.name}` : ""); g.font = "800 5px sans-serif"; g.strokeText(star, x, y + 6.5); g.fillStyle = ["", "#dfe6ea", "#ffe58a", "#ffc62e"][a.star]; g.fillText(star, x, y + 6.5); g.font = "800 6.5px sans-serif"; } }
   if (me_[3]) return; const x = x_(me_[0]), y = y_(me_[1]); g.fillStyle = "#ff5f6d66"; g.beginPath(); g.moveTo(x, y); g.arc(x, y, big_ ? 13 : 30, yaw - 0.5, yaw + 0.5); g.closePath(); g.fill();
   g.beginPath(); g.arc(x, y, 6 * u, 0, 7); g.fillStyle = "#ff5f6d"; g.fill(); g.lineWidth = 1.4 * u; g.strokeStyle = "#1d2340"; g.stroke();
-  if (big_) { g.font = "800 5px sans-serif"; g.textAlign = "center"; g.lineWidth = 1.6; g.strokeStyle = "#1d2340"; g.fillStyle = "#ffd3d8"; const ty = y < 12 ? y + 9 : y - 5, tx = Math.max(14, Math.min(226, x)); g.strokeText(nameOf(mine), tx, ty); g.fillText(nameOf(mine), tx, ty); }
+  if (big_) { g.font = "800 5px sans-serif"; g.textAlign = "center"; g.lineWidth = 1.6; g.strokeStyle = "#1d2340"; g.fillStyle = "#ffd3d8"; if (x < -5 || y < -5 || x > 245 || y > MAPH + 5) return; const ty = y < 12 ? y + 9 : y - 5, tx = Math.max(14, Math.min(226, x)); g.strokeText(nameOf(mine), tx, ty); g.fillText(nameOf(mine), tx, ty); }
 }
 // ---------- サバイバルのアイテム：絵 ----------
 const TIER = ["#dfe6ea", "#7cc8ff", "#c9a0ff", "#ffc62e"], tierOf = (k) => k >= 50 ? "#ffe9c9" : TIER[k % 4], artCache = new Map();
@@ -3697,9 +3778,9 @@ const heights = (() => {
 // 地図をかく。z は大きさ（1 が右上の小さい地図）
 function drawMap(g, z, s, mine) {
   if (Stage.solo) return soloMap(g, z, s, mine);
-  const k = MAP, u = z > 1 ? 0.6 : 1;
-  g.setTransform(z, 0, 0, z, 0, 0); g.clearRect(0, 0, 240, MAPH); g.drawImage(ink, 0, 0, 240, MAPH);
-  if (z > 1) g.drawImage(heights(), 0, 0, 240, MAPH);
+  const big_ = z > 1, many = big_ ? zoom.s : 1, k = MAP * many, u = big_ ? 0.6 : 1, left = big_ ? zoom.x * 240 * many : 0, top = big_ ? zoom.y * MAPH * many : 0;
+  g.setTransform(z, 0, 0, z, 0, 0); g.clearRect(0, 0, 240, MAPH); g.setTransform(z, 0, 0, z, -left * z, -top * z); g.drawImage(ink, 0, 0, 240 * many, MAPH * many);
+  if (big_) g.drawImage(heights(), 0, 0, 240 * many, MAPH * many);
   const spot = (x, y, rr, color) => { g.fillStyle = color; g.beginPath(); g.arc(x * k, y * k, rr * k, 0, 7); g.fill(); };
   for (const [x, y, rr] of Stage.current.ponds) spot(x, y, rr, Stage.current.pond);
   for (const [x, y] of Stage.current.pads) spot(x, y, Stage.PAD, "#ff7aa8");
@@ -3726,12 +3807,29 @@ function drawMap(g, z, s, mine) {
   if (z > 1) s.chars.forEach((o, i) => {                         // 名前は、点にかくれないように最後に書く
     if (o[3] || teamOf(i) !== teamOf(mine)) return;
     g.font = "800 5px sans-serif"; g.textAlign = "center"; g.lineWidth = 1.6; g.lineJoin = "round"; g.strokeStyle = "#1d2340"; g.fillStyle = i === mine ? "#ffd3d8" : "#fff";
-    const x = Math.max(14, Math.min(226, o[0] * k)), y = o[1] * k < 12 ? o[1] * k + 9 : o[1] * k - 5; g.strokeText(nameOf(i), x, y); g.fillText(nameOf(i), x, y);
+    if (o[0] * k < left - 5 || o[0] * k > left + 245 || o[1] * k < top - 5 || o[1] * k > top + MAPH + 5) return; const x = Math.max(left + 14, Math.min(left + 226, o[0] * k)), y = o[1] * k < top + 12 ? o[1] * k + 9 : o[1] * k - 5; g.strokeText(nameOf(i), x, y); g.fillText(nameOf(i), x, y);
   });
 }
-const bigMap = (on) => { if (on === !$("bigmap").hidden) return; $("bigmap").hidden = !on; $("bigmap").classList.toggle("solo", !!Stage.solo); if (on) { const [a, b] = $("bigmap").querySelectorAll("p span"); a.textContent = Stage.solo ? "左クリックでピンをさす　・　E でとじる" : "E でとじる　・　溶けるのは Shift か C"; b.textContent = Stage.solo ? "地図をさわるとピン　・　ここでとじる" : "さわるととじる"; const c = snap?.chars[me.slot]; if (c) aimMap(c[0] / W, c[1] / H); } mapAt = 0; Sound.play("click"); };
+const bigMap = (on) => { if (on === !$("bigmap").hidden) return; $("bigmap").hidden = !on; $("bigmap").classList.toggle("solo", !!Stage.solo); if (on) { const [a, b] = $("bigmap").querySelectorAll("p span"); a.textContent = Stage.solo ? "ホイールで拡大　・　左クリックでピンをさす　・　E でとじる" : "ホイールで拡大　・　E でとじる　・　溶けるのは Shift か C"; b.textContent = Stage.solo ? "指2本で拡大　・　さわるとピン　・　ここでとじる" : "指2本で拡大　・　さわるととじる"; zoom.s = Math.min(zoom.s, zoomMost()); zoom.free = false; mapFingers.clear(); const c = snap?.chars[me.slot]; if (c) { zoomTo(c[0] / W, c[1] / H); aimMap((c[0] / W - zoom.x) * zoom.s, (c[1] / H - zoom.y) * zoom.s); } zoomSay(); } mapAt = 0; Sound.play("click"); };
 addEventListener("keydown", (e) => { if (e.code === "KeyE" && !e.repeat && fighting()) bigMap($("bigmap").hidden); });
-$("map").addEventListener("pointerdown", (e) => { e.stopPropagation(); if (fighting()) bigMap(true); }); $("bigmap").addEventListener("pointerdown", (e) => { e.stopPropagation(); if (pinning() && e.target.tagName === "CANVAS") { aimMap(...onMap(e)); pinMap(); } else bigMap(false); });
+$("map").addEventListener("pointerdown", (e) => { e.stopPropagation(); if (fighting()) bigMap(true); }); 
+const mapFingers = new Map(); let mapMoved = false;               // 指でさわっている所。1本＝動かす、2本＝拡大、動かさずにはなす＝ピン（とじる）
+$("bigmap").addEventListener("pointerdown", (e) => {
+  e.stopPropagation(); if (e.target.closest(".zoom")) { const b = e.target.closest("button"); if (b) { Sound.play("click"); zoomBy(b === b.parentNode.firstElementChild ? 1.6 : 1 / 1.6); } return; }
+  if (e.target.tagName !== "CANVAS") { bigMap(false); return; } if (!mapFingers.size) mapMoved = false; mapFingers.set(e.pointerId, onMap(e)); if (mapFingers.size > 1) mapMoved = true;
+});
+addEventListener("pointermove", (e) => {
+  const was = mapFingers.get(e.pointerId); if (!was) return; const now = onMap(e), b = bigCtx.canvas; if (!mapMoved && Math.hypot((now[0] - was[0]) * b.offsetWidth, (now[1] - was[1]) * b.offsetHeight) < 9) return; mapMoved = true; zoom.free = true;
+  if (mapFingers.size === 2) { const other = [...mapFingers].find(([id]) => id !== e.pointerId)[1], far = (p) => Math.hypot((p[0] - other[0]) * b.offsetWidth, (p[1] - other[1]) * b.offsetHeight); zoomBy(far(now) / Math.max(20, far(was)), (now[0] + other[0]) / 2, (now[1] + other[1]) / 2); zoom.x -= (now[0] - was[0]) / 2 / zoom.s; zoom.y -= (now[1] - was[1]) / 2 / zoom.s; }
+  else { zoom.x -= (now[0] - was[0]) / zoom.s; zoom.y -= (now[1] - was[1]) / zoom.s; } zoomSee(); mapFingers.set(e.pointerId, now); mapAt = 0;
+});
+addEventListener("pointerup", (e) => { const at = mapFingers.get(e.pointerId); if (!at) return; mapFingers.delete(e.pointerId); if (mapMoved || $("bigmap").hidden) return; if (pinning()) { aimMap(...at); pinMap(); } else bigMap(false); });
+addEventListener("pointercancel", (e) => mapFingers.delete(e.pointerId));
+addEventListener("keydown", (e) => { if ($("bigmap").hidden) return; const k = ["Equal", "Semicolon", "NumpadAdd"].includes(e.code) ? 1.35 : ["Minus", "NumpadSubtract"].includes(e.code) ? 1 / 1.35 : 0; if (k) pinning() ? zoomBy(k, mapAim.x, mapAim.y) : zoomBy(k); });
+function mapSlide(dt, c) {                                     // 拡大しているとき：ふつうの対戦は自分を追いかけ、サバイバルは丸をはしへやると動く
+  if (zoom.s === 1) return; if (!Stage.solo) { if (!zoom.free && c) zoomTo(c[0] / W, c[1] / H); return; } if (document.body.classList.contains("touching")) return;
+  const push = (v) => v < 0.05 ? -1 : v > 0.95 ? 1 : 0; zoom.x += push(mapAim.x) * dt * 0.7 / zoom.s; zoom.y += push(mapAim.y) * dt * 0.7 / zoom.s; zoomSee();
+}
 let last = performance.now(), slowness = 16;
 // 重いパソコンやスマホでは、画面の細かさを少しずつ下げてなめらかさを守る
 function lighten(ms) {
@@ -3790,7 +3888,7 @@ function frame(now) {
     else e.update(e, dt);
   }
   moveSpray(dt);
-  if (dirty.length) flushInk(); if (wallDirty.length && wallTex) flushWalls();
+  if (runs.length) running(dt); volKeep(); if (vol.box.length) flushVol(); if (dirty.length) flushInk(); if (wallDirty.length && wallTex) flushWalls();
   turnTable(dt);
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
@@ -3980,7 +4078,7 @@ function apply(dt, time) {
     a.big.visible = rolling === 1; if (rolling === 1) { a.big.rotation.set(0, -face, 0); a.big.rotateZ(-time * 14); }
     a.spin.scale.set(dive ? 1.25 : 1, dive ? 0.18 : 1 + (moving ? Math.sin(time * 14 + i) * 0.08 : 0), dive ? 1.25 : 1);
     a.spin.position.y = dive ? 3 : 18;
-    a.spin.visible = a.spin.visible && !(dive && i !== me.slot && Math.floor(time * 3) % 3);
+    a.spin.visible = a.spin.visible && !(dive > 0 && i !== me.slot && Math.floor(time * 3) % 3);
     if (a.armed !== wp) { a.armed = wp; a.held = heldGun(wp, a.team); a.gun.clear(); a.gun.add(a.held.root); a.swap = 0; a.act = 99; }
     leftHand(a, c[19] || 0, !dive && !rolling, s.event?.[0] === "rain" || c[20] >= SUBS[c[19] || 0].cost, dt, time + i);
     a.gun.visible = !dive && !rolling && !c.bare; if (c.bare) a.left.root.visible = false; {                          // 武器の動き
@@ -4006,6 +4104,7 @@ function apply(dt, time) {
       a.spin.quaternion.setFromUnitVectors(SKY, wallWay.set(nx, 0, nz)); a.spin.position.set(-nx * 9, 16, -nz * 9); a.spin.scale.set(1.3, 0.2, 1.15);
       if (Math.abs(z - a.z) > 1 && Math.random() < dt * 26) spray(X(a.x) - nx * 8, a.z + 10, Z(a.y) - nz * 8, COLOR[a.team], 2, 55, nx * 60, nz * 60);
     } else a.spin.position.x = a.spin.position.z = 0;
+    if (!dive && a.wasIn > 0) a.wetT = 0.7; a.wasIn = dive; if ((a.wetT -= dt) > 0 && !dead && Math.random() < dt * 20 * a.wetT) spray(X(a.x) + (Math.random() - 0.5) * 18, a.z + 8 + Math.random() * 24, Z(a.y) + (Math.random() - 0.5) * 18, COLOR[a.team], 1, 12);   // インクから出たばかりの体から、しずくがたれる
     if (dive === 1 && moving && !dead && (i === me.slot || Math.floor(time * 3) % 3 === 0) && Math.random() < dt * 22) spray(X(a.x), a.z + 3, Z(a.y), COLOR[a.team], 2, 75);   // 溶けて泳ぐ
     if (rolling && !dead && Math.random() < dt * 40) spray(X(a.x) + (Math.random() - 0.5) * 50, a.z + 6, Z(a.y) + (Math.random() - 0.5) * 50, COLOR[a.team], 4, 130);
     if (rollerOn && moving && !dead) for (let many = dt * ARMS[wp].touch * 3; many > Math.random(); many--) {   // ころがすと、前と両わきへしぶきがはねる
@@ -4015,7 +4114,7 @@ function apply(dt, time) {
     if (rollerOn && moving && !dead && Math.random() < dt * 55) { const w = ARMS[wp].touch, q = (Math.random() - 0.5) * w * 1.7; spray(X(a.x + Math.cos(face) * 24 - Math.sin(face) * q), a.z + 6, Z(a.y + Math.sin(face) * 24 + Math.cos(face) * q), COLOR[a.team], 2, 90, Math.cos(face) * 60, Math.sin(face) * 60); }
     a.ring.visible = i === me.slot || safe;
     if (c[12] >= 1 && !dead && !dive && !rolling && s.state === "play") haze(a, dt, i === me.slot);   // 溶けている間は出さない（かくれている場所がばれるので）
-    a.aura.visible = streak >= KOS && !(dive && i !== me.slot);    // 溶けてかくれている間は光らない
+    a.aura.visible = streak >= KOS && !(dive > 0 && i !== me.slot);    // 溶けてかくれている間は光らない
     if (a.aura.visible) {
       for (const m of a.aura.children) m.material.opacity = (m.userData.full ??= m.material.opacity) * (i === me.slot ? 0.35 : 1);   // 自分の光は、前が見えるようにうすく
       a.aura.scale.setScalar((rolling ? 1.5 : 1) * Math.min(1.6, 1 + (streak - KOS) * 0.08) * (1 + Math.sin(time * 7 + i) * 0.07));
@@ -4029,7 +4128,7 @@ function apply(dt, time) {
     // HPバー・体の汚れ・当たった瞬間のふくらみ。溶けてかくれている敵のバーは出さない
     const health = Math.max(0, Math.min(1, hp / c[18])), foeOf = me.slot >= 0 && teamOf(i) !== teamOf(me.slot);
     if ((a.peekT = (a.peekT || Math.random() * 0.12) - dt) <= 0) { a.peekT = 0.12; a.behind = playing && foeOf && !dead && hiddenBy(a.x, a.y, a.z + 30); }
-    const hidden = (dive && i !== me.slot && (me.slot < 0 || foeOf)) || (foeOf && a.behind);
+    const hidden = (dive > 0 && i !== me.slot && (me.slot < 0 || foeOf)) || (foeOf && a.behind);
     if (!dead && hp < a.hp - 7) { a.hit = 0.16; if (i === me.slot) hurt = 0.55; }
     a.hp = dead ? c[18] : hp; a.hit -= dt;
     if (a.hit > 0) a.spin.scale.multiplyScalar(1.18);
@@ -4037,7 +4136,7 @@ function apply(dt, time) {
     a.bar(!dead && !a.ghost && !hidden && (health < 0.99 || (i !== me.slot && away < 450)), health);   // 遠くの無傷の人と、無傷の自分には出さない
     a.stains.forEach((m, n) => { m.visible = (1 - health) * 7 >= n + 1; });
     a.sayT -= dt; a.speech.visible = a.sayT > 0;
-    a.tag.visible = i === me.slot ? !playing : !dive && !(foeOf && a.behind);
+    a.tag.visible = i === me.slot ? !playing : !(dive > 0) && !(foeOf && a.behind);
     a.tag.userData.set(s.state === "demo" ? cpuName(i) : i === me.slot ? "▼あなた" : c[28] === 1 ? (isMate(i) ? "助けて！" : "ダウン") : nameOf(i), c[28] === 1 ? "#ff5f6d" : COLOR[a.team]);
   });
 
@@ -4159,10 +4258,10 @@ function apply(dt, time) {
   $("tea").style.width = c[6] + "%";
   // エネルギーが半分を切ったら照準のそばに残りを出し、1発分もなければ大きく知らせる
   const gun = Stage.arm(c[8], teamOf(mine)), need = gun.kind === 2 ? 6 : gun.cost, out = dried = c[20] < need || (dried && c[20] < need + 10), ink_ = !c[3] && !c[13] && ev?.[0] !== "rain";
-  $("tank").hidden = !ink_ || (c[6] >= 50 && !(c[4] && c[6] < 98)); $("tank").className = out ? "out" : c[6] < 50 ? "low" : ""; $("tank").firstChild.style.height = c[6] + "%";
+  $("tank").hidden = !ink_ || (c[6] >= 50 && !(c[4] > 0 && c[6] < 98)); $("tank").className = out ? "out" : c[6] < 50 ? "low" : ""; $("tank").firstChild.style.height = c[6] + "%";
   $("tea").style.background = out ? "#ff3348" : c[6] < 50 ? "#ffb02e" : "#5cbf4a";
   $("dry").hidden = !ink_ || !out;
-  $("dry").lastChild.textContent = c[4] ? "補給中…" : `自分の色の上で ${document.body.classList.contains("touching") ? "「溶ける」ボタン" : "Shift を押しっぱなし"}で補給`;
+  $("dry").lastChild.textContent = c[4] > 0 ? "補給中…" : `自分の色の上で ${document.body.classList.contains("touching") ? "「溶ける」ボタン" : "Shift を押しっぱなし"}で補給`;
   $("sp").style.width = c[12] * 100 + "%";
   const team = kindOf(teamOf(mine));
   $("spl").textContent = c[12] >= 1 ? `Q で「${SPS[team]}」！` : Stage.solo && !c.bare && snap.solo?.bags?.[me.slot] && !snap.solo.bags[me.slot].b[1] ? "SP：バッジをつけるとたまる" : `SP ${Math.floor(c[12] * 100)}%`; $("spl").className = c[12] >= 1 ? "ok" : "";
@@ -4176,7 +4275,8 @@ function apply(dt, time) {
 
   if (Stage.solo) drawSolo(s, dt, time, mine, a);
 
-  if (time - mapAt < 0.1) return;                              // 地図は1秒に10回で足りる
+  const wide_ = !$("bigmap").hidden; if (wide_) mapSlide(dt, s.chars[mine]);
+  if (time - mapAt < (wide_ && zoom.s > 1 ? 0.05 : 0.1)) return;                              // 地図は1秒に10回で足りる
   mapAt = time;
   drawMap(mapCtx, 1, s, mine);
   if (!$("bigmap").hidden) drawMap(bigCtx, bigCtx.canvas.width / 240, s, mine);

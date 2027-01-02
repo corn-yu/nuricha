@@ -402,7 +402,7 @@ const build = (kind) => {
     { name: "とびうつり玉", price: 2500, about: "遠くまで飛ぶ。落ちた場所に、一瞬で移動する", cost: 60, life: 0, max: 1, near: 0, ball: { v: 1061, g: 1125 } },
     { name: "はじけるコーン", price: 1500, about: "置くとポンポンはじけて、まわりにポップコーンをまきちらす。広く塗れる", cost: 45, life: 1.8, max: 2, near: 90, hp: 60 },
     { name: "せんべいバリア", price: 2000, about: "大きなせんべいの壁を立てて、敵の弾をふせぐ。味方の弾は通る。撃たれ続けるとわれる", cost: 50, life: 8, max: 1, near: 44, hp: 260 },
-    { name: "すいこみもち", price: 2500, about: "近くの敵を引きよせてから、小さく爆発する", cost: 60, life: 1.7, max: 1, near: 100, hp: 50 },
+    { name: "すいこみもち", price: 2500, about: "広いはんいの敵を、逃げられない強さで引きよせてから、小さく爆発する", cost: 60, life: 1.7, max: 1, near: 500, hp: 50 },
     { name: "ぴゅんぴゅんソーダ", price: 1200, about: "ソーダの水たまりを作る。ふんだ味方と自分は、しばらく足が速くなる", cost: 45, life: 10, max: 1, near: 55, hp: 40 },
     { name: "おいかけひよこ", price: 2000, about: "もちのひよこが、床を塗りながら近くの敵を追いかけて爆発する", cost: 50, life: 4.5, max: 2, near: 26, hp: 30 },
     { name: "ぴょんぴょん台", price: 2000, about: "置いた台に自分やなかまがのると、高くとび上がる。高い所へ行ける", cost: 45, life: 14, max: 1, near: 30, hp: 70 },
@@ -448,6 +448,7 @@ const build = (kind) => {
   ];
   const itemOf = (id) => id >= 50 ? USES[id - 50] : EXTRAS[id >> 2], itemName = (id) => id >= 50 ? USES[id - 50].name : EXTRAS[id >> 2].name + (id % 4 === 3 ? " 最強" : " Lv" + (id % 4 + 1));
   const fits = (id, weapon, team) => id < 24 && EXTRAS[id >> 2].fit(Stage.arm(weapon, team));
+  const ROUND = ["leg", "tank", "tree", "pine", "corn", "silo", "windmill", "dome", "rocket", "stack", "lantern"];   // 見た目が丸い物
   const SLICK = ["wall", "leg", "tank", "tree", "pine", "corn", "silo", "windmill", "clock", "crane", "pylon", "torii", "yagura", "dome", "rocket", "rock", "brick", "turret", "stack", "gatepost", "lantern"];
   class Big { constructor(cols, rows, none = 0) { Object.assign(this, { cols, none, wide: Math.ceil(cols / 64), tiles: [] }); } tile(k) { return ((k / this.cols | 0) >> 6) * this.wide + (k % this.cols >> 6); } get(k) { const t = this.tiles[this.tile(k)]; return t ? t[((k / this.cols | 0) & 63) << 6 | k % this.cols & 63] : this.none; } set(k, v) { (this.tiles[this.tile(k)] ||= new Uint8Array(4096).fill(this.none))[((k / this.cols | 0) & 63) << 6 | k % this.cols & 63] = v; } clear() { this.tiles = []; } }   // 広い島の升目。64×64 ずつに分けて、使った所だけ覚える
   // 今日のお題。毎日、日本の0時に変わって、みんな同じ3つ。k＝数えるもの（upgrades.js の tally）
@@ -512,6 +513,42 @@ const build = (kind) => {
           const cols = Math.ceil(long / 16), rows = Math.ceil((top - low) / 16); list.push({ id: list.length, x: ax, y: ay, dx, dy, nx, ny, long, low, top, cols, rows, at: take(cols * rows), out, way: nx ? (nx > 0 ? 0 : 2) : ny > 0 ? 1 : 3 });
         }
     },
+    // 坂の横の面（三角）。edge＝面の両はしの、上の高さ
+    sideMaker: (list, take) => ([x, y, w, h, , , way]) => {
+      for (const [ax, ay, dx, dy, long] of way % 2 ? [[x + w, y, 0, 1, h], [x, y + h, 0, -1, h]] : [[x + w, y + h, -1, 0, w], [x, y, 1, 0, w]]) {
+        const nx = dy, ny = -dx, up = (k) => Stage.ground(ax + dx * k - nx, ay + dy * k - ny); let low = Infinity, tall = 0; for (let k = 0; k <= 1; k += 0.1) { const q = Stage.ground(ax + dx * long * k + nx * 16, ay + dy * long * k + ny * 16); low = Math.min(low, q); tall = Math.max(tall, up(1 + (long - 2) * k) - q); }
+        const edge = [up(1), up(long - 1)], top = Math.max(...edge); if (tall < 24) continue;
+        const cols = Math.ceil(long / 16), rows = Math.ceil((top - low) / 16); list.push({ id: list.length, x: ax, y: ay, dx, dy, nx, ny, long, low, top, edge, cols, rows, at: take(cols * rows), out: 3.4, way: nx ? (nx > 0 ? 0 : 2) : ny > 0 ? 1 : 3 });
+      }
+    },
+    // (x, y, z) の近く（30 まで）にある建物や丸い台の、表面の点。丸い物（タンク・木・塔など）は、軸の方へ寄せる。なければ null
+    skin(x, y, z) {
+      let best = null, far = 30;
+      for (const w of wallsAt(x, y, 30)) {
+        const top = Stage.wallTop(w); if (z > top + 30 || (w[6] > 40 && z < w[6] - 30)) continue;
+        const a = Math.max(w[0], Math.min(w[0] + w[2], x)), b = Math.max(w[1], Math.min(w[1] + w[3], y)), d = Math.hypot(x - a, y - b); if (d > far) continue; far = d;
+        if (!ROUND.includes(w[5])) { best = [a, b, Math.min(z, top)]; continue; }
+        const cx = w[0] + w[2] / 2, cy = w[1] + w[3] / 2, r = Math.min(w[2], w[3]) * 0.46, q = Math.hypot(a - cx, b - cy) || 1, k = Math.min(1, r / q); best = [cx + (a - cx) * k, cy + (b - cy) * k, Math.min(z, top)];
+      }
+      if (!solo) for (const { c } of Stage.current.plats) if (c && z < c[3]) { const q = Math.hypot(x - c[0], y - c[1]) || 1, d = Math.abs(q - c[2]); if (d < far) { far = d; best = [c[0] + (x - c[0]) / q * (c[2] + 1), c[1] + (y - c[1]) / q * (c[2] + 1), z]; } }
+      return best;
+    },
+    roofAt: (x, y) => { let top = null; for (const w of wallsAt(x, y, 0)) if (inRect(w, x, y)) top = Math.max(top ?? -1, Stage.wallTop(w)); return top; },   // (x, y) にある建物の、上の高さ
+    edgeTop: (f, u) => f.edge ? f.edge[0] + (f.edge[1] - f.edge[0]) * Math.max(0, Math.min(1, u / f.long)) : f.top,   // 面の、その場所の上の高さ
+    // 床のインクが広がる所：(x, y) から、同じ高さの床つづきで行ける升だけ。かべの向こうや、段の上・下には広がらない。じゃまな物が近くになければ null（丸ごと塗ってよい）
+    spill(x, y, r, size) {
+      const st = Stage.current, lot = solo ? plotIn(st, x, y)[4] : st, touch = (q) => q.c ? Math.hypot(x - q.c[0], y - q.c[1]) < q.c[2] + r : inRect(q, x, y, r);
+      const walls = wallsAt(x, y, r).filter((w) => near(w, x, y, r) && !(w[6] > 40) && !st.homes.includes(w)), homes = st.homes.filter((w) => w && near(w, x, y, r)), steps = [...lot.plats.length ? lot.plats : [], ...lot.ramps].filter(touch); if (!walls.length && !homes.length && !steps.length) return null;
+      const level = (a, b) => { for (const w of homes) if (inRect(w, a, b)) return 9999; for (const w of walls) if (inRect(w, a, b)) return NaN; return steps.length ? step(st, a, b) : 0; };
+      let base = level(x, y); if (Number.isNaN(base)) for (const [i, j] of RING) { base = level(x + i * 7, y + j * 7); if (!Number.isNaN(base)) break; } if (Number.isNaN(base)) return null;   // かべの上で はじけたときは、まわりへこぼれる
+      const i0 = Math.floor((x - r) / size), j0 = Math.floor((y - r) / size), w = Math.floor((x + r) / size) - i0 + 1, h = Math.floor((y + r) / size) - j0 + 1, ok = new Uint8Array(w * h), high = new Float32Array(w * h), edge = [];
+      for (let k = 0; k < high.length; k++) high[k] = level((i0 + k % w + 0.5) * size, (j0 + (k / w | 0) + 0.5) * size);
+      const ci = Math.floor(x / size) - i0, cj = Math.floor(y / size) - j0; for (let j = cj - 1; j <= cj + 1; j++) for (let i = ci - 1; i <= ci + 1; i++) { const k = j * w + i; if (i >= 0 && j >= 0 && i < w && j < h && Math.abs(high[k] - base) <= 16) { ok[k] = 1; edge.push(k); } }
+      while (edge.length) { const k = edge.pop(), i = k % w, j = k / w | 0; for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) { const q = b * w + a; if (a >= 0 && b >= 0 && a < w && b < h && !ok[q] && Math.abs(high[q] - high[k]) <= 16) { ok[q] = 1; edge.push(q); } } }
+      // ふちの升（半分だけ同じ高さの床）も塗る。塗り残しの線を作らないため。ここから先へは広がらない
+      const rim = [], m = size * 0.45; for (let k = 0; k < ok.length; k++) { if (ok[k]) continue; const i = k % w, j = k / w | 0, side = [i ? k - 1 : -1, i < w - 1 ? k + 1 : -1, j ? k - w : -1, j < h - 1 ? k + w : -1].find((q) => q >= 0 && ok[q]); if (side === undefined) continue; const cx = (i0 + i + 0.5) * size, cy = (j0 + j + 0.5) * size; if ([[m, 0], [-m, 0], [0, m], [0, -m]].some(([u, v]) => Math.abs(level(cx + u, cy + v) - high[side]) <= 16)) rim.push(k); } for (const k of rim) ok[k] = 1;
+      return { i0, j0, w, h, ok, size, has: (a, b) => { const i = Math.floor(a / size) - i0, j = Math.floor(b / size) - j0; return i >= 0 && j >= 0 && i < w && j < h && !!ok[j * w + i]; } };
+    },
     // 塗って登れる面の一覧。1つの面は、左はしの点(x, y)・横の向き(dx, dy)・外の向き(nx, ny)・長さ・下と上の高さ。升は 16 ごと、at はその面の最初の升の番号
     // 相手の陣地の台・工場の外かべ・丸いタンクなど（SLICK）は登れない
     faces() {
@@ -520,6 +557,7 @@ const build = (kind) => {
       const add = Stage.faceMaker(list, (n) => { const was = at; at += n; return was; });
       for (const w of st.walls) if (!st.homes.includes(w) && !SLICK.includes(w[5])) add(w[0], w[1], w[2], w[3], Stage.wallTop(w), 3.4);
       for (const q of st.plats) if (!q.c) add(q[0], q[1], q[2], q[3], q[4] + Stage.ground(q[0] + 1, q[1] + 1) - step(st, q[0] + 1, q[1] + 1), 7.6);
+      const side = Stage.sideMaker(list, (n) => { const was = at; at += n; return was; }); for (const q of st.ramps) side(q);
       list.cells = at; return st.faceList = list;
     },
     // 面が多いステージでもおそくならないように、128 ごとの升に、近く（50 まで）の面だけを覚えておく
@@ -541,7 +579,7 @@ const build = (kind) => {
       let best = null, near_ = far;
       for (const f of Stage.facesNear(x, y)) {
         const px = x - f.x, py = y - f.y, d = px * f.nx + py * f.ny; if (d < -20 || d > near_ || z > f.top + 4 || z < f.low - 20) continue;
-        const u = px * f.dx + py * f.dy; if (u < -3 || u > f.long + 3) continue;
+        const u = px * f.dx + py * f.dy; if (u < -3 || u > f.long + 3 || (f.edge && z > Stage.edgeTop(f, u) + 4)) continue;
         if (Math.abs(d) <= near_) { near_ = Math.abs(d); best = f; }
       }
       return best;
