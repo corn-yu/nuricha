@@ -191,13 +191,15 @@ function tread(c, x, y, r) {
   if (c.z - ground(x, y) < 9) return false; const top = support(x, y, c.z + 10, 2); if (Math.abs(top - c.z) > 24 || top - ground(x, y) < 9) return false;
   blotAt(x, y, top, r * (c.b?.paint || 1), c.team, SOLO ? 4 : -1); return true;
 }
+// かべをけって、うしろの上へとぶ。hop の間は、かべに向かって進んでいても勢いがのこる
+function kick(c, nx, ny) { c.hop = 0.35; c.vz = 290; c.vx = nx * 210; c.vy = ny * 210; c.onFloor = false; c.hopAt = tick; add(c, "hop", 1); }
 // 面の表にない物（木・タンク・とう・建物の中の壁など）も、塗った所なら登れる。相手の陣地の台だけは登れない
 function cling(c, dx, dy, len, was) {
   const s = len > 0.01 || was ? Stage.solid(c.x, c.y, c.z + 6, 24) : null; if (!s || (s[5] && s[5] === Stage.current.homes?.[3 - c.team])) return false;
   const [a, b, nx, ny, top] = s, into = len > 0.01 ? -(dx * nx + dy * ny) / len : 0, side = len > 0.01 ? (dy * nx - dx * ny) / len : 0;
   if (into < (was ? -0.4 : 0.35) || (soakAt(a, b, Math.min(top, c.z + 6)) !== c.team && soakAt(a, b, Math.min(top, c.z + 16)) !== c.team)) return false;
   c.climb = { way: Math.abs(nx) > Math.abs(ny) ? (nx > 0 ? 0 : 2) : ny > 0 ? 1 : 3 }; c.vx = c.vy = c.vz = 0; c.onFloor = false;
-  if (c.jump) { c.jump = false; c.climb = null; c.hop = 0.35; c.vz = 260; c.vx = nx * 200; c.vy = ny * 200; return false; }
+  if (c.jump) { c.jump = false; c.climb = null; kick(c, nx, ny); return false; }
   const sp = 210 * c.b.speed * Math.min(1.4, awake(c, "speed")), k = side * sp * DT, x = c.x - ny * k, y = c.y + nx * k, z = c.z; if (!stuck(c, x, y)) { c.x = x; c.y = y; }
   if (into > 0.2) { c.z += sp * into * DT; if (stuck(c, c.x, c.y)) c.z = z; }
   if (c.z >= top - 3) { c.z = top + 5; c.climb = null; c.vz = 70; for (const d of [14, 9]) if (!stuck(c, c.x - nx * d, c.y - ny * d)) { c.x -= nx * d; c.y -= ny * d; break; } add(c, "climb", 1); }
@@ -212,7 +214,7 @@ function scale(c, dx, dy, len) {
   const row = clamp((c.z + 6 - f.low) / 16 | 0, 0, f.rows - 1), col = clamp(u / 16 | 0, 0, f.cols - 1);
   if (wallAt_(f, row * f.cols + col) !== c.team) return cling(c, dx, dy, len, was);
   c.climb = f; c.vx = c.vy = c.vz = 0; c.onFloor = false;
-  if (c.jump) { c.jump = false; c.climb = null; c.hop = 0.35; c.vz = 260; c.vx = f.nx * 200; c.vy = f.ny * 200; return false; }   // けって、うしろへとぶ
+  if (c.jump) { c.jump = false; c.climb = null; kick(c, f.nx, f.ny); return false; }   // けって、うしろへとぶ
   const sp = 210 * c.b.speed * Math.min(1.4, awake(c, "speed")), k = side * sp * DT, nx = c.x + f.dx * k, ny = c.y + f.dy * k;
   if (!stuck(c, nx, ny)) { c.x = nx; c.y = ny; }
   if (into > 0.2) c.z += sp * into * DT;
@@ -962,7 +964,7 @@ function move(c, dx, dy) {
     const slope = (Stage.ground(c.x + dx / len * 8, c.y + dy / len * 8) - Stage.ground(c.x, c.y)) / 8;
     sp *= clamp(1 - slope * 0.7, 0.6, 1.3);
   }
-  const k = sp / Math.max(1, len), grip = Stage.current.ice && c.roll <= 0 ? 0.18 : 1;
+  const k = sp / Math.max(1, len), grip = c.hop > 0 && !c.onFloor ? 0.04 : Stage.current.ice && c.roll <= 0 ? 0.18 : 1;
   c.vx += (dx * k - c.vx) * grip; c.vy += (dy * k - c.vy) * grip;
   if (stuck(c, c.x, c.y)) free(c);                      // かべの中にはさまったら、外へ出す
   if (!stuck(c, c.x + c.vx * DT, c.y)) c.x += c.vx * DT; else c.vx = 0;
@@ -1519,7 +1521,7 @@ function snapshot() {
     chars: slots.map((c) => {
       const p = c.player && clients.get(c.player);
       return [Math.round(c.x), Math.round(c.y), +c.aim.toFixed(2), c.ghost ? 0 : Math.ceil(c.dead),
-        melted(c) ? (c.climb ? 2 + c.climb.way : 1) : c.dive && !c.air && !c.bare && !c.knock && !c.ghost && !c.sky && !c.ride && c.roll <= 0 ? -1 : 0, c.safe > 0 ? 1 : 0, Math.round(c.tea), p ? p.name : "",
+        melted(c) ? (c.climb ? 2 + c.climb.way : 1) : c.dive && !(c.hop > 0 || (!c.onFloor && Math.abs(c.vz) > 90)) && !c.air && !c.bare && !c.knock && !c.ghost && !c.sky && !c.ride && c.roll <= 0 ? -1 : 0, c.safe > 0 ? 1 : 0, Math.round(c.tea), p ? p.name : "",
         c.bare ? -1 : c.weapon, +c.charge.toFixed(2), armOf(c).kind === 1 && c.held ? 1 : 0, Math.round(c.hp),
         +(c.gauge / SP_NEED).toFixed(2), c.roll > 0 ? dashing(c) ? 2 : 1 : 0, Math.round(c.z), +c.pitch.toFixed(2),
         c.streak, p && p.ready ? 1 + p.mode : 0, Math.round(fullHp(c)), c.kit, Math.round(c.tea * tank(c)), Math.ceil(calmLeft(c)), Math.ceil(c.back), Math.round(100 * tank(c)), c.folk + 100 * (c.cast || 0) + 10000 * (c.shine || 0), (c.tosses || 0) * 10 + (c.acts || 0), ...(SOLO ? [Math.round(solo.armor(c)), c.sky || 0, c.knock ? 1 : c.ghost ? 2 : 0, c.knock ? Math.ceil(c.knock.t) : c.ghost ? Math.ceil(c.ghost.t) : 0, c.knock ? +c.knock.help.toFixed(2) : 0, solo.on ? solo.seatNo(c) : 0] : [])];
@@ -1734,7 +1736,12 @@ function connect(send) {
 const idle = () => state !== "play" && !(state === "result" && resultWait > 3);
 // 対戦として使いはじめる。changed は、一覧に出ることが変わったときに呼ぶ
 function host(m, title, changed) { Object.assign(room, { hosted: true, title, changed }); setRoom(m); }
-module.exports = { connect, idle, info, host, useStore: (s) => { store = s; } };
+// メニューの後ろで見せる、CPUだけの試合。サバイバルは、みんなが島におりた所から見せる
+function exhibit(goal = "") {
+  room.level = level = 2; start(-1, false, goal); intro = 0; if (SOLO) for (let i = 0; i < 3600 && (i < 1200 || slots.some((c) => c.sky && c.dead <= 0)); i++) { tick++; update(); }
+  fx = []; ops = []; vops = [];
+}
+module.exports = { connect, idle, info, host, exhibit, useStore: (s) => { store = s; } };
 
 },
 "./tower.js": function (module, require) {
@@ -3961,7 +3968,12 @@ function clean(v) {
   if (Number.isSafeInteger(v.points) && v.points > 0) p.points = v.points;   // お休み中の買い物のため。本物の部屋は、あとで自分の記録でたしかめる
   return p;
 }
+let show = null;
 onmessage = ({ data: [id, kind, text] }) => {
+  if (kind === "show") {                                       // text＝[世界（10＝10人のサバイバル、true＝メガバトル、false＝ふつう）, ルール]
+    const match = need("./arena.js")(text[0]); match.exhibit(text[1]); show = match.connect((t) => postMessage([id, t]));
+    setInterval(() => { if (!match.info().play) postMessage([id, null]); }, 1000); return;
+  }
   if (kind === "open") {
     const player = game.connect((t) => postMessage([id, t]), () => { players.delete(id); postMessage([id, null]); });
     if (player) players.set(id, player); else postMessage([id, null]);

@@ -1903,7 +1903,7 @@ let resultT = 0;
 let screen = "home", bag = null;                              // 今の画面と、持ちもの（ポイントと強化）
 let match = null, rooms = [];                                   // match＝入っている対戦（server から来る）、rooms＝立っている対戦の一覧
 let me = { slot: -1 }, snap = null, source = null, weapon = 0, kit = 0, joined = false;
-const post = (type, data) => { if (source?.readyState === 1) source.send(JSON.stringify({ type, ...data })); };
+const post = (type, data) => { if (type === "make" || type === "enter") me.asked = true; if (source?.readyState === 1) source.send(JSON.stringify({ type, ...data })); };
 // 自分の持ちものを見分けるひみつの番号。このブラウザにだけ残る
 const myKey = (() => {
   let key = null;
@@ -2033,13 +2033,44 @@ $("leaveroom").onclick = () => { closePeer(); tellRoom(""); room?.terminate(); r
 // GitHub Pages とアプリは画面を見せるだけなので、試合は Cloudflare の部屋につなぐ
 const SERVER = location.hostname.endsWith(".github.io") ? "wss://nuricha.tamariba-app.workers.dev" : `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}`;
 const unrun = (text) => { let all = 0; for (let i = 1; i < text.length; i += 2) all += text.charCodeAt(i) - 256; const list = new Uint8Array(all); for (let i = 0, k = 0; i < text.length; i += 2) { const n = text.charCodeAt(i + 1) - 256; list.fill(text.charCodeAt(i) - 48, k, k += n); } return list; };   // まとめて送られてきた升をもどす
+// ---------- メニューの後ろの試合 ----------
+// ふつうの対戦は、広場から届く。サバイバルやメガバトルは、このページの中で動かして見せる。対戦に入るときは、やめて広場の方にもどす
+const SHOWS = [[10, ""], [10, ""], [10, ""], [true, ""], [true, "dango"], [true, "koshi"]], SHOW_TIME = 150;
+let stand_ = null, showT = 2, showBag = [], showOld = null, alien = false;   // alien＝いま画面にあるのは、このページの中で動かしている試合
+const canShow = (navigator.hardwareConcurrency || 2) >= 4 && (navigator.deviceMemory || 8) >= 4;
+function startShow() {
+  const w = new Worker("local.js"), kind = showBag.length ? showBag.pop() : (showBag = SHOWS.slice().sort(() => Math.random() - 0.5)).pop(); stand_ = { w, on: false, t: SHOW_TIME, wait: [] };
+  w.onmessage = ({ data: [, t] }) => { if (stand_?.w !== w) return; if (t === null) { if (stand_.on) stand_.t = 0; return; } const m = JSON.parse(t); if (!stand_.on) { const q = stand_.wait; if (m.type === "s" && q.at(-1)?.type === "s") q.pop(); q.push(m); return; } if (!["me", "room", "rooms", "no"].includes(m.type)) gotNews(m); };
+  w.onerror = () => { if (stand_?.w !== w) return; endShow(); showT = 1e9; backPlaza(); }; w.postMessage([0, "show", kind]);
+}
+function backPlaza() { if (!alien) return; alien = false; if (showOld) gotNews(showOld); }   // 広場の試合にもどす
+function endShow() { stand_?.w.terminate(); stand_ = null; }
+// 広場の方の試合で、いま見せないもの。hello は、見せるのをやめたときのために、いちばん新しいものを取っておく
+// 島を組み立てる間は、画面が少しだけ止まる。マウスや指が動いているときは、切りかえを待つ
+let stirAt = 0; for (const k of ["pointermove", "pointerdown", "keydown", "wheel"]) addEventListener(k, () => { stirAt = performance.now(); }, { passive: true });
+function skips(m) {
+  if (m.type === "hello" || (m.type === "reset" && !joined)) showOld = m; if (!alien) return false;
+  if (m.type === "hello" && me.asked) { me.asked = alien = false; endShow(); showT = 12; return false; }
+  return !["me", "room", "rooms", "no", "reward", "pick", "chips"].includes(m.type);
+}
+function keepShow(dt) {
+  const idle = canShow && !document.hidden && !joined && !match && source?.readyState === 1 && snap;
+  if (!idle) { if (stand_ && (joined || match)) endShow(); showT = Math.max(showT, 2); return; }
+  if (stand_ && !stand_.on && stand_.wait.length > 2 && performance.now() - stirAt > 900) { const q = stand_.wait; stand_.wait = []; stand_.on = alien = true; for (const m of q) if (!["me", "room", "rooms", "no"].includes(m.type)) gotNews(m); return; }
+  if (stand_) { if (stand_.on && (stand_.t -= dt) <= 0) { const old = stand_; old.w.terminate(); startShow(); } } else if ((showT -= dt) <= 0) startShow();
+}
 function connect() {
+  endShow(); alien = false; showOld = null; showT = 2;
   const ws = source = place === "online" ? new WebSocket(SERVER + "/ws") : place === "friend" ? guest : soloLink();
   // ひみつの番号を送るのは、本物のサーバーにだけ。ほかの部屋には、買った武器と強化だけを見せる
   asked = []; first = true;
   source.onopen = () => post("login", place === "online" ? { key: myKey } : { bag: savedBag() });
   source.onmessage = (e) => {
-    const m = JSON.parse(e.data); retry = 3; fails = 0;
+    const m = JSON.parse(e.data); retry = 3; fails = 0; if (!skips(m)) gotNews(m);
+  };
+  ws.onclose = (e) => lostLink(e); source.start?.();
+}
+function gotNews(m) {
     if (m.type === "hello") {
       resize(+m.mega > 1 ? m.mega : !!m.mega); setSides(m.sides || Stage.sides); pairUp(m.duo); me = m; soot(m.tower ? 3 - m.tower : 0); buildStage(m.stage);
       if (m.slot >= 0) yaw = Stage.solo ? 0 : m.slot < HALF ? 0 : Math.PI;
@@ -2081,7 +2112,8 @@ function connect() {
     else if (m.type === "fx") m.events.forEach(effect);
     else { if (Stage.solo) (m.chars || []).forEach((c, i) => { c.bare = c[8] < 0; if (c.bare) c[8] = 0; if (c[28] === 2 && i !== me.slot) c[3] = 1; }); (m.chars || []).forEach((c) => { const v = c[24]; c[24] = v % 100; c.cast = Math.floor(v / 100) % 100; c.shine = Math.floor(v / 10000); }); snap = m; snapAt = performance.now(); }
   };
-  ws.onclose = (e) => {
+function lostLink(e) {
+    endShow();
     if (match) { match = null; go("hub"); $("hubnote").textContent = "通信が切れたので、対戦から出ました"; }
     joined = false; rooms = []; drawRooms(); snap = null; if (place === "online") bag = null; me = { slot: -1 }; drawShop();
     show(true); $("hud").hidden = $("final").hidden = true;
@@ -2091,8 +2123,6 @@ function connect() {
     $("status").textContent = `サーバーにつながりません。${wait}秒後につなぎ直します`;
     show(true); $("hud").hidden = $("final").hidden = true;
     setTimeout(connect, wait * 1000);
-  };
-  source.start?.();
 }
 
 // ---------- 音 ----------
@@ -2798,10 +2828,19 @@ function drawDango(d, s, time) {
   const mine = me.slot >= 0 ? (teamOf(me.slot)) : 0, full = d && me.slot >= 0 && d.hold[me.slot] > 0;
   homePool(d ? [1, 2] : [], (o, t) => { const x = Stage.DOCK[t].x, go = full && t === mine; o.position.set(X(x), ground(x, H / 2), 0); o.scale.y = go ? 260 : 14; o.material.color.set(COLOR[t]); o.material.opacity = go ? 0.3 + Math.sin(time * 6) * 0.1 : 0.4; });
 }
+// (x, y) の坂の向きに、o をかたむける。z が床から浮いていれば、まっすぐのまま。段のふちは坂と見なさない
+const leanUp = new THREE.Vector3(), leanQ = new THREE.Quaternion();
+function slopeAt(x, y, z) {
+  const g = ground(x, y); leanUp.set(0, 1, 0); if (Math.abs(z - g) > 14) return leanUp;
+  const side = (a, b) => { const p = ground(x + a * 8, y + b * 8) - g, q = g - ground(x - a * 8, y - b * 8), P = Math.abs(p) < 12, Q = Math.abs(q) < 12; return P && Q ? (p + q) / 16 : P ? p / 8 : Q ? q / 8 : 0; };
+  return leanUp.set(-side(1, 0), 1, -side(0, 1)).normalize();
+}
+function leanTo(o, up) { o.quaternion.premultiply(leanQ.setFromUnitVectors(SKY, up)); }
 function drawGear(list, time) {
   gearPool(list, (o, [k, x, y, z, team, t, aim, hp]) => {
     const u = o.userData, enemy = me.slot >= 0 && team !== (teamOf(me.slot)), b = u.body, [g, e] = gearParts(k, team);
     o.position.set(X(x), z, Z(y)); o.rotation.y = k === 7 || k === 10 ? -aim : 0;
+    { const up = slopeAt(x, y, z); if (k === 7) o.position.y -= Math.min(16, Math.abs(up.x * Math.sin(aim) - up.z * Math.cos(aim)) * 34 + Math.abs(up.x * Math.cos(aim) + up.z * Math.sin(aim)) * 5); else leanTo(o, up); }   // かべは立てたまま、下を坂にうめる
     u.solid.geometry = g; u.edge.geometry = e; b.position.set(0, 0, 0); b.rotation.set(0, 0, 0); b.scale.set(1, 1, 1);
     const sneaky = k === 2 && enemy; u.solid.material = sneaky ? hazy : gunMat; u.edge.visible = !sneaky;   // 敵のトラップは、ぺたんこで見つけにくい
     if (sneaky) b.scale.y = 0.25;
@@ -4021,7 +4060,7 @@ function frame(now) {
   }
   moveSpray(dt);
   volU.inkOne.value.set(...volTone(1)).divideScalar(255); volU.inkTwo.value.set(...volTone(2)).divideScalar(255);   // 2色のさかい目を、くっきり分けるため
-  looseOn(dt); if (runs.length) running(dt); volKeep(); if (vol.box.length) flushVol(); if (dirty.length) flushInk();
+  keepShow(dt); looseOn(dt); if (runs.length) running(dt); volKeep(); if (vol.box.length) flushVol(); if (dirty.length) flushInk();
   turnTable(dt);
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
@@ -4029,18 +4068,22 @@ function frame(now) {
 
 // メニューのうしろ：敵味方がいちばん近い所を選んで、まわりをゆっくり回りながら映す。ときどき別の所へ切りかえる
 const show_ = { who: -1, t: 0, a: 0, at: new THREE.Vector3(), to: new THREE.Vector3() };
+// 主役 (ax, az) からカメラ (x, z) まで、建物や木にさえぎられないか
+function openTo(ax, ay, az, x, z, eye) { for (let k = 0.14; k <= 1.01; k += 0.12) if (Stage.wallAt(ax + (x - ax) * k + W / 2, az + (z - az) * k + H / 2, ay + 24 + (eye - ay - 24) * k, k > 0.9 ? 30 : 12)) return false; return true; }
 function watchFight(s, dt, time) {
-  const v = show_, alive = (i) => !Stage.solo && s.chars[i] && !s.chars[i][3] && actors[i] && !Stage.atHome(teamOf(i), s.chars[i][0], s.chars[i][1]);
+  const v = show_, alive = (i) => s.chars[i] && !(s.chars[i][27] > 0) && !s.chars[i].bare0 && !s.chars[i][3] && actors[i] && !Stage.atHome(teamOf(i), s.chars[i][0], s.chars[i][1]);
+  if (!v.fresh && actors[v.who] && !openTo(v.at.x, v.at.y, v.at.z, camera.position.x, camera.position.z, camera.position.y)) { if ((v.blind = (v.blind || 0) + dt) > 1) v.t = v.blind = 0; } else v.blind = 0;   // 家の中などで見えないままなら、別の子へ
+  const shut = (i) => { const q = s.chars[i]; for (let k = 0; k < 6; k++) if (openTo(X(q[0]), q[14], Z(q[1]), X(q[0]) + Math.sin(k) * 250, Z(q[1]) + Math.cos(k) * 250, q[14] + 138)) return false; return true; };
   if ((v.t -= dt) <= 0 || (!alive(v.who) && v.t < 6.5)) {
     let best = -1, near = Infinity;
-    for (let i = 0; i < s.chars.length; i++) if (alive(i)) for (let j = i < HALF ? HALF : 0; j < (i < HALF ? HALF * 2 : HALF); j++) if (alive(j)) { const d = Math.hypot(s.chars[i][0] - s.chars[j][0], s.chars[i][1] - s.chars[j][1]) + (i === v.who ? 60 : 0); if (d < near) { near = d; best = i; } }
+    for (let i = 0; i < s.chars.length; i++) if (alive(i) && !shut(i)) for (let j = Stage.solo ? i + 1 : i < HALF ? HALF : 0; j < (Stage.solo ? s.chars.length : i < HALF ? HALF * 2 : HALF); j++) if (alive(j) && teamOf(i) !== teamOf(j)) { const d = Math.hypot(s.chars[i][0] - s.chars[j][0], s.chars[i][1] - s.chars[j][1]) + (i === v.who ? 60 : 0); if (d < near) { near = d; best = i; } }
     if (best < 0) best = s.chars.findIndex((_, i) => alive(i));
-    v.t = 8; if (best !== v.who) { v.who = best; v.cut = true; v.a = Math.random() * 7; }
+    v.t = 8; if (best !== v.who) { v.who = best; v.cut = true; v.a = Math.random() * 7; const q = s.chars[best]; if (q) for (let k = 0; k < 12; k++) { const a = v.a + k * 0.55 - time * 0.12; if (openTo(X(q[0]), q[14], Z(q[1]), X(q[0]) + Math.sin(a + time * 0.12) * 250, Z(q[1]) + Math.cos(a + time * 0.12) * 250, q[14] + 138)) { v.a = a; break; } } }
   }
   const o = actors[v.who]; o ? v.to.set(X(o.x), o.z, Z(o.y)) : v.to.set(0, 0, 0);
   if (v.cut) { v.at.copy(v.to); v.cut = false; v.fresh = true; } else v.at.lerp(v.to, Math.min(1, dt * 2.5));
-  const a = v.a + time * 0.12, far = o ? 250 : 700, side = innerWidth <= 760 ? 0 : far * (["make", "battle", "shop"].includes(screen) ? 0.6 : 0.42), x = v.at.x + Math.sin(a) * far, z = v.at.z + Math.cos(a) * far;
-  let eye = Math.max(v.at.y + far * 0.55, ground(x + W / 2, z + H / 2) + 60); while (eye < 500 && (Stage.wallAt(x + W / 2, z + H / 2, eye, 30) || Stage.wallAt((x * 2 + v.at.x) / 3 + W / 2, (z * 2 + v.at.z) / 3 + H / 2, eye * 0.75, 10))) eye += 20;   // 建物の中に入らない
+  const a = v.a + time * 0.12, far = o ? 250 : 700, side = innerWidth <= 760 ? 0 : far * (["make", "battle", "shop"].includes(screen) ? 0.72 : 0.64), x = v.at.x + Math.sin(a) * far, z = v.at.z + Math.cos(a) * far;
+let eye = Math.max(v.at.y + far * 0.55, ground(x + W / 2, z + H / 2) + 60); for (const top = eye + 320; eye < top && !openTo(v.at.x, v.at.y, v.at.z, x, z, eye);) eye += 20;   // 間に物があれば、上からのぞく
   camera.position.set(x, v.eye = v.eye && !v.fresh ? v.eye + (eye - v.eye) * Math.min(1, dt * 3) : eye, z); v.fresh = false;
   camera.lookAt(v.at.x + Math.cos(a) * side, v.at.y + 10, v.at.z - Math.sin(a) * side);   // 真ん中はボタンでかくれるので、左によせて映す
 }
@@ -4237,6 +4280,7 @@ function apply(dt, time) {
       a.spin.quaternion.setFromUnitVectors(SKY, wallWay.set(nx, 0, nz)); a.spin.position.set(-nx * 9, 16, -nz * 9); a.spin.scale.set(1.3, 0.2, 1.15);
       if (Math.abs(z - a.z) > 1 && Math.random() < dt * 26) spray(X(a.x) - nx * 8, a.z + 10, Z(a.y) - nz * 8, COLOR[a.team], 2, 55, nx * 60, nz * 60);
     } else a.spin.position.x = a.spin.position.z = 0;
+    (a.up ||= new THREE.Vector3(0, 1, 0)).lerp(slopeAt(a.x, a.y, a.z), Math.min(1, dt * 14)).normalize(); a.flat ||= a.ring.quaternion.clone(); a.ring.quaternion.copy(a.flat); leanTo(a.ring, a.up); if ((dive === 1 || dive === -1) && !rolling) { leanTo(a.spin, a.up); a.spin.position.set(a.up.x * 3, a.up.y * 3, a.up.z * 3); }   // 坂では、足もとの輪と溶けた体を、坂にそわせる
     if (!dive && a.wasIn > 0) a.wetT = 0.7; a.wasIn = dive; if ((a.wetT -= dt) > 0 && !dead && Math.random() < dt * 20 * a.wetT) spray(X(a.x) + (Math.random() - 0.5) * 18, a.z + 8 + Math.random() * 24, Z(a.y) + (Math.random() - 0.5) * 18, COLOR[a.team], 1, 12);   // インクから出たばかりの体から、しずくがたれる
     if (dive === 1 && moving && !dead && (i === me.slot || Math.floor(time * 3) % 3 === 0) && Math.random() < dt * 22) spray(X(a.x), a.z + 3, Z(a.y), COLOR[a.team], 2, 75);   // 溶けて泳ぐ
     if (rolling && !dead && Math.random() < dt * 40) spray(X(a.x) + (Math.random() - 0.5) * 50, a.z + 6, Z(a.y) + (Math.random() - 0.5) * 50, COLOR[a.team], 4, 130);
@@ -4276,7 +4320,7 @@ function apply(dt, time) {
   document.body.classList.toggle("soloing", !!Stage.solo && playing); if (!Stage.solo || !playing) { $("tsp").hidden = false; $("teach").hidden = true; }
   updateShots(s, time); hearSelf(s, dt, playing);
   drawGear(s.gear || [], time); drawDango(s.state === "result" ? null : s.dango, s, time); drawKoshi(s.state === "result" ? null : s.koshi, dt, time);
-  turretPool(s.turrets, (o, [x, y, aim, z, hp]) => { o.position.set(X(x), z, Z(y)); o.userData.head.rotation.y = -aim; o.userData.bar(s.state !== "result", hp); });
+  turretPool(s.turrets, (o, [x, y, aim, z, hp]) => { o.position.set(X(x), z, Z(y)); o.rotation.set(0, 0, 0); leanTo(o, slopeAt(x, y, z)); o.userData.head.rotation.y = -aim; o.userData.bar(s.state !== "result", hp); });
   fallPool(s.falls, (o, [x, y, t]) => { o.position.set(X(x), ground(x, y), Z(y)); o.userData.ball.position.y = 30 + t * 260; });
   const ev = s.event;
   rain.visible = !!ev && ev[0] === "rain";

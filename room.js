@@ -19,7 +19,12 @@ function clean(v) {
   if (Number.isSafeInteger(v.points) && v.points > 0) p.points = v.points;   // お休み中の買い物のため。本物の部屋は、あとで自分の記録でたしかめる
   return p;
 }
+let show = null;
 onmessage = ({ data: [id, kind, text] }) => {
+  if (kind === "show") {                                       // text＝[世界（10＝10人のサバイバル、true＝メガバトル、false＝ふつう）, ルール]
+    const match = need("./arena.js")(text[0]); match.exhibit(text[1]); show = match.connect((t) => postMessage([id, t]));
+    setInterval(() => { if (!match.info().play) postMessage([id, null]); }, 1000); return;
+  }
   if (kind === "open") {
     const player = game.connect((t) => postMessage([id, t]), () => { players.delete(id); postMessage([id, null]); });
     if (player) players.set(id, player); else postMessage([id, null]);
