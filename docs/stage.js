@@ -290,7 +290,6 @@ const build = (kind) => {
       else if (kind === "cart") { plat(560, 560, 272, 272, 120); ramp(370, 660, 190, 172, 0, 120, 0); box(640, 640, 120); box(420, 420); block_(330, 480, 84, 70, 60, "rock"); block_(520, 330, 70, 84, 66, "rock"); if (q === 3) block_(80, 80, 70, 60, 50, "crates"); }
       else if (kind === "ferry") { bits.ponds.push([ox + (qx ? 0 : PLOT), oy + (qy ? 0 : PLOT), 600]); plat(742, 742, 90, 90, 30); box(790, 790, 30); block_(120, 120, 50, 50, 230, "tree"); box(200, 330); }
     }
-    if (kind === "lift" || kind === "ball") for (const o of [...bits.plats, ...bits.ramps]) o.snow = true;   // 雪でおおわれた段
   }
   function island(seed, name, sky, sea, nx, ny) {
     const first = seed, dice = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }, of = (a, b) => Math.round(a + dice() * (b - a));
@@ -347,7 +346,8 @@ const build = (kind) => {
         for (let k = of(trees * 0.6, trees * 1.3); k > 0; k--) put(50, 50, 52, of(190, 270), "tree"); for (let k = of(pines * 0.6, pines * 1.3); k > 0; k--) put(46, 46, 50, of(180, 250), "pine");
         if (kind === "wild" && dice() < 0.07) { const q = put(50, 50, 30); if (q) chest(q[0] + 25, q[1] + 25); }
       }
-      bits.high = bits.plats.length ? [...bits.plats, ...bits.ramps] : null; bits.chests.from = k * 8; bits.walls.from = k * 16;   // 宝箱の番号は、区画の番号 × 8 ＋ 何こ目か
+      bits.high = bits.plats.length ? [...bits.plats, ...bits.ramps] : null; if (bits.high && (kind === "mesa" || bits.work !== undefined)) for (const o of bits.high) o.land = st.areas[area].no;   // 台は、地域の色になる
+      bits.chests.from = k * 8; bits.walls.from = k * 16;   // 宝箱の番号は、区画の番号 × 8 ＋ 何こ目か
       return [ox, oy, kind, area, bits];
     };
     return st;
