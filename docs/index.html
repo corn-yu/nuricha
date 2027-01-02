@@ -3065,7 +3065,7 @@ function drawRooms() {
 const UPS = { attack: ["こうげき", "あたえるダメージ"], hp: ["たいりょく", "HPの多さ"], heal: ["かいふく", "HPのもどる速さ"], sp: ["SPチャージ", "SPのたまる速さ"],
   speed: ["あし", "走る速さ"], rate: ["れんしゃ", "うつ速さ"], tea: ["しょうエネ", "エネルギーの持ち"], paint: ["ひろぬり", "塗る広さ"] };
 const BASE_UP = { attack: 3, hp: 5, heal: 8, sp: 5, speed: 2, rate: 2.5, tea: 5, paint: 2 }, CAP = { speed: 50, rate: 80, tea: 200, paint: 50 };
-const PRICE = 100, NEED = 30, SLOTS = 5;
+const PRICE = 100, NEED = 10, SLOTS = 5;
 const effectOf = (k, lv, times = 1) => { const v = BASE_UP[k] * lv * (lv + 1) / 2 * times; return "+" + +(CAP[k] ? CAP[k] * (1 - Math.exp(-v / CAP[k])) : v).toFixed(1) + "%"; };
 function make(tag, text, click, off) {
   const e = document.createElement(tag); e.textContent = text;
