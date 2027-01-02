@@ -1408,8 +1408,8 @@ const GUNS = {
   },
   11: (t, c) => { cup(t, c, 9, 12, 14, 0.85); t.box(11, 8, 12, NAVY, [12, 22, 14]); t.box(5, 2, 9, GOLD, [12, 26.6, 14]); [-3.2, 3.2].forEach((k, i) => t.part("s" + i, [16, 22, 14 + k], () => straw(t, c, 13, 22, 14 + k, 23, 2))); t.hand(4, 19, 21); },
   3: (t, c) => ladle(t, c), 9: (t, c) => { ladle(t, PINK, true); for (let i = 0; i < 6; i++) t.ring(3, 0.8, STEEL, [8 + i * 2.2, 16.5 + i * 0.1, 14]); t.ball(5.6, c, [31, 23, 14]); t.ball(1.5, "#ffffff", [32, 27.4, 16.6]); },
-  4: (t, c, team) => team === 1 ? mortar(t, WOOD, c, 1) : team === 3 ? mortar(t, "#4a3f8f", GOLD, 0) : pen(t, c, team === 4 ? "#ffc2d9" : "#a8794a", false),
-  10: (t, c, team) => team === 1 ? mortar(t, "#7a3fb0", GOLD, 4) : team === 3 ? mortar(t, "#2b2f6b", c, -3) : pen(t, c, team === 4 ? "#ff8fb8" : "#7a3fb0", true),
+  4: (t, c, team) => team === 1 ? mortar(t, WOOD, c, 1) : team === 3 ? wand(t, c, 1) : team === 4 ? pump(t, c, false) : pen(t, c, "#a8794a", false),
+  10: (t, c, team) => team === 1 ? mortar(t, "#7a3fb0", GOLD, 4) : team === 3 ? wand(t, c, 3) : team === 4 ? pump(t, c, true) : pen(t, c, "#7a3fb0", true),
   12: (t, c) => {
     const F = [Math.PI / 2, 0, 0];
     t.part("disc", [24, 19, 14], () => { t.spin([[-1.6, 0], [-1.6, 11.6], [0, 12.6], [1.6, 11.6], [1.6, 0]], "#c98a45", [24, 19, 14], F); t.spin([[-2.2, 0], [-2.2, 8.6], [2.2, 8.6], [2.2, 0]], "#e6ad66", [24, 19, 14], F);
@@ -1487,6 +1487,17 @@ function mortar(t, wood, band, n) {                            // もちもち�
   else for (const [y, z] of [[-3.6, -3.6], [-3.6, 3.6], [3.6, -3.6], [3.6, 3.6]]) { t.ball(4.6, "#ffffff", [22, 34 + y, z]); t.ball(0.8, NAVY, [26.3, 34.8 + y, z - 1.3]); t.ball(0.8, NAVY, [26.3, 34.8 + y, z + 1.3]); } });
   t.box(12, 3, 7, DARK, [8, 25, 0]); t.box(3.5, 9, 3.5, DARK, [12, 23, 11], [0.5, 0, -0.2]); t.tube([[-6, 41, 0], [-8, 46, 0], [2, 46, 0], [4, 41, 0]], 1.2, NAVY); t.hand(12, 20, 13);
 }
+function wand(t, c, n) {                                       // ほしふらしステッキ：夜空色の柄、金の輪、先に大きな星
+  t.spin([[-16, 0], [-16, 2], [-13, 2.6], [16, 2.1], [18, 2.1]], n > 1 ? "#2b2f6b" : "#4a3f8f", [12, 18, 14]); for (let i = 0; i < 4; i++) t.ring(2.6, 0.7, i % 2 ? GOLD : c, [0 + i * 6, 18, 14]); t.ball(3.4, GOLD, [-5, 18, 14]);
+  t.spin([[0, 2.2], [2, 4.6], [4, 3]], GOLD, [28, 18, 14]); t.ring(10.5, 1, c, [41, 18, 14], [0, 0, 0]);
+  t.part("star", [41, 18, 14], () => { t.put(starGeo(9.4, 4.4), "#ffe36a", [41, 18, 14], [0, 0, 0]); if (n > 1) for (const k of [-1, 1]) t.put(starGeo(4.4, 2.2), "#fff3b0", [41, 18 + k * 12.5, 14 + k * 3], [0, 0, 0]); });
+  t.tube([[30, 15, 14], [26, 9, 16], [20, 7, 18]], 0.9, c); t.ball(1.7, "#ffe36a", [20, 7, 18]); t.hand(8, 18, 14);
+}
+function pump(t, c, big) {                                     // ざぶざぶポンプ：すきとおった水のタンクと、貝がらみたいな広い口
+  const r = big ? 8.6 : 7.2; t.part("tank", [6, 27, 14], () => { t.spin([[-9, 0], [-9, r * 0.7], [-6, r], [6, r], [9, r * 0.7], [9, 0]], "#a9e6ff", [6, 27, 14]); t.ring(r + 0.2, 0.9, c, [1, 27, 14]); t.ring(r + 0.2, 0.9, c, [11, 27, 14]); for (const [x, y, z, k] of [[3, 30, 20, 1.6], [7, 25, 21, 1.2], [9, 31, 19, 1]]) t.ball(k, "#ffffff", [x, y, z]); });
+  t.spin([[-10, 0], [-10, 3.4], [14, 3.8], [18, 5]], "#ffc2d9", [10, 17, 14]); t.spin([[0, 5], [3, 7.4], [9, big ? 12.5 : 10.4], [11, big ? 12.5 : 10.4], [11, big ? 10.5 : 8.6], [5, 4]], c, [26, 17, 14]); t.ring(big ? 12 : 10, 1.2, CREAM, [37, 17, 14]);
+  t.part("pump", [14, 10, 14], () => { t.rod(3.4, 9, NAVY, [14, 10.4, 14]); t.rod(1.3, 20, STEEL, [22, 12.4, 14]); }); for (const k of [-1, 1]) t.tube([[-8, 20, 14 + k * 3], [-13, 25, 14 + k * 6], [-12, 30, 14 + k * 8]], 1.2, "#ff8fb8"); t.hand(0, 15, 14);
+}
 function pen(t, c, wood, both) {                               // 計算ふで：目もりのついた軸と、色をふくんだ穂先
   t.spin([[-14, 0], [-14, 1.6], [-10, 2.2], [14, 2.6], [16, 2.6]], wood, [15, 18, 14]); for (let i = 0; i < 6; i++) t.ring(2.4, 0.5, i % 3 ? CREAM : GOLD, [6 + i * 3.4, 18, 14]);
   const tip = (x, d) => {
@@ -1528,8 +1539,8 @@ const POSES = {
   11: (p, t, n, b, s) => { const k = kick(t, 0.24), c = s.charge, e = n % 2 ? 1 : -1; p.x = -9 * k; p.y = 5 * k; p.up = 0.55 * k; p.roll = 0.5 * e * k; p.turn = 0.2 * e * k; p.pop = 0.14 * k; p.size = 1 + c * 0.25; b("s" + n % 2, { x: -14 * k }); },
   3: (p, t, n, b) => { p.up = key(t, [0, 0, 0.05, 1.5, 0.14, -0.55, 0.26, -0.45, 0.5, 0]); p.x = key(t, [0, 0, 0.05, -5, 0.14, 8, 0.5, 0]); p.lean = key(t, [0, 0, 0.05, 0.16, 0.14, -0.26, 0.5, 0]); b("bowl", { up: key(t, [0, 0, 0.05, 0.3, 0.14, -0.3, 0.5, 0]) }); },
   9: (p, t, n, b) => { p.up = key(t, [0, 0, 0.05, 1.3, 0.13, -0.6, 0.36, 0]); p.x = key(t, [0, 0, 0.13, 6, 0.36, 0]); p.lean = key(t, [0, 0, 0.13, -0.2, 0.36, 0]); const w = t < 1.2 ? Math.exp(-4 * t) * Math.sin(t * 34) : 0; b("bowl", { up: w * 0.6, long: 1 + w * 0.35 }); },
-  4: (p, t, n, b, s) => s.pen ? sweep(p, t, n) : blast(p, t, b),
-  10: (p, t, n, b, s) => { if (!s.pen) return blast(p, t, b); p.turn = p.whirl = key(t, [0, 0, 0.36, -Math.PI * 2]) % (Math.PI * 2); p.up = 0.1 * kick(t, 0.36); p.x = 6 * kick(t, 0.4); },
+  4: (p, t, n, b, s) => s.pen ? sweep(p, t, n) : s.wand ? wave_(p, t, b, s) : s.pump ? gush_(p, t, b) : blast(p, t, b),
+  10: (p, t, n, b, s) => { if (s.wand) return wave_(p, t, b, s); if (s.pump) return gush_(p, t, b); if (!s.pen) return blast(p, t, b); p.turn = p.whirl = key(t, [0, 0, 0.36, -Math.PI * 2]) % (Math.PI * 2); p.up = 0.1 * kick(t, 0.36); p.x = 6 * kick(t, 0.4); },
   12: (p, t, n, b) => { p.turn = key(t, [0, 0, 0.05, -1.1, 0.14, 0.75, 0.28, 0.5, 0.46, 0]); p.whirl = p.turn * 0.4; p.x = key(t, [0, 0, 0.14, 8, 0.3, 0, 0.5, 0, 0.54, -6, 0.7, 0]); b("disc", { size: key(t, [0.09, 1, 0.1, 0, 0.5, 0, 0.57, 1.25, 0.66, 1]), up: t < 0.7 ? -t * 24 : 0 }); },
   13: (p, t, n, b, s) => { const k = kick(t, 0.1), e = n % 2 ? 1 : -1, on = t < 0.25 ? 1 : 0; s.speed = on * 34; p.x = -6 * k; p.y = 3 * e * k + on * 1.5; p.up = 0.14 * k + on * 0.05; p.roll = 0.16 * e * k; p.lean = on * 0.14; p.pop = 0.07 * k; b("barrels", { roll: s.wheel, size: 1 + 0.18 * k }); b("corn", { y: Math.min(7, s.whirl * 0.22) * Math.abs(Math.sin(s.time * 17)), turn: Math.sin(s.time * 9) * 0.03 * s.whirl }); },
   14: (p, t, n, b) => { const k = kick(t, 0.34); p.x = -10 * k; p.y = 6 * k; p.up = 0.6 * k; p.pop = 0.15 * k; b("tip", { x: key(t, [0, 0, 0.04, 17, 0.13, -7, 0.24, 3, 0.32, 0]), size: 1 + 0.35 * k }); },
@@ -1544,6 +1555,13 @@ const POSES = {
 const SWINGS = [1, 3, 8, 9, 12, 16, 17];
 function sweep(p, t, n) {                                      // 計算ふで：右から左、左から右へ、かわるがわるなぎはらう
   const s = n % 2 ? 1 : -1; p.turn = s * key(t, [0, 0, 0.05, 1.25, 0.2, -1.35, 0.3, -1.2, 0.52, 0]); p.whirl = p.turn * 0.45; p.roll = s * key(t, [0, 0, 0.05, 0.5, 0.2, -0.5, 0.5, 0]); p.x = key(t, [0, 0, 0.12, 9, 0.5, 0]);
+}
+function wave_(p, t, b, s) {                                   // ほしふらしステッキ：ふり上げてから、前へふり下ろす
+  p.up = key(t, [0, 0, 0.06, 1.5, 0.17, -0.5, 0.34, -0.35, 0.7, 0]); p.x = key(t, [0, 0, 0.06, -8, 0.17, 11, 0.7, 0]); p.y = key(t, [0, 0, 0.06, 7, 0.17, 0, 0.7, 0]); p.lean = key(t, [0, 0, 0.06, 0.2, 0.17, -0.3, 0.7, 0]);
+  b("star", { turn: s.time * 1.6, size: key(t, [0, 1, 0.1, 1.7, 0.2, 0.05, 0.75, 0.05, 0.95, 1.25, 1.05, 1]) });
+}
+function gush_(p, t, b) {                                      // ざぶざぶポンプ：取っ手をガシャンと押して、水を出す
+  const k = kick(t, 0.5); p.x = -15 * k; p.y = 5 * k; p.up = 0.35 * k; p.lean = 0.3 * k; p.pop = 0.2 * k; b("pump", { x: key(t, [0, 0, 0.07, 11, 0.3, 11, 0.6, 0]) }); b("tank", { size: 1 - 0.14 * kick(t, 0.35) });
 }
 function blast(p, t, b) {                                      // もち砲：大きくのけぞり、しばらくして次のもちが顔を出す
   const k = kick(t, 0.75); p.x = -22 * k; p.y = 10 * k; p.up = 0.95 * k; p.lean = 0.5 * k; p.pop = 0.34 * k; p.size = 1 + 0.35 * kick(t, 0.28);
@@ -1580,7 +1598,7 @@ function leftHand(a, kit, seen, ready, dt, time) {
 // a（だれの武器か）を、今の時刻の形にする。体のかたむきと回りを返す
 function moveGun(a, w, dt, time, { charge, moving, rolls }) {
   const { root, grip, bits } = a.held, p = { x: 0, y: 0, up: 0, turn: 0, roll: 0, size: 1, lean: 0, whirl: 0, pop: 0 };
-  const s = { charge, time, wheel: a.wheel, whirl: a.whirl, speed: 0, pen: !!ARMS[w].by && !bits.mochi };
+  const s = { charge, time, wheel: a.wheel, whirl: a.whirl, speed: 0, pen: !!ARMS[w].by && !!Stage.arm(w, a.team).reach, wand: !!bits.star && !!ARMS[w].by, pump: !!bits.pump };
   for (const name in bits) { const { o, at } = bits[name]; o.position.set(...at); o.rotation.set(0, 0, 0); o.scale.setScalar(1); }
   const slow = SWINGS.includes(w) || (s.pen && w === 4) ? 0.72 : 1, t = a.act * slow;   // ふる武器は、少しゆっくり見せる
   if (slow < 1) { const k = kick(Math.max(0, t - 0.11), 0.3) * (t > 0.11 ? 1 : 0); p.pop = 0.24 * k - 0.16 * key(t, [0, 0, 0.05, 1, 0.12, 0]); }   // のびあがって、ふりおろしでつぶれる
@@ -2529,7 +2547,7 @@ function updateShots(s, now) {
   }
   const ahead = Math.min(0.12, now - seenAt);
   for (const f of flying.values()) { f.root.position.copy(f.at).addScaledVector(f.v, ahead);
-    if (f.kit.visible) f.kit.rotation.set(0, -Math.atan2(f.v.z, f.v.x), f.sub === 5 ? now * 3 : -now * 11);   // くるくる回りながら飛ぶ
+    if (f.kit.visible) f.sub === 91 ? f.kit.rotation.set(0, -Math.atan2(f.v.z, f.v.x), Math.sin(now * 14 + f.born) * 0.25) : f.kit.rotation.set(0, f.sub === 90 ? now * 5 : -Math.atan2(f.v.z, f.v.x), f.sub === 5 ? now * 3 : -now * 11);   // くるくる回りながら飛ぶ
     const p = f.root.position, sp = f.v.length(); if (sp < 30 || f.dry) { f.last = null; continue; }   // 飛んだ道すじに、ところどころしずくをこぼす
     if (!f.last || f.last.distanceTo(p) > 200) f.last = p.clone();
     for (let far = f.last.distanceTo(p); far > 42; far = f.last.distanceTo(p)) { f.last.lerp(p, 42 / far); dripAt(f.last.x + (Math.random() - 0.5) * 6, f.last.y, f.last.z + (Math.random() - 0.5) * 6, COLOR[f.team]); }
@@ -2547,16 +2565,16 @@ const markPool = pool(flatRing);
 // 山なりに飛ぶ武器（おたま・もちもち砲）だけ、道すじを小さな点、当たる場所を輪で見せる
 const guide = new THREE.InstancedMesh(sphere, glow("#1d2340"), 9), goal = flatRing(), dot = new THREE.Matrix4();
 guide.material.opacity = 0.35; guide.frustumCulled = false; goal.material.color.set("#1d2340"); goal.material.opacity = 0.45;
-const fans = ARMS.map((_, w) => { return [1, 2, 3, 4].map((k) => { const { reach, half } = Stage.arm(w, -k); return reach && new THREE.RingGeometry(reach - 4, reach, 48, 1, -half, half * 2).rotateX(-Math.PI / 2); }); });
+const fans = ARMS.map((_, w) => { return [1, 2, 3, 4].map((k) => { const { reach, half = Stage.arm(w, -k).wave?.half } = Stage.arm(w, -k), far = reach || Stage.arm(w, -k).wave?.far; return far && new THREE.RingGeometry(far - 4, far, 48, 1, -half, half * 2).rotateX(-Math.PI / 2); }); });
 const fan = new THREE.Mesh(goal.geometry, glow("#1d2340"));
 fan.material.opacity = 0.35; scene.add(guide, goal, fan);
 function updateGuide(show, c, a) {
-  const arm = show ? Stage.arm(c[8], teamOf(me.slot)) : null, pen = !!arm?.reach;
+  const arm = show ? Stage.arm(c[8], teamOf(me.slot)) : null, pen = !!(arm?.reach || arm?.wave);
   fan.visible = pen; guide.visible = goal.visible = false;
   if (!show) { $("cross").className = ""; return; }
   const pitch = aimPitch(), from = new THREE.Vector3(X(a.x), a.z + 18, Z(a.y)), far = from.distanceTo(aimAt);
   let reach = aimHit;
-  if (pen) { fan.geometry = fans[c[8]][kindOf(teamOf(me.slot)) - 1]; fan.position.set(X(a.x), a.z + 5, Z(a.y)); fan.rotation.y = -yaw; reach = far < arm.reach + 12; }
+  if (pen) { fan.geometry = fans[c[8]][kindOf(teamOf(me.slot)) - 1]; fan.position.set(X(a.x), a.z + 5, Z(a.y)); fan.rotation.y = -yaw; reach = far < (arm.reach || arm.wave.far) + 12; }
   else if (arm.len) reach = reach && far < arm.len[0] + arm.len[1] * (c[9] || 1);      // ためている間は、今とどく所まで
   else {
     const dir = new THREE.Vector3(Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch), Math.sin(yaw) * Math.cos(pitch));
@@ -2567,7 +2585,7 @@ function updateGuide(show, c, a) {
       guide.visible = goal.visible = true;
       for (let i = 0; i < guide.count; i++) guide.setMatrixAt(i, dot.makeScale(1.5, 1.5, 1.5).setPosition(path[Math.floor((i + 1) / (guide.count + 1) * path.length)]));
       guide.instanceMatrix.needsUpdate = true;
-      goal.position.set(end.x, end.y + 3, end.z); goal.scale.setScalar(arm.ball.blast ? arm.ball.blast * 0.5 : 20);
+      goal.position.set(end.x, end.y + 3, end.z); goal.scale.setScalar(arm.rain ? (arm.rain.wide + arm.rain.blast) * 0.5 : arm.ball.blast ? arm.ball.blast * 0.5 : 20);
     }
   }
   $("cross").className = reach ? "" : "far";
@@ -2646,6 +2664,8 @@ const gearMade = new Map(), hazy = gunMat.clone(); hazy.transparent = true; hazy
 const gearParts = (k, team) => { const key = k + "/" + hueOf(team); if (!gearMade.has(key)) { const t = kit3d(); GEARS[k](t, hueOf(team)); gearMade.set(key, t.done()); } return gearMade.get(key); };
 // 投げて飛んでいる間の形。床に広がるものは、広がる前の姿にする
 const FLY = {
+  90: (t, c) => { t.put(starGeo(13, 6.2), "#ffe36a", [0, 0, 0], [0, 0, 0]); t.ring(14.5, 1.5, c, [0, 0, 0], [0, Math.PI / 2, 0]); },   // ほしふらしの星
+  91: (t, c) => { t.ball(11, c, [0, -1, 0], [1, 0.9, 1.15]); t.ball(6, "#ffffff", [3, 8, 0], [1, 0.6, 1.5]); for (const [x, y, z, r] of [[9, 5, 7, 2.6], [8, 7, -6, 3.2], [-2, 11, 4, 2]]) t.ball(r, "#e6f8ff", [x, y, z]); },   // 波の1つぶ
   9: (t, c) => { const F = [0, 0, 0.12]; t.spin([[0, 0], [0, 7], [1.6, 7.8], [13, 7.6], [18, 6], [22, 3], [28, 2.8], [28.6, 3.6], [30, 3.6], [30, 0]], c, [-15, 0, 0], F); t.spin([[0, 7.9], [6, 7.8]], CREAM, [-15, 0, 0], F); for (let i = 0; i < 5; i++) t.ball(1.6 + i % 3, "#7fe3ff", [16 + i * 2, 4 + i % 2 * 4, (i - 2) * 3]); },
 };
 const flyMade = new Map(), flyParts = (k, team) => {
@@ -3006,7 +3026,7 @@ choices("levels", "相手の強さ", [["よわい", "ねらいがあまく、動
   (v) => { level = v; change(); });
 }
 drawRules();
-choices("teams", "チーム", [["おまかせ", "人数の少ない方に入る", 0], ["もちたぴ", "体力が多い。専用武器は大爆発のもちもち砲", 1], ["こーん", "連射が速い。専用武器は広い計算ふで", 2], ["ほし", "高くジャンプできる。SPは、星になって突進するスターダッシュ", 3], ["ウーパー", "HPのもどりが早い。SPは、なかまも回復する波の ざぶーん", 4]], 0,
+choices("teams", "チーム", [["おまかせ", "人数の少ない方に入る", 0], ["もちたぴ", "体力が多い。専用武器は大爆発のもちもち砲", 1], ["こーん", "連射が速い。専用武器は広い計算ふで", 2], ["ほし", "高くジャンプできる。専用武器は、空から星をふらせるステッキ", 3], ["ウーパー", "HPのもどりが早い。専用武器は、敵を押し流す波のポンプ", 4]], 0,
   (v) => {
     teamNo = v; drawCasts(); if (joined) post("team", { team: v });
     if (v) for (const [id, type] of [["weapons", "a"], ["kits", "s"]]) for (const b of $(id).children) { const n = +b.dataset.no; b.querySelector(".pic").src = type === "a" ? icon("a" + n + -v, () => gunModel(n, -v)) : icon("s" + n + -v, () => gearModel(n, -v)); }   // 絵もチームの色に

@@ -357,27 +357,28 @@ const build = (kind) => {
   // fast(k, 弾)＝同じ道すじのまま、k 倍の速さで飛ばす
   const fast = (k, b) => ({ ...b, v: b.v * k, g: b.g * k * k, ...(b.hold ? { hold: b.hold / k } : {}) });
   const splash = fast(1.35, { v: 350, g: 620, high: true }), cannon = fast(1.35, { v: 380, g: 600, high: true });   // hold＝出てからまっすぐ飛ぶ秒数。そのあと落ちはじめる
+  // rain＝落ちた所へ空からふる星（n＝数、wide＝ちらばる広さ）。wave＝床を走る波（n＝つぶの数、half＝開く角度、far＝走る長さ、push＝敵を押す長さ）
   // parry＝ふってからこの秒数の間、とどく所に来た弾をはね返す
   const ARMS = [
     { kind: 0, name: "バシャバシャ", about: "連射しやすい基本の武器", ball: fast(1.5, { v: 660, g: 900, hold: 0.42 }), cost: 3, cool: 0.11, spread: 0.07, dmg: 24, paint: 22, trail: 9, size: 6, fan: [0], range: 190 },
     { kind: 1, name: "めんぼう", about: "ころがして太く塗る。ふりおろしも", ball: fast(1.5, { v: 480, g: 900, hold: 0.6, rise: 56, ahead: 14, far: 180 }), cost: 8, cool: 0.55, spread: 0.04, dmg: 34, paint: 15, trail: 4.5, size: 5, fan: [-0.4, -0.2, 0, 0.2, 0.4], wide: [-13, 0, 13], touch: 28, press: 250, crush: 62, eat: 9, run: 205, range: 110 },
     { kind: 2, name: "ストロー鉄砲", about: "長押しでためて、遠くを撃つ", ball: null, len: [180, 340], power: [38, 72], speed: 1.15, thrift: 0.75, range: 380 },
     { kind: 3, name: "おたま", about: "山なりに飛ぶ大つぶを3つ。落ちた所でもはねる", ball: splash, cost: 6, cool: 0.6, spread: 0.03, dmg: 52, paint: 34, trail: 8, size: 9, fan: [-0.15, 0, 0.15], range: 170 },
-    { kind: 4, name: "専用武器", about: "もちたぴ：大爆発のもちもち砲／こーん：広い計算ふで。来た弾をはね返す／ほし：つぎつぎ撃てる ながれ星砲／ウーパー：すばやい あわあわブラシ。来た弾をはね返す", by: [null,
+    { kind: 4, name: "専用武器", about: "もちたぴ：大爆発のもちもち砲／こーん：広い計算ふで。来た弾をはね返す／ほし：投げた所に、空から星がふってくるステッキ／ウーパー：床を走る波で、敵を押し流すポンプ", by: [null,
       { name: "もちもち砲", ball: { ...cannon, blast: 80 }, cost: 35, cool: 1.35, range: 230 },
       { name: "計算ふで", ball: null, reach: 105, half: 0.9, dmg: 42, cost: 12, cool: 0.55, range: 105, parry: 0.25 },
-      { name: "ながれ星砲", ball: { ...cannon, blast: 64 }, cost: 26, cool: 1, range: 230 },
-      { name: "あわあわブラシ", ball: null, reach: 92, half: 1.1, dmg: 36, cost: 10, cool: 0.47, range: 92, parry: 0.25 }] },
+      { name: "ほしふらしステッキ", ball: { ...cannon, blast: 32 }, rain: { n: 3, wide: 30, blast: 46, power: 0.6 }, cost: 28, cool: 1.05, range: 230 },
+      { name: "ざぶざぶポンプ", ball: null, wave: { n: 5, half: 0.22, far: 170, v: 300, push: 45 }, dmg: 42, cost: 14, cool: 0.75, range: 150 }] },
     { kind: 2, price: 2000, name: "スコープストロー", about: "ためると画面が拡大。射程がとても長いけど、ためるのはゆっくり", from: "ストロー鉄砲", ball: null, len: [280, 760], power: [30, 80], speed: 0.85, scope: true, range: 700 },
     { kind: 0, price: 1000, name: "シャワーバシャ", about: "こまかい弾をまきちらして、すごい速さで塗る。1発は弱い", from: "バシャバシャ", ball: fast(1.5, { v: 580, g: 900, hold: 0.38 }), cost: 1.5, cool: 0.07, spread: 0.2, dmg: 13, paint: 20, trail: 9, size: 5, fan: [0], range: 150 },
     { kind: 0, price: 1500, name: "みつまたバシャ", about: "3方向に同時に撃つ。近くで全部当てると強い", from: "バシャバシャ", ball: fast(1.5, { v: 620, g: 900, hold: 0.36 }), cost: 7, cool: 0.32, spread: 0.02, dmg: 22, paint: 20, trail: 8, size: 6, fan: [-0.16, 0, 0.16], range: 150 },
     { kind: 1, price: 1500, name: "でかめんぼう", about: "塗るはばが約2倍。でも足がおそく、ふりおろしもゆっくり", from: "めんぼう", ball: fast(1.5, { v: 500, g: 900, hold: 0.6, rise: 56, ahead: 14, far: 195 }), cost: 12, cool: 0.85, spread: 0.04, dmg: 44, paint: 17, trail: 5, size: 7, fan: [-0.5, -0.25, 0, 0.25, 0.5], wide: [-30, -15, 0, 15, 30], touch: 42, press: 300, crush: 62, eat: 13, run: 165, range: 110 },
     { kind: 3, price: 2000, name: "ぴょんぴょんおたま", about: "床で何回でもはねて、塗りながら進む。何かに当たるか、落ちると止まる", from: "おたま", ball: fast(1.35, { v: 300, g: 620, high: false }), cost: 8, cool: 0.45, spread: 0.03, dmg: 46, paint: 30, size: 9, fan: [0], bounce: true, range: 150 },
-    { kind: 4, price: 3000, name: "専用武器・改", about: "もちたぴ：分裂するもち砲／こーん：まわり全部をなぎはらうふで／ほし：分裂する流星砲／ウーパー：まわり全部をあらうブラシ。ふでとブラシは、来た弾もはね返す", from: "専用武器", by: [null,
+    { kind: 4, price: 3000, name: "専用武器・改", about: "もちたぴ：分裂するもち砲／こーん：まわり全部をなぎはらうふで／ほし：7つの星が、広くふりそそぐステッキ／ウーパー：まわり全部へ広がる大波。ふでは、来た弾もはね返す", from: "専用武器", by: [null,
       { name: "ぶんれつもち砲", ball: { ...cannon, blast: 58 }, split: 3, cost: 38, cool: 1.35, range: 230 },
       { name: "ぐるぐる計算ふで", ball: null, reach: 82, half: Math.PI, dmg: 38, cost: 14, cool: 0.6, range: 78, parry: 0.25 },
-      { name: "りゅうせいぐん砲", ball: { ...cannon, blast: 48 }, split: 3, cost: 30, cool: 1.05, range: 230 },
-      { name: "ぐるぐるあわブラシ", ball: null, reach: 74, half: Math.PI, dmg: 33, cost: 12, cool: 0.52, range: 70, parry: 0.25 }] },
+      { name: "りゅうせいぐんステッキ", ball: { ...cannon, blast: 32 }, rain: { n: 7, wide: 82, blast: 42, power: 0.45 }, cost: 36, cool: 1.3, range: 230 },
+      { name: "ぐるぐる大波", ball: null, wave: { n: 16, half: Math.PI, far: 82, v: 260, push: 45 }, dmg: 36, cost: 15, cool: 0.85, range: 74 }] },
     // back＝もどり始めるまでの秒 / spin＝撃ち続けると速くなる / home＝敵の方へ曲がる速さ / burst＝空ではじける数 / pound＝たたく広さ
     { kind: 2, price: 1800, name: "はやうちストロー", about: "すぐにたまるストロー。遠くへは届かないけど、つぎつぎ撃てる", from: "ストロー鉄砲", ball: null, len: [150, 150], power: [26, 34], speed: 2.6, thrift: 0.5, range: 260 },
     { kind: 0, price: 2500, name: "せんべいブーメラン", about: "まっすぐ飛んで、手元にもどってくる。行きと帰りの2回当たり、敵をつらぬく", ball: fast(2, { v: 400, g: 0 }), back: 0.25, len: [200, 0], cost: 8, cool: 0.62, spread: 0.01, dmg: 40, paint: 26, trail: 34, size: 9, fan: [0], range: 170 },
@@ -432,7 +433,7 @@ const build = (kind) => {
     { name: "げきからパワー", about: "ダメージが上がる", color: "#ff5a4e", fit: () => true, lv: [{ attack: 1.1 }, { attack: 1.18 }, { attack: 1.27 }, { attack: 1.6, rate: 0.68 }], top: "ものすごいダメージ！ でも連射がおそい" },
     { name: "ひろびろノズル", about: "塗りが広くなる", color: "#b98bff", fit: (a) => a.kind !== 2 && a.kind !== 5, lv: [{ paint: 1.12 }, { paint: 1.22 }, { paint: 1.35 }, { paint: 1.7, attack: 0.7 }], top: "ものすごく広く塗れる！ でもダメージがへる" },
     { name: "おおきなタンク", about: "エネルギーがたくさん入る", color: "#4fd08a", fit: () => true, lv: [{ tea: 1.25 }, { tea: 1.5 }, { tea: 1.8 }, { tea: 2.6, speed: 0.82 }], top: "ものすごく入る！ でも重くて足がおそい" },
-    { name: "かるわざベルト", about: "足が速くなる。近くで戦う武器だけ", color: "#ff8fc0", fit: (a) => a.kind === 1 || !!a.reach, lv: [{ speed: 1.05 }, { speed: 1.09 }, { speed: 1.14 }, { speed: 1.3, guard: 1.4 }], top: "ものすごく速い！ でも受けるダメージがふえる" },
+    { name: "かるわざベルト", about: "足が速くなる。近くで戦う武器だけ", color: "#ff8fc0", fit: (a) => a.kind === 1 || !!a.reach || !!a.wave, lv: [{ speed: 1.05 }, { speed: 1.09 }, { speed: 1.14 }, { speed: 1.3, guard: 1.4 }], top: "ものすごく速い！ でも受けるダメージがふえる" },
     { body: true, name: "しぜんかいふくバッジ", about: "HPが自然にもどるようになる", color: "#ff6f91", lv: [{ regen: 0.3 }, { regen: 0.5 }, { regen: 0.8 }, { regen: 1.8, hp: 0.75 }], top: "すごい速さでもどる！ でも最大HPがへる" },
     { body: true, name: "SPチャージバッジ", about: "SPがたまるようになる", color: "#ffd23f", lv: [{ spfill: 0.7 }, { spfill: 1 }, { spfill: 1.3 }, { spfill: 2.2, attack: 0.8 }], top: "ものすごくたまる！ でもダメージがへる" },
     { body: true, name: "エネルギーバッジ", about: "エネルギーがふつうにもどるようになる", color: "#35d0c0", lv: [{ refill: 1 }, { refill: 1.5 }, { refill: 2.1 }, { refill: 4, tea: 0.6 }], top: "ものすごく速くもどる！ でも入る量がへる" },

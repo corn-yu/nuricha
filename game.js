@@ -500,7 +500,7 @@ function shoot(c, o, by) {
   let [x, y, z] = [c.x, c.y, c.z + 18];
   if (o.rise) { z += o.rise; const nx = x + Math.cos(a) * o.ahead, ny = y + Math.sin(a) * o.ahead; if (!blocked(nx, ny, z)) { x = nx; y = ny; } }   // めんぼうは、ふり上げた頭の上から
   shots.push({ id: shotId++, x, y, z, vx: Math.cos(a) * flat, vy: Math.sin(a) * flat, vz: Math.sin(c.pitch) * sp, g: o.g,
-    dmg: o.dmg, paint: o.paint, trail: o.trail || 0, t: 0, blast: o.blast || 0, splash: !!o.splash, bounce: !!o.bounce, split: o.split || 0, hold: o.hold || 0, back: o.back, home: o.home || 0, burst: o.burst || 0, size: o.size,
+    dmg: o.dmg, paint: o.paint, trail: o.trail || 0, t: 0, blast: o.blast || 0, splash: !!o.splash, bounce: !!o.bounce, split: o.split || 0, hold: o.hold || 0, back: o.back, home: o.home || 0, burst: o.burst || 0, size: o.size, rain: o.rain, skin: o.skin,
     team: c.team, by, who: by || c.by });
 }
 const hits = (c, x, y, z, r) => { const big = c.big || 0; return Math.hypot(c.x - x, c.y - y) < r + big && Math.abs(c.z + 15 + big - z) < 17 + big + r / 2; };
@@ -597,6 +597,33 @@ function pound(c, a) {                                         // もちつき�
   fx.push(["splash", x | 0, y | 0, a.pound, c.team]);
 }
 
+// ざぶざぶポンプ：床を走る波。つぶが横にならんで進み、床を塗る。1つの波は、同じ相手に1回だけ当たる
+function surge(c, a) {
+  const { n, half, far, v } = a.wave, ring = half > 3, hit = new Set(), z = c.onFloor ? c.z : support(c.x, c.y, c.z);
+  for (let i = 0; i < n; i++) {
+    const k = ring ? i / n * Math.PI * 2 : (i / (n - 1) * 2 - 1) * half, side = ring ? 0 : (i - (n - 1) / 2) * 12, t = c.aim + k;
+    shots.push({ id: shotId++, x: c.x - Math.sin(c.aim) * side, y: c.y + Math.cos(c.aim) * side, z: z + 9, vx: Math.cos(t) * v, vy: Math.sin(t) * v, vz: 0, g: 900, hold: 0, dmg: a.dmg, paint: 20, trail: 0, t: 0, blast: 0, size: 11, skin: 91, team: c.team, by: c, who: c, wave: { hit, far, v, push: a.wave.push } });
+  }
+}
+function flood(s) {                                          // 波の1つぶ。まだ走るなら true
+  const w = s.wave, px = s.x, py = s.y, pz = s.z, low = pz - 9; s.vz = 0; s.x += s.vx * DT; s.y += s.vy * DT; w.far -= w.v * DT;
+  const back = parrier(s.team, s.x, s.y, s.z, s.vx, s.vy); if (back) { s.wave = null; fling(s, back); return true; }
+  if (!Stage.onFloor(s.x, s.y) || Stage.outside(s.x, s.y)) return false;
+  const floor = support(s.x, s.y, low + 12); if (ground(s.x, s.y) - low > 20 && floor - low < -20 || floor - low > 20 || blocked(s.x, s.y, low + 12)) { paintWall(px, py, low + 24, 24, s.team, s.by); return false; }   // 壁や高い段に当たると、くだけて壁を塗る
+  s.z = Math.max(floor, low - 420 * DT) + 9;                    // 低い段からは、流れ落ちる
+  const wall = gear.length ? wallBetween(s.team, px, py, pz, s.x, s.y, s.z) : null; if (wall) { if (!w.hit.has(wall)) { w.hit.add(wall); crack(wall, s.dmg, s.team, s.who); } return false; }
+  if (s.z - floor < 12 && Math.abs(ground(s.x, s.y) - floor) < 12) paint(s.x, s.y, s.paint, s.team, s.by);
+  for (const o of all()) {
+    if (o.dead > 0 || w.hit.has(o) || o === s.who || Math.hypot(o.x - s.x, o.y - s.y) > 24 + (o.big || 0) || Math.abs(o.z - s.z + 9) > 24 + (o.big || 0)) continue;   // ジャンプすれば、よけられる
+    if (o.team === s.team) { w.hit.add(o); if (!o.foe) mend(o, s.dmg * MEND * (s.who?.b?.care || 1), s.who); continue; }
+    if (o.safe > 0) continue; w.hit.add(o); damage(o, s.dmg, s.team, s.who);
+    if (o.big || o.roll > 0 || o.air || o.ride || o.sky || o.foe) continue;
+    for (let d = 0; d < w.push; d += 5) { const x = o.x + s.vx / w.v * 5, y = o.y + s.vy / w.v * 5; if (stuck(o, x, y) || !Stage.onFloor(x, y) || ground(x, y) - o.z > 6) break; o.x = x; o.y = y; }   // 床のない所や壁へは押さない
+  }
+  for (const t of [...turrets, ...gear.filter((o) => frail(o, s.team))]) if (t.team !== s.team && !w.hit.has(t) && Math.hypot(t.x - s.x, t.y - s.y) < 26 && Math.abs(t.z - s.z + 9) < 35) { w.hit.add(t); (t.kit === undefined ? hurtTurret : hurtGear)(t, s.dmg, s.team, s.who); }
+  return w.far > 0;
+}
+
 // 武器ごとの動き。held=ボタンを押している / moving=動いている
 function weapon(c, held, moving) {
   if (c.using) held = false;                                   // 回復アイテムを使っている間は、撃てない
@@ -637,7 +664,7 @@ function weapon(c, held, moving) {
     }
   } else if (held && can(a.cost)) {                            // 専用：もちたぴは爆発する弾、こーんはふで
     use(a.cost, a.cool);
-    if (a.pound) pound(c, a); else if (a.reach) brush(c); else shoot(c, { spread: 0.01, ...a.ball, split: a.split, dmg: 0, paint: 0, size: 17 }, c);
+    if (a.pound) pound(c, a); else if (a.reach) brush(c); else if (a.wave) surge(c, a); else shoot(c, { spread: 0.01, ...a.ball, split: a.split, rain: a.rain, skin: a.rain && 90, dmg: 0, paint: 0, size: 17 }, c);
   }
 }
 
@@ -856,7 +883,7 @@ function move(c, dx, dy) {
   const a = armOf(c);
   if (a.kind === 1 && c.held) sp = a.run;
   if (a.kind === 2 && c.charge > 0) sp = 115;
-  if (a.kind === 4 && !a.reach) sp *= 0.88;
+  if (a.kind === 4 && a.ball) sp *= 0.88;
   if (a.spin && c.held) sp *= 0.75;
   if (f && f !== c.team) sp = 85 * (c.b.mire || 1);
   if (push) sp += Math.max(0, swim - sp) * push;
@@ -1058,7 +1085,7 @@ function findWall(c) {                                          // 登れそう�
   for (const f of SOLO ? Stage.facesAround(c.x, c.y) : Stage.faces()) {
     const tall = f.top - f.low, u = clamp((c.x - f.x) * f.dx + (c.y - f.y) * f.dy, 24, f.long - 24); if (f.edge || f.long < 60 || tall < 45 || tall > 230) continue;
     const bx = f.x + f.dx * u, by = f.y + f.dy * u, d = Math.hypot(bx - c.x, by - c.y); if (d > top || (c.x - bx) * f.nx + (c.y - by) * f.ny < 15 || Math.abs(c.z - f.low) > 30) continue;
-    const far = armOf(c).reach || armOf(c).kind === 1 ? 34 : 80; let ok = Math.abs(support(bx - f.nx * 20, by - f.ny * 20, f.top) - f.top) < 12;
+    const far = armOf(c).reach || armOf(c).wave || armOf(c).kind === 1 ? 34 : 80; let ok = Math.abs(support(bx - f.nx * 20, by - f.ny * 20, f.top) - f.top) < 12;
     for (let k = 16; ok && k <= far; k += 16) if (stuck(c, bx + f.nx * k, by + f.ny * k)) ok = false;
     for (let k = far; ok && k < d; k += 20) { const q = k / d; if (stuck(c, bx + f.nx * far + (c.x - bx - f.nx * far) * q, by + f.ny * far + (c.y - by - f.ny * far) * q)) ok = false; }
     if (ok) { top = d; best = { f, u, d: far, t: 9 }; }
@@ -1077,7 +1104,7 @@ function cpu(c) {
   }
   c.exit = undefined;
   c.cool -= DT * Math.max(0, s - 0.7) * 2;
-  const a = armOf(c), range = a.range, ball = a.ball, near = a.kind === 1 || a.kind === 5 || !!a.reach;
+  const a = armOf(c), range = a.range, ball = a.ball, near = a.kind === 1 || a.kind === 5 || !!a.reach || !!a.wave;
   m.n++; if (m.n % 4 === 0) look(c, m, f, s, range);
   if (m.foe && (m.foe.dead > 0 || m.foe.hp <= 0 || c.bare)) m.foe = null;                // 武器がないうちは、戦わずにさがす
   if (SOLO && solo.on && solo.risky(c) && !m.ran) { m.ran = true; c.think = 0; m.foe = null; c.wall = null; } else if (SOLO && solo.on && !solo.risky(c)) m.ran = false;
@@ -1319,6 +1346,7 @@ function update() {
   const born = [];                                             // このとき新しく生まれた弾
   shots = shots.filter((s) => {
     s.t -= DT; const drop = s.hold > 0 ? Math.max(0, DT - s.hold) : DT; s.hold -= DT; s.vz -= s.g * drop;   // はじめは、まっすぐ飛ぶ
+    if (s.wave) return flood(s);
     if (s.home) chase(s);
     if (s.back !== undefined) return boomerang(s);
     const px = s.x, py = s.y, pz = s.z;
@@ -1348,6 +1376,10 @@ function update() {
     if (s.blast) {
       if (!land && !target && !machine) return true;
       explode(s, lx, ly);
+      if (s.rain) for (let i = 0, { n, wide, blast, power } = s.rain; i < n; i++) {   // ほしふらし：落ちた所へ、空から星が順番に落ちてくる
+        const t = i * 2.4, r = i ? wide * Math.sqrt(i / (n - 1)) : 0;
+        born.push({ ...s, id: shotId++, x: lx + Math.cos(t) * r, y: ly + Math.sin(t) * r, z: Math.max(s.z, floor) + 260 + i * 80, vx: 0, vy: 0, vz: -560, g: 0, hold: 0, blast, power, rain: null, size: 13, healed: null });
+      }
       for (let i = 0; i < s.split; i++) {                      // ぶんれつもち砲：小さなもちが四方へ飛んで、もう一度爆発する
         const t = (i + 0.5) / s.split * Math.PI * 2;
         born.push({ ...s, id: shotId++, x: lx, y: ly, z: Math.max(s.z, floor) + 6, vx: Math.cos(t) * 162, vy: Math.sin(t) * 162, vz: 324, blast: 32, dab: 24, power: 0.35, split: 0, hold: 0, size: 10, healed: null });
@@ -1427,7 +1459,7 @@ function snapshot() {
         +(c.gauge / SP_NEED).toFixed(2), c.roll > 0 ? dashing(c) ? 2 : 1 : 0, Math.round(c.z), +c.pitch.toFixed(2),
         c.streak, p && p.ready ? 1 + p.mode : 0, Math.round(fullHp(c)), c.kit, Math.round(c.tea * tank(c)), Math.ceil(calmLeft(c)), Math.ceil(c.back), Math.round(100 * tank(c)), c.folk + 100 * (c.cast || 0) + 10000 * (c.shine || 0), (c.tosses || 0) * 10 + (c.acts || 0), ...(SOLO ? [Math.round(solo.armor(c)), c.sky || 0, c.knock ? 1 : c.ghost ? 2 : 0, c.knock ? Math.ceil(c.knock.t) : c.ghost ? Math.ceil(c.ghost.t) : 0, c.knock ? +c.knock.help.toFixed(2) : 0, solo.on ? solo.seatNo(c) : 0] : [])];
     }),
-    shots: shots.map((s) => [s.id, Math.round(s.x), Math.round(s.y), Math.round(s.z), s.size, s.team, ...(s.back !== undefined ? [1] : s.trail ? [] : s.sub !== undefined ? [0, 1, s.sub] : [0, 1])]).concat(tower.on ? tower.orbs() : []),
+    shots: shots.map((s) => [s.id, Math.round(s.x), Math.round(s.y), Math.round(s.z), s.size, s.team, ...(s.back !== undefined ? [1] : s.trail ? [] : s.sub !== undefined ? [0, 1, s.sub] : s.skin ? [0, 1, s.skin] : [0, 1])]).concat(tower.on ? tower.orbs() : []),
     turrets: turrets.map((t) => [Math.round(t.x), Math.round(t.y), +t.aim.toFixed(2), Math.round(t.z), +Math.max(0, t.hp / MACHINE).toFixed(2), ...(SOLO ? [t.team] : [])]),
     gear: gear.map((o) => [o.kit, Math.round(o.x), Math.round(o.y), Math.round(o.z), o.team, +o.t.toFixed(1), ...(o.kit === 7 || o.kit === 10 ? [+o.aim.toFixed(2)] : []), ...(o.kit === 7 ? [+(o.hp / SUBS[7].hp).toFixed(2)] : o.hp > 0 && o.hp < SUBS[o.kit].hp ? [...(o.kit === 10 ? [] : [0]), +(o.hp / SUBS[o.kit].hp).toFixed(2)] : [])]),
     ...(solo.on ? { solo: { ...solo.view(), turf: turfView() } } : {}), tower: tower.view(), dango: dango.view(), koshi: koshi.view(),
