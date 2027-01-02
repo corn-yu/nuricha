@@ -1,5 +1,5 @@
 // ページの中の部屋。ページとは [つなぎ番号, 種類, 中身] でやりとりする（bundle.js が docs/local.js に入れる）
-const game = need("./lobby.js")(), Up = need("./upgrades.js"), { ARMS, SUBS, CAST, CARDS, CARD_TOP } = need("./docs/stage.js");
+const game = need("./lobby.js")(), Up = need("./upgrades.js"), { ARMS, SUBS, CAST, CARDS, CARD_TOP, FUSE } = need("./docs/stage.js");
 const bags = new Map(), players = new Map();
 game.useStore({ get: (key) => bags.get(key), put: () => {}, noPay: true });   // ここでの試合では、ポイントは増えない
 // ほかの人のPCから来る持ちものなので、形をたしかめてから使う
@@ -12,7 +12,7 @@ function clean(v) {
   }
   p.arms = ids(v.arms, ARMS); p.subs = ids(v.subs, SUBS);
   Up.equip(p, v.equip);
-  p.cast = ids(v.cast, CAST); p.cards = ids(v.cards, CARDS); p.deck = {}; for (const id of p.cards) { const d = v.deck?.[id]; if (Array.isArray(d) && d.length === CARD_TOP && d.every((n) => Number.isInteger(n) && n >= 0 && n <= 4) && d.some(Boolean)) p.deck[id] = [...d]; } p.tools = ids(v.tools, ARMS); p.grow = {}; p.face = {}; p.form = {}; p.mods = {};
+  p.cast = ids(v.cast, CAST); p.cards = ids(v.cards, CARDS); p.deck = {}; for (const id of p.cards) { const d = v.deck?.[id]; if (Array.isArray(d) && d.length === CARD_TOP && d.every((n) => Number.isInteger(n) && n >= 0 && n <= FUSE ** (CARD_TOP - 1)) && d.some(Boolean)) p.deck[id] = [...d]; } p.tools = ids(v.tools, ARMS); p.grow = {}; p.face = {}; p.form = {}; p.mods = {};
   CAST.forEach((c, id) => { const xp = v.grow?.[id]; if (Number.isSafeInteger(xp) && xp > 0) p.grow[id] = xp; Up.trade(p, { what: "form", id, n: v.form?.[id] }); });
   for (const kind of [1, 2, 3, 4]) if (CAST[v.face?.[kind]]?.kind === kind) Up.trade(p, { what: "face", id: v.face[kind] });
   ARMS.forEach((_, id) => Up.trade(p, { what: "mod", id, n: v.mods?.[id] })); Up.trade(p, { what: "hold", list: v.hold });

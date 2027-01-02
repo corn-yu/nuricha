@@ -2957,8 +2957,8 @@ const OWN = {
   face: (p, m) => whole(m.id, 0, CAST.length - 1) && hasCast(p, m.id) && !!((p.face ||= {})[CAST[m.id].kind] = m.id, 1),
   form: (p, m) => whole(m.id, 0, CAST.length - 1) && whole(m.n, 0, 2) && levelOf(p, m.id) >= FORM_LV && !!((p.form ||= {})[m.id] = m.n, 1),
   card: (p, m) => {                                            // 同じ技も、いちばん上のLvになる分まで買える
-    if (!whole(m.id, 0, CARDS.length - 1) || cardWorth(p, m.id) >= FUSE ** (CARD_TOP - 1) || p.points < CARDS[m.id].price) return false;
-    const had = !!p.cards?.includes(m.id), d = [...deckOf(p, m.id)]; p.points -= CARDS[m.id].price; d[0]++; (p.deck ||= {})[m.id] = d;
+    const n = m.n ?? 1; if (!whole(m.id, 0, CARDS.length - 1) || !whole(n, 1, FUSE) || cardWorth(p, m.id) + n > FUSE ** (CARD_TOP - 1) || p.points < CARDS[m.id].price * n) return false;
+    const had = !!p.cards?.includes(m.id), d = [...deckOf(p, m.id)]; p.points -= CARDS[m.id].price * n; d[0] += n; (p.deck ||= {})[m.id] = d;
     if (!had) { (p.cards ||= []).push(m.id); if (cardsOf(p).length < HOLD) p.hold = [...cardsOf(p), m.id]; } return true;
   },
   fuse: (p, m) => {                                            // 同じ技カードの合体
@@ -3502,7 +3502,7 @@ const build = (kind) => {
     { name: "ひとくち休み", ups: ["敵をたおすと、HPが52もどる", "敵をたおすと、HPが64もどる"], price: 1000, about: "敵をたおすと、HPが40もどる" }, { name: "まんたん", ups: ["敵をたおすと、エネルギーが満タンになって、HPも12もどる", "敵をたおすと、エネルギーが満タンになって、HPも24もどる"], price: 800, about: "敵をたおすと、エネルギーが満タンになる" },
     { name: "火事場のもち力", ups: ["HPが30%より少ない間、足が39%速くなる", "HPが30%より少ない間、足が48%速くなる"], price: 800, about: "HPが30%より少ない間、足が30%速くなる" }, { name: "おきみやげ", ups: ["やられると、その場で爆発して大きく塗る（広さ1.3倍）", "やられると、その場で爆発して大きく塗る（広さ1.6倍）"], price: 1000, about: "やられると、その場で爆発して大きく塗る" },
     { name: "とびだし", ups: ["もぐった所から出て1秒間、ダメージが26%多い", "もぐった所から出て1秒間、ダメージが32%多い"], price: 1000, about: "もぐった所から出て1秒間、ダメージが20%多い" }, { name: "出だし好調", ups: ["出てきてから8秒間、受けるダメージが39%少ない", "出てきてから8秒間、受けるダメージが48%少ない"], price: 800, about: "出てきてから8秒間、受けるダメージが30%少ない" },
-  ], HOLD = 2, FUSE = 2, CARD_TOP = 3, CARD_POW = [0, 1, 1.3, 1.6];   // 同じ技カード FUSE まいで1つ上へ。CARD_POW＝Lvごとの効き目の倍率（ups＝Lv2・Lv3 の説明）
+  ], HOLD = 2, FUSE = 10, CARD_TOP = 3, CARD_POW = [0, 1, 1.3, 1.6];   // 同じ技カード FUSE まいで1つ上へ。CARD_POW＝Lvごとの効き目の倍率（ups＝Lv2・Lv3 の説明）
   const deckOf = (p, id) => p?.deck?.[id] || [p?.cards?.includes(id) ? 1 : 0, 0, 0], cardLv = (p, id) => deckOf(p, id).findLastIndex((n) => n > 0) + 1, cardWorth = (p, id) => deckOf(p, id).reduce((a, n, i) => a + n * FUSE ** i, 0);   // 持っている枚数（Lv1〜3）・いちばん上のLv・Lv1で数えた枚数
   // 同じ種類の強化を3つつけると出るおまけ
   const SETS = { attack: "敵をたおすと、そこに色がどばっと広がる", hp: "敵の色の上でも、HPがへらない", heal: "もぐっている間、近くのなかまも回復する", sp: "出てくるとき、SPが30%たまっている", speed: "ジャンプが3割高くなる", rate: "うち続けると、連射がだんだん速くなる（最大20%）", tea: "もぐったときの、エネルギーのもどりが1.6倍", paint: "歩いた所も、少しずつ塗れる" }, TRIO = 3;
@@ -3805,7 +3805,7 @@ module.exports = ({ quiet = QUIET, sweep = SWEEP } = {}) => {
 });
 const need = fresh();
 // ページの中の部屋。ページとは [つなぎ番号, 種類, 中身] でやりとりする（bundle.js が docs/local.js に入れる）
-const game = need("./lobby.js")(), Up = need("./upgrades.js"), { ARMS, SUBS, CAST, CARDS, CARD_TOP } = need("./docs/stage.js");
+const game = need("./lobby.js")(), Up = need("./upgrades.js"), { ARMS, SUBS, CAST, CARDS, CARD_TOP, FUSE } = need("./docs/stage.js");
 const bags = new Map(), players = new Map();
 game.useStore({ get: (key) => bags.get(key), put: () => {}, noPay: true });   // ここでの試合では、ポイントは増えない
 // ほかの人のPCから来る持ちものなので、形をたしかめてから使う
@@ -3818,7 +3818,7 @@ function clean(v) {
   }
   p.arms = ids(v.arms, ARMS); p.subs = ids(v.subs, SUBS);
   Up.equip(p, v.equip);
-  p.cast = ids(v.cast, CAST); p.cards = ids(v.cards, CARDS); p.deck = {}; for (const id of p.cards) { const d = v.deck?.[id]; if (Array.isArray(d) && d.length === CARD_TOP && d.every((n) => Number.isInteger(n) && n >= 0 && n <= 4) && d.some(Boolean)) p.deck[id] = [...d]; } p.tools = ids(v.tools, ARMS); p.grow = {}; p.face = {}; p.form = {}; p.mods = {};
+  p.cast = ids(v.cast, CAST); p.cards = ids(v.cards, CARDS); p.deck = {}; for (const id of p.cards) { const d = v.deck?.[id]; if (Array.isArray(d) && d.length === CARD_TOP && d.every((n) => Number.isInteger(n) && n >= 0 && n <= FUSE ** (CARD_TOP - 1)) && d.some(Boolean)) p.deck[id] = [...d]; } p.tools = ids(v.tools, ARMS); p.grow = {}; p.face = {}; p.form = {}; p.mods = {};
   CAST.forEach((c, id) => { const xp = v.grow?.[id]; if (Number.isSafeInteger(xp) && xp > 0) p.grow[id] = xp; Up.trade(p, { what: "form", id, n: v.form?.[id] }); });
   for (const kind of [1, 2, 3, 4]) if (CAST[v.face?.[kind]]?.kind === kind) Up.trade(p, { what: "face", id: v.face[kind] });
   ARMS.forEach((_, id) => Up.trade(p, { what: "mod", id, n: v.mods?.[id] })); Up.trade(p, { what: "hold", list: v.hold });

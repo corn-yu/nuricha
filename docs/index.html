@@ -186,7 +186,7 @@
   #tabs { display: flex; gap: 10px; justify-content: center; } #tabs button { min-width: 92px; } #casts { margin: 8px 0 4px; } #casts .note { margin-bottom: 6px; } #tech .grid { margin-top: 12px; } .kin { grid-column: 1 / -1; justify-self: start; font-weight: 800; font-size: 17px; margin-top: 4px; background: #fff; border: 3px solid var(--ink); border-radius: 99px; padding: 2px 16px; } .lvbar { height: 9px; border: 2px solid var(--ink); border-radius: 9px; background: #fff; overflow: hidden; margin: 3px 0 8px; } .lvbar i { display: block; height: 100%; background: #4fc95a; } .card .row.pickone button.on { background: var(--hi); } .card .tune { border-top: 2px dashed #d9d3c2; margin-top: 10px; padding-top: 6px; } .card.soon .pic { opacity: 0.9; } #trios { text-align: center; font-size: 14px; line-height: 1.7; } #trios b { background: #ffe27a; border-radius: 8px; padding: 1px 8px; } #note { text-align: center; font-size: 14px; } #ups { display: grid; gap: 14px; } #ups > .say { text-wrap: balance; text-align: center; font-size: 14px; line-height: 1.6; }
   #cast[hidden], #tech[hidden] { display: none; } #cast, #tech .grid, #cards, #arms, #subs { display: grid; grid-template-columns: repeat(auto-fill, minmax(222px, 1fr)); gap: 12px; }
   .card { background: #fff; border: 3px solid var(--ink); border-radius: 18px; padding: 12px 14px; font-size: 13px; line-height: 1.55; display: flex; flex-direction: column; } .card.mine { background: #fff6c9; }
-  .card .face { display: flex; align-items: center; gap: 12px; margin: 2px 0 8px; } .card .face .tile { width: 46px; height: 46px; flex: none; cursor: default; box-shadow: none; } .card .face .tile svg { width: 28px; height: 28px; } .card .face .tile i { display: none; } .card b { font-size: 18px; } .card .kind { color: #6a6d84; } .card .own { margin-top: auto; padding-top: 10px; color: #7a5200; } .card > button { margin-top: auto; width: 100%; } .card > button:not(:first-child) { margin-top: auto; } .card .gap { height: 10px; flex: none; }
+  .card .row.buy.two { grid-template-columns: 1fr 1fr; } .card .face { display: flex; align-items: center; gap: 12px; margin: 2px 0 8px; } .card .face .tile { width: 46px; height: 46px; flex: none; cursor: default; box-shadow: none; } .card .face .tile svg { width: 28px; height: 28px; } .card .face .tile i { display: none; } .card b { font-size: 18px; } .card .kind { color: #6a6d84; } .card .own { margin-top: auto; padding-top: 10px; color: #7a5200; } .card > button { margin-top: auto; width: 100%; } .card > button:not(:first-child) { margin-top: auto; } .card .gap { height: 10px; flex: none; }
   .card .pic { width: 100%; height: 96px; object-fit: contain; margin: 0 0 4px; } .choices button:has(.pic) { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 128px; padding: 8px 6px; border-radius: 16px; font-size: 13px; line-height: 1.25; } .choices .pic { width: 100%; height: 58px; object-fit: contain; }
   .card button { font-size: 13px; padding: 4px 8px; white-space: pre-line; } .card .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 8px; } .card .row.buy { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: auto; padding-top: 10px; } .card .row.buy button { border-radius: 12px; line-height: 1.35; padding: 4px 2px; } .card .row span { flex: 1 0 100%; }
   /* 右上の小さいボタン。試合中だけ、地図とぶつからないように右下へ */
@@ -3114,7 +3114,7 @@ function grab(el, item, from) {
   el.oncontextmenu = (e) => e.preventDefault(); el.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); chosenTile = item; hint = ""; drawChest(); } };
 }
 function dropDrag() { if (!drag) return; clearTimeout(drag.wait); drag.el.classList.remove("held"); drag = null; $("ghost").hidden = true; for (const b of $("gear").querySelectorAll(".over")) b.classList.remove("over"); fuseSpot(null); }
-function fuseSpot(t) { const ok = !!t && canFuse(t); $("fuse").classList.toggle("ok", ok); $("fuse").firstChild.textContent = "合体"; $("fuse").lastChild.textContent = t ? fuseNote(t) : `ここへ入れる（強化は${NEED}個、技は${Stage.FUSE}まいで1つ上へ）`; }
+function fuseSpot(t) { const ok = !!t && canFuse(t); $("fuse").classList.toggle("ok", ok); $("fuse").firstChild.textContent = "合体"; $("fuse").lastChild.textContent = t ? fuseNote(t) : `ここへ入れる（${NEED === Stage.FUSE ? `強化も技も、同じ物${NEED}こで1つ上へ` : `強化は${NEED}個、技は${Stage.FUSE}まいで1つ上へ`}）`; }
 const spotAt = (x, y) => { const e = document.elementFromPoint(x, y)?.closest("[data-slot],[data-fuse],#chest"); return e && (!e.dataset.slot || (e.dataset.card === "1") === isCard(drag.item)) ? e : null; };
 function lift() {
   drag.moved = true; Sound.play("grab"); $("ghost").replaceChildren(tileOf(drag.item)); $("ghost").hidden = false; drag.el.classList.add("held"); fuseSpot(drag.item); trail();
@@ -3193,12 +3193,16 @@ function drawCast() {
   })); }
   $("cast").replaceChildren(...cards);
 }
+// 1まい・10まいのボタン
+function buyRow(c, id, left) {
+  const row = make("div", ""); row.className = "row buy two"; for (const n of [1, Stage.FUSE]) row.append(make("button", `${n}まい\n${(c.price * n).toLocaleString()}P`, () => { Sound.play("merge"); trade("own", { what: "card", id, n }); }, !bag || n > left || bag.points < c.price * n)); return row;
+}
 // 技カードを買う所。買った物は、上の箱に入る
 function drawTech() {
   const grid = make("div", ""); grid.className = "grid";
-  grid.append(...Stage.CARDS.map((c, id) => { const lv = Stage.cardLv(bag, id), full = Stage.cardWorth(bag, id) >= Stage.FUSE ** (Stage.CARD_TOP - 1), card = make("div", ""), head = make("div", ""); card.className = lv ? "card mine" : "card"; head.className = "face"; head.append(tileOf(["card", id, Math.max(1, lv)]), make("b", c.name));
+  grid.append(...Stage.CARDS.map((c, id) => { const lv = Stage.cardLv(bag, id), room_ = Stage.FUSE ** (Stage.CARD_TOP - 1) - Stage.cardWorth(bag, id), full = room_ <= 0, card = make("div", ""), head = make("div", ""); card.className = lv ? "card mine" : "card"; head.className = "face"; head.append(tileOf(["card", id, Math.max(1, lv)]), make("b", c.name));
     card.append(head, make("div", lv > 1 ? c.ups[lv - 2] : c.about), Object.assign(make("div", lv >= Stage.CARD_TOP ? "いちばん上のLv" : `Lv${Math.max(1, lv) + 1}：${c.ups[Math.max(1, lv) - 1]}`), { className: "kind" }), Object.assign(make("div", ""), { className: "gap" }),
-      full ? Object.assign(make("div", lv >= Stage.CARD_TOP ? "★ いちばん上" : "★ 合体すれば、いちばん上になる"), { className: "own" }) : make("button", `${c.price.toLocaleString()}P で${lv ? "もう1まい" : ""}買う`, () => { Sound.play("merge"); trade("own", { what: "card", id }); }, !bag || bag.points < c.price)); return card; }));
+      full ? Object.assign(make("div", lv >= Stage.CARD_TOP ? "★ いちばん上" : "★ 合体すれば、いちばん上になる"), { className: "own" }) : buyRow(c, id, room_)); return card; }));
   $("tech").replaceChildren(Object.assign(make("div", `技カードは、動きが変わる強化。同じ技を${Stage.FUSE}まい合体すると、1つ上のLvになる（Lv${Stage.CARD_TOP}まで）`), { className: "say", style: "text-align:center;font-size:14px" }), grid);
 }
 // 武器の改造
