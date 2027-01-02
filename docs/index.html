@@ -252,6 +252,7 @@
   @media (max-width: 620px) { #pack .toss { position: sticky; bottom: 0; background: #fffdf6; } }   /* せまい縦の画面でも、いつも見える */
   @media (max-height: 480px) { .touch { width: 62px; height: 62px; } #tdive { bottom: 64px !important; } #tjump { bottom: 132px !important; } #tsp { bottom: 200px !important; } #tsub { bottom: 64px !important; right: 84px; } #ttake { bottom: 132px !important; right: 84px; } #tping { bottom: 200px !important; right: 84px !important; } #tride { bottom: 132px !important; right: 154px !important; } #lord { top: 76px; font-size: 12px; } #lord > div { height: 9px; border-width: 2px; } }
   [hidden] { display: none !important; }
+#friendinfo { margin: 0; padding: 10px 14px; text-align: center; line-height: 1.7; font-size: 14px; background: #fff; border-radius: 12px; }
 </style>
 </head>
 <body>
@@ -320,13 +321,14 @@
     <button class="big main" id="tobattle">戦いに行く</button>
     <button class="big" id="totower">協力モード</button>
     <button class="big" id="toshop">ショップ</button>
-    <button class="big" id="tofriends" hidden>友達と遊ぶ</button>
+    <button class="big" id="tofriends">友達と遊ぶ</button>
   </div>
   <div class="line"><button id="tomove">ポイントの引きつぎ</button><button id="quitapp" hidden>ゲームをおわる</button></div>
 </div>
 <div id="friends" class="page" hidden>
   <div class="head"><button class="back" id="friendsback">← もどる</button><h2>友達と遊ぶ</h2></div>
   <div class="body"><div class="in slim">
+    <p id="friendinfo">サーバーを使わず、友達とパソコン同士でつなぎます。<br>この部屋の試合では、ポイントはたまりません。</p>
     <div class="box" id="hostbox"><h3>部屋を作る</h3><p>出てきたコードを、友達に教えてね。</p><button class="main" id="makeroom">部屋を作る</button></div>
     <div class="box" id="codebox" hidden><h3>部屋コード</h3><div class="line"><b id="roomcode"></b><button id="copycode">コピー</button></div><p>作った人がゲームを閉じると、部屋も終わります。</p></div>
     <div class="box" id="joinbox"><h3>友達の部屋に入る</h3><p>友達から聞いたコードを入れてね。</p><div class="line"><input id="joincode" maxlength="6" autocomplete="off" placeholder="6文字のコード" style="flex:1"><button id="joinroom">入る</button></div></div>
@@ -1947,7 +1949,9 @@ function port(onText) {
   return { say: (t) => room?.postMessage([id, "say", t]), close: () => { ports.delete(id); room?.postMessage([id, "close"]); } };
 }
 function soloLink() { const l = link((t) => p.say(t), () => p.close()), p = port((t) => (t === null ? l.end() : l.take(t))); return l; }
-// つなぐ先を変える
+// つなぐ先を変える。友達の部屋にいる間は、サーバーにはつながない（無料で使える分を、へらさないため）
+let wasOnline = false;                                         // サーバーが動いているのに、友達の部屋をえらんだ。出たら、オンラインにもどる
+const toFriends = (to) => { if (place === "online") wasOnline = true; moveTo(to); }, fromFriends = () => { const back = wasOnline; wasOnline = false; moveTo(back ? "online" : "solo"); };
 function moveTo(to) {
   if (source) { source.onmessage = source.onclose = source.onopen = null; try { source.close(); } catch {} }
   if (to !== "solo" && room) { room.terminate(); room = null; ports.clear(); }
@@ -1977,9 +1981,9 @@ function gotBag(m) {
 }
 const savedBag = () => { try { return JSON.parse(localStorage.getItem("nuricha-bag")); } catch { return null; } };
 function drawPlace() {
-  $("tofriends").hidden = place === "online"; $("toshop").hidden = place === "friend";
+  $("toshop").hidden = place === "friend";
   if (place !== "online") for (const x of document.querySelectorAll(".points")) x.textContent = placeText();
-  if (place === "solo") $("shop").querySelector(".points").textContent = savedBag() ? `${(bag?.points ?? 0).toLocaleString()} ポイント（お休み中の買い物は、オンラインにもどると本物の部屋にもとどきます）` : "ポイントは、オンラインに一度つながると出ます。今は見るだけ";
+  if (place === "solo") $("shop").querySelector(".points").textContent = savedBag() ? `${(bag?.points ?? 0).toLocaleString()} ポイント（${wasOnline ? "ここでの買い物は、部屋から出る" : "お休み中の買い物は、オンラインにもどる"}と本物の部屋にもとどきます）` : "ポイントは、オンラインに一度つながると出ます。今は見るだけ";
   const on = !!code || place === "friend";
   $("hostbox").hidden = $("joinbox").hidden = on; $("codebox").hidden = !code; $("leaveroom").hidden = !on; $("roomcode").textContent = code;
 }
@@ -2005,7 +2009,7 @@ async function makeRoom() {
   tellRoom("部屋を作っています…");
   try { await loadPeer(); } catch { return tellRoom("つなぐ道具を読みこめませんでした。インターネットをたしかめてね"); }
   const mine = Array.from(crypto.getRandomValues(new Uint8Array(6)), (n) => LETTERS[n % LETTERS.length]).join(""), p = peer = new Peer(PEER + mine);
-  p.on("open", () => { if (peer !== p) return; code = mine; tellRoom("コードを友達に教えてね。入ってきたら「戦いに行く」から対戦を立てよう"); drawPlace(); });
+  p.on("open", () => { if (peer !== p || code) return; code = mine; tellRoom("コードを友達に教えてね。入ってきたら「戦いに行く」から対戦を立てよう"); if (place === "online") toFriends("solo"); else drawPlace(); });
   p.on("disconnected", () => { setTimeout(() => { if (peer === p && !p.destroyed) p.reconnect(); }, 3000); });   // 案内所と切れても、つながっている友達はそのまま
   p.on("error", () => { if (peer === p && !code) { closePeer(); drawPlace(); tellRoom("部屋を作れませんでした。もう一度押してみてね"); } });
   p.on("connection", (c) => {
@@ -2033,7 +2037,7 @@ async function joinRoom() {
     let heard = Date.now();
     const watch = setInterval(() => { if (l.readyState !== 1) return clearInterval(watch); if (guest !== l) return; if (c.open) c.send('{"type":"ping"}'); if (Date.now() - heard > 8000) l.end(); }, 2000);
     c.on("data", (t) => { heard = Date.now(); if (typeof t === "string") l.take(t); });
-    c.on("open", () => { if (peer !== p) return; clearTimeout(timer); heard = Date.now(); guest = l; tellRoom("友達の部屋にいます"); moveTo("friend"); go("home"); });
+    c.on("open", () => { if (peer !== p) return; clearTimeout(timer); heard = Date.now(); guest = l; tellRoom("友達の部屋にいます"); toFriends("friend"); go("home"); });
     c.on("close", () => l.end()); c.on("error", () => l.end());
   });
 }
@@ -2041,7 +2045,7 @@ addEventListener("pagehide", () => peer?.destroy());               // 閉じる�
 $("tofriends").onclick = () => { tellRoom(""); drawPlace(); go("friends"); }; $("friendsback").onclick = () => go("home");
 $("makeroom").onclick = makeRoom; $("joinroom").onclick = joinRoom;
 $("copycode").onclick = async () => { try { await navigator.clipboard.writeText(code); tellRoom("コピーしました！"); } catch { tellRoom("コピーできませんでした。文字を見て伝えてね"); } };
-$("leaveroom").onclick = () => { closePeer(); tellRoom(""); room?.terminate(); room = null; ports.clear(); moveTo("solo"); };
+$("leaveroom").onclick = () => { if (source) source.onclose = null; closePeer(); tellRoom(""); room?.terminate(); room = null; ports.clear(); fromFriends(); };   // 自分で出るときは、「切れた」の片づけを重ねない
 // GitHub Pages とアプリは画面を見せるだけなので、試合は Cloudflare の部屋につなぐ
 const SERVER = location.hostname.endsWith(".github.io") ? "wss://nuricha.tamariba-app.workers.dev" : `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}`;
 const unrun = (text) => { let all = 0; for (let i = 1; i < text.length; i += 2) all += text.charCodeAt(i) - 256; const list = new Uint8Array(all); for (let i = 0, k = 0; i < text.length; i += 2) { const n = text.charCodeAt(i + 1) - 256; list.fill(text.charCodeAt(i) - 48, k, k += n); } return list; };   // まとめて送られてきた升をもどす
@@ -2130,12 +2134,12 @@ function lostLink(e) {
     if (match) { match = null; go("hub"); $("hubnote").textContent = "通信が切れたので、対戦から出ました"; }
     joined = false; rooms = []; drawRooms(); snap = null; if (place === "online") bag = null; me = { slot: -1 }; drawShop();
     show(true); $("hud").hidden = $("final").hidden = true;
-    if (place === "friend") { closePeer(); moveTo("solo"); go("friends"); tellRoom("友達の部屋が終わりました"); return; }
+    if (place === "friend") { closePeer(); fromFriends(); go("friends"); tellRoom("友達の部屋が終わりました"); return; }
     if (place === "solo" || e.code === 4429 || ++fails >= 2) { moveTo("solo"); return; }   // サーバーが休みなら、このPCの中で遊ぶ
     const wait = retry; retry = Math.min(60, retry * 2);
     $("status").textContent = `サーバーにつながりません。${wait}秒後につなぎ直します`;
     show(true); $("hud").hidden = $("final").hidden = true;
-    setTimeout(connect, wait * 1000);
+    const was = source; setTimeout(() => { if (source === was) connect(); }, wait * 1000);   // 待つ間に友達の部屋へ行ったら、つなぎ直さない
 }
 
 // ---------- 音 ----------
