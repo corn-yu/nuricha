@@ -19,7 +19,9 @@ const chosenSub = (p) => Up.canSub(p.profile, p.input.kit) ? p.input.kit : 0;
 const chosen = (p) => Up.canUse(p.profile, p.input.weapon) ? p.input.weapon : 0;
 const ROLL = { time: 5, speed: 255, dmg: 40, gap: 0.6, guard: 1 / 3 };   // もちんもちんころころ：speed はふつうに歩く速さ（185）の1.38倍。3回ひくと倒せる強さ。同じ相手は gap 秒あけてから次の1回。guard=転がっている間に受けるダメージの割合
 const SP_NEED = 800;              // SP がたまる量。塔では、1升目塗ると 1 たまる
-const SP_PACE = [1, 1.2, 1];   // 対戦で、1升目塗るとたまる量（もちたぴ / こーん）。こーんは塗るのが速いので少なめ
+const DASH = { time: 2.4, speed: 430, dmg: 45, blast: 92, paint: 40 };   // スターダッシュ：向いている方へ突進。通り道を塗り、さわった敵にダメージ。最後に爆発
+const SURF = { waves: [85, 125, 165], gap: 0.75, heal: 30, dmg: 32 };   // ざぶーん：まわりに広がる3つの波。味方のHPをもどし、敵にダメージ。塗りもする
+const SP_PACE = [1, 1.2, 1, 1.1, 1.1];   // 対戦で、1升目塗るとたまる量（もちたぴ / こーん / ほし / ウーパー）。こーんは塗るのが速いので少なめ
 const SP_WAIT = 38;               // 対戦では、どんなに塗っても、満タンまでこの秒数はかかる（1試合に多くて5〜6回）
 // 覚醒モード：やられずに KOS 人たおすと入り、AWAKE_TIME 秒で切れる（塔では、やられるまで続く）。数字は何倍になるか
 const AWAKE = { kos: 3, hp: 180, attack: 1.5, speed: 1.25, rate: 1.6, gauge: 2, tea: 1.5 };   // tea＝エネルギーの容量
@@ -62,9 +64,9 @@ const deeds = () => ({ paint: 0, ko: 0 });
 const slots = Array.from({ length: SIDE * 2 }, (_, n) => ({ team: SOLO ? n + 1 : n < SIDE ? 1 : 2, i: SOLO ? n % 5 : n % SIDE, player: null, folk: (SOLO ? n >> 1 : n) % (SOLO ? Stage.FOLKS.length : SIDE), knack: 0, gauge: 0, b: Up.boosts(null), did: deeds() }));
 const add = (c, key, n) => { if (c && c.did) c.did[key] = (c.did[key] || 0) + n; };   // 表彰のために数える
 const fullHp = (c) => awake(c, "hp") * c.b.hp;
-// キャラごとの能力：もちたぴは体力が多め、こーんは連射（とためる速さ）が速め
-const kindOf = (team) => 2 - team % 2;                          // もちたぴ(1)か、こーん(2)か。サバイバルでは1人ずつちがうチームで、奇数がもちたぴ
-const NATURE = [null, { hp: 1.2 }, { rate: 1.12 }];
+// キャラごとの能力：もちたぴは体力が多め、こーんは連射（とためる速さ）が速め、ほしは高くとべる、ウーパーはHPのもどりが早い（サバイバルでも、少しずつもどる）
+const kindOf = Stage.kindOf, dashing = (c) => c.roll > 0 && kindOf(c.team) === 3;
+const NATURE = [null, { hp: 1.2 }, { rate: 1.12 }, {}, { heal: 1.6 }], LEAP = [1, 1, 1, 1.18, 1], SELF = 0.15;
 function respawn(c) {
   const p = c.player && clients.get(c.player);
   c.b = Up.boosts(p && p.profile); for (const k in NATURE[kindOf(c.team)]) c.b[k] *= NATURE[kindOf(c.team)][k];
@@ -74,7 +76,7 @@ function respawn(c) {
   Object.assign(c, { x: home.x + back, y: home.y + (MEGA ? (c.i % 5 - 2) * 42 : (c.i - 1.5) * 46), hp: 100 * c.b.hp, tea: 100,
     weapon: p ? chosen(p) : cpuPick(SHOP_ARMS, Stage.FOLKS[c.folk].arm), kit: p ? chosenSub(p) : cpuPick(SHOP_SUBS, 0), throwAt: 0, sticky: 0, fizz: 0,
     cool: 0, dead: 0, dive: false, safe: 1.5, aim: c.team === 1 ? 0 : Math.PI,
-    held: false, charge: 0, roll: 0, parry: 0, ran: 0, lit: 0, soft: 0, think: 0, pitch: 0, z: support(home.x, H / 2, 999), fresh: !tower.on, vz: 0, vx: 0, vy: 0, air: null, jump: false, onFloor: true, goal: null, route: null, mind: null, hurtBy: null, hurtAt: 0, resting: false, streak: 0, awake: false, calm: 0, back: 0, fill: 0 });
+    held: false, charge: 0, roll: 0, parry: 0, ran: 0, lit: 0, soft: 0, think: 0, pitch: 0, z: support(home.x, H / 2, 999), fresh: !tower.on, vz: 0, vx: 0, vy: 0, air: null, jump: false, onFloor: true, goal: null, route: null, mind: null, hurtBy: null, hurtAt: 0, resting: false, streak: 0, awake: false, calm: 0, back: 0, fill: 0, surf: null });
   if (tower.on) { tower.rise(c); c.hp = fullHp(c); }
 }
 
@@ -188,7 +190,7 @@ function prepare(n, more) {
   }
   makeRoutes();
   stained = false; SOLO ? owner.clear() : owner.fill(0); wallInk.clear(); wallOwner = new Uint8Array(SOLO ? 0 : Stage.faces().cells); wops = []; for (const c of slots) c.climb = c.wall = null; drips = []; shots = []; ops = []; fx = []; turrets = []; falls = []; gear = []; event = null;
-  broadcast({ type: "reset", stage: n, mega: SOLO || MEGA, duo: SOLO ? solo.duo : 0, ...more });
+  broadcast({ type: "reset", stage: n, mega: SOLO || MEGA, duo: SOLO ? solo.duo : 0, sides: Stage.sides, ...more });
 }
 
 function ratio() {
@@ -704,10 +706,25 @@ function special(c) {
   if (c.gauge < SP_NEED) return;
   c.gauge = 0; c.tea = 100; c.charge = 0; c.dive = false;
   if (kindOf(c.team) === 1) { c.roll = ROLL.time * (koshi.on ? 0.8 : 1); c.hp = Math.max(c.hp, fullHp(c)); }                             // もちんもちんコロコロ
+  else if (kindOf(c.team) === 3) c.roll = DASH.time;
+  else if (kindOf(c.team) === 4) c.surf = { n: 0, t: 0 };
   else turrets = [...turrets.filter((t) => t.by !== c), { x: c.x, y: c.y, z: support(c.x, c.y, c.z), hp: MACHINE, lit: 0, t: dango.on ? 2.4 : 4.8, cool: 0, aim: c.aim, team: SOLO ? c.team : 2, by: c }];   // 計算された機械。置けるのは1人1台で、前のは消える
   fx.push(["sp", c.x | 0, c.y | 0, c.team]);
 }
 
+// ざぶーん：波は、出した人といっしょに動く
+function surfing() {
+  for (const c of slots) {
+    const q = c.surf; if (!q) continue; if (c.dead > 0) { c.surf = null; continue; } if ((q.t -= DT) > 0) continue;
+    const R = SURF.waves[q.n]; q.t = SURF.gap; fx.push(["wave", c.x | 0, c.y | 0, R, c.team, Math.round(c.z)]);
+    const z = ground(c.x, c.y); for (let d = 0; d < R; d += 34) for (let k = 0, n = d ? Math.ceil(d / 6) : 1; k < n; k++) { const x = c.x + Math.cos(k / n * 6.2832) * d, y = c.y + Math.sin(k / n * 6.2832) * d; if (Math.abs(z - c.z) < 60 && Math.abs(ground(x, y) - z) < 45 && !Stage.outside(x, y, 0)) paint(x, y, 27, c.team, c); }
+    for (const o of all()) {
+      if (o.dead > 0 || Math.hypot(o.x - c.x, o.y - c.y) > R + (o.big || 0) || !sameHeight(c, o.z, o.big)) continue;
+      if (o.team !== c.team) { if (!walled(c, o, SURF.dmg)) damage(o, SURF.dmg, c.team, c); } else if (slots.includes(o) && !o.knock) { const gain = Math.min(SURF.heal, Math.max(0, fullHp(o) - o.hp)); o.hp += gain; if (o !== c) add(c, "heal", gain); }
+    }
+    hurtTurrets(c.x, c.y, R - 20, SURF.dmg, c.team, c, true); if (++q.n >= SURF.waves.length) c.surf = null;
+  }
+}
 function updateTurrets() {
   for (const t of turrets) {
     t.t -= DT; t.cool -= DT; t.lit -= DT;
@@ -758,6 +775,7 @@ function free(c) {
     }
 }
 function move(c, dx, dy) {
+  if (dashing(c) && (c.player || !(dx || dy))) { dx = Math.cos(c.aim); dy = Math.sin(c.aim); }   // スターダッシュ：いつも、見ている方へまっすぐ
   if (c.air) {                                                 // もちトランポリンで飛んでいる
     const a = c.air, k = Math.min(1, a.t += DT / 1.3);
     c.x = a.x + (a.tx - a.x) * k; c.y = a.y + (a.ty - a.y) * k;
@@ -771,7 +789,7 @@ function move(c, dx, dy) {
   const a = armOf(c);
   if (a.kind === 1 && c.held) sp = a.run;
   if (a.kind === 2 && c.charge > 0) sp = 115;
-  if (a.kind === 4 && kindOf(c.team) === 1) sp *= 0.88;
+  if (a.kind === 4 && !a.reach) sp *= 0.88;
   if (a.spin && c.held) sp *= 0.75;
   if (f && f !== c.team) sp = 85;
   sp *= c.b.speed;
@@ -780,7 +798,7 @@ function move(c, dx, dy) {
   if (c.using) sp *= 0.5;
   if (c.sticky > 0) { c.sticky -= DT; sp *= 0.45; }            // ねばねばトラップをふんだ
   if (eventIs("fever")) sp *= 1.6;
-  if (c.roll > 0) sp = ROLL.speed;                             // ころころは、覚醒・強化・フィーバーでも速くならない
+  if (c.roll > 0) sp = dashing(c) ? DASH.speed : ROLL.speed;                             // ころころは、覚醒・強化・フィーバーでも速くならない
   if (c.onFloor && inPond(c.x, c.y)) sp *= 0.5;
   if (c.onFloor && len > 0.01) {                               // のぼりは遅く、くだりは速い
     const slope = (ground(c.x + dx / len * 8, c.y + dy / len * 8) - ground(c.x, c.y)) / 8;
@@ -797,7 +815,7 @@ function move(c, dx, dy) {
     if (c.x > bx && c.x < bx + bw && c.y > by && c.y < by + bh && !stuck(c, c.x + vx * DT, c.y + vy * DT)) { c.x += vx * DT; c.y += vy * DT; }
 
   // ジャンプと落下。壁より高く跳べば、壁の上に乗れる
-  if (c.jump && c.onFloor) { add(c, "hop", 1); c.vz = 310; c.onFloor = false; }
+  if (c.jump && c.onFloor) { add(c, "hop", 1); c.vz = 310 * LEAP[kindOf(c.team)]; c.onFloor = false; }
   c.jump = false;
   const base = koshi.deck(c, support(c.x, c.y, c.z));
   if (c.onFloor && c.z - base < 8) c.z = base;               // みこしの台には、歩いてそのまま上がれる
@@ -812,13 +830,14 @@ function move(c, dx, dy) {
 }
 
 function rolling(c) {
-  c.roll -= DT; c.held = false;
+  c.roll -= DT; c.held = false; const star = kindOf(c.team) === 3, { dmg, paint: wide } = star ? DASH : { dmg: ROLL.dmg, paint: 52 };
   const near = [0, 1, 2, 3, 4, 5].map((k) => [c.x + Math.cos(k * 1.047) * 34, c.y + Math.sin(k * 1.047) * 34]), flat = ([x, y]) => sameHeight(c, ground(x, y));
-  if (near.every(flat) && flat([c.x, c.y])) paint(c.x, c.y, 52, c.team);
+  if (near.every(flat) && flat([c.x, c.y])) paint(c.x, c.y, wide, c.team);
   else for (const p of [[c.x, c.y], ...near]) if (flat(p)) paint(...p, 20, c.team);   // 段のきわでは、同じ高さの所だけ塗る
   const back = c.back > 0 ? BACK.attack : 1;                   // ひくダメージに、覚醒の分は乗せない
-  for (const o of all()) if (o.team !== c.team && o.ran <= 0 && sameHeight(c, o.z, o.big) && Math.hypot(o.x - c.x, o.y - c.y) < 46 + (o.big || 0) && damage(o, ROLL.dmg * back / Math.max(awake(c, "attack"), back), c.team, c)) { o.ran = ROLL.gap; fx.push(["splash", o.x | 0, o.y | 0, 40, c.team]); }
+  for (const o of all()) if (o.team !== c.team && o.ran <= 0 && sameHeight(c, o.z, o.big) && Math.hypot(o.x - c.x, o.y - c.y) < 46 + (o.big || 0) && damage(o, dmg * back / Math.max(awake(c, "attack"), back), c.team, c)) { o.ran = ROLL.gap; fx.push(["splash", o.x | 0, o.y | 0, 40, c.team]); }
   hurtTurrets(c.x, c.y, 30, 200 * DT, c.team, c, true);
+  if (star && c.roll <= 0) { c.roll = 0; explode({ blast: DASH.blast, dab: 74, power: 0.8, team: c.team, by: c, who: c, z: c.z }, c.x, c.y); }
 }
 
 // ---- CPU の道さがし（26ピクセルの升目で、目的地までの歩数を数える）
@@ -886,7 +905,7 @@ function levelOf(c) {
 }
 // 試合のはじめに、だれが来るかを決める。同じチームに同じ人は2人いない
 function cast() {
-  for (const team of [1, 2]) {
+  for (const team of SOLO ? [1, 2, 3, 4] : [1, 2]) {
     const list = Stage.FOLKS.map((_, i) => i).sort(() => Math.random() - 0.5);
     slots.filter((c) => (SOLO ? kindOf(c.team) : c.team) === team).forEach((c, n) => { const f = Stage.FOLKS[list[n % list.length]]; c.folk = list[n % list.length]; c.knack = f.skill + rand(-0.14, 0.14); });
   }
@@ -1042,7 +1061,7 @@ function cpu(c) {
 
   // ---- 必殺技とエネルギー
   if (c.gauge >= SP_NEED && c.roll <= 0 && !c.air) {
-    const hot = kindOf(c.team) === 1 ? (foe && foeD < 220 && m.react <= 0) : (foe && foeD < 230) || (koshi.on && ride);
+    const k_ = kindOf(c.team), hot = k_ === 1 || k_ === 3 ? (foe && foeD < (k_ === 3 ? 300 : 220) && m.react <= 0) : k_ === 4 ? (foe && foeD < 150) || c.hp < 50 || slots.some((o) => o !== c && o.team === c.team && !(o.dead > 0) && o.hp < 45 && Math.hypot(o.x - c.x, o.y - c.y) < 120) : (foe && foeD < 230) || (koshi.on && ride);
     if (hot ? Math.random() < DT * (0.5 + 2.5 * s) * (m.foes > 1 || c.hp < 45 ? 2.5 : 1) : Math.random() < DT * (time < 25 ? 0.5 : 0.03)) special(c);
   }
   const low = a.kind === 4 ? a.cost : Math.max(mix(5, 14, s), a.kind === 2 ? 0 : a.cost);
@@ -1214,9 +1233,9 @@ function update() {
     const f = under(c);
     c.tea = eventIs("rain") ? 100 : Math.min(100, c.tea + DT * (c.dive && f === c.team ? 55 : 6 * (SOLO ? c.b.refill || 0.35 : 1)));
     if (c.out) {} else if (f && f !== c.team && c.safe <= 0 && c.roll <= 0) c.hp = Math.max(Math.min(c.hp, 25), c.hp - DT * 12);
-    else c.hp = Math.min(fullHp(c), c.hp + DT * (c.dive || eventIs("rain") ? 50 : 15) * c.b.heal * (SOLO ? c.b.regen || 0 : 1) * (c.back > 0 ? BACK.heal : 1));
+    else c.hp = Math.min(fullHp(c), c.hp + DT * (c.dive || eventIs("rain") ? 50 : 15) * c.b.heal * (SOLO ? (c.b.regen || 0) + (kindOf(c.team) === 4 ? SELF : 0) : 1) * (c.back > 0 ? BACK.heal : 1));
   }
-  updateTurrets(); updateGear(); dripping();
+  updateTurrets(); surfing(); updateGear(); dripping();
   falls = falls.filter((m) => {
     m.t -= DT;
     if (m.t > 0) return true;
@@ -1327,7 +1346,7 @@ function snapshot() {
       return [Math.round(c.x), Math.round(c.y), +c.aim.toFixed(2), c.ghost ? 0 : Math.ceil(c.dead),
         c.dive && under(c) === c.team ? (c.climb ? 2 + c.climb.way : 1) : 0, c.safe > 0 ? 1 : 0, Math.round(c.tea), p ? p.name : "",
         c.bare ? -1 : c.weapon, +c.charge.toFixed(2), armOf(c).kind === 1 && c.held ? 1 : 0, Math.round(c.hp),
-        +(c.gauge / SP_NEED).toFixed(2), c.roll > 0 ? 1 : 0, Math.round(c.z), +c.pitch.toFixed(2),
+        +(c.gauge / SP_NEED).toFixed(2), c.roll > 0 ? dashing(c) ? 2 : 1 : 0, Math.round(c.z), +c.pitch.toFixed(2),
         c.streak, p && p.ready ? 1 + p.mode : 0, Math.round(fullHp(c)), c.kit, Math.round(c.tea * tank(c)), Math.ceil(calmLeft(c)), Math.ceil(c.back), Math.round(100 * tank(c)), c.folk, (c.tosses || 0) * 10 + (c.acts || 0), ...(SOLO ? [Math.round(solo.armor(c)), c.sky || 0, c.knock ? 1 : c.ghost ? 2 : 0, c.knock ? Math.ceil(c.knock.t) : c.ghost ? Math.ceil(c.ghost.t) : 0, c.knock ? +c.knock.help.toFixed(2) : 0, solo.on ? solo.seatNo(c) : 0] : [])];
     }),
     shots: shots.map((s) => [s.id, Math.round(s.x), Math.round(s.y), Math.round(s.z), s.size, s.team, ...(s.back !== undefined ? [1] : s.trail ? [] : s.sub !== undefined ? [0, 1, s.sub] : [0, 1])]).concat(tower.on ? tower.orbs() : []),
@@ -1358,6 +1377,21 @@ function step() {
 }
 
 // want のチーム(1か2)の空き枠に入る。おまかせ(0)なら人数が少ない方。空きがなければもう一方、それもなければ観戦
+// 1試合は2チーム。だれかが新しい種類をえらんだら、まだだれもえらんでいない方の種類を入れかえる。2つとも決まっていたら 0（人数の少ない方へ）
+const wished = (s, but) => [...clients.values()].some((p) => p !== but && p.slot >= 0 && slots[p.slot].team === s && p.wish === Stage.sides[s - 1]);
+function setSide(s, kind) { Stage.sides[s - 1] = kind; }
+function sideFor(client, kind) {
+  client.wish = [1, 2, 3, 4].includes(kind) ? kind : 0; if (!client.wish) return 0;
+  const had = Stage.sides.indexOf(kind) + 1; if (had || SOLO || state === "play" || tower.on) return SOLO ? 0 : had;
+  const now = client.slot >= 0 ? slots[client.slot].team : 0, free = [1, 2].filter((s) => !wished(s, client)), s = free.includes(now) ? now : free[0]; if (!s) return 0;
+  setSide(s, kind); for (const p of clients.values()) if (p !== client && p.joined) hello(p); return s;
+}
+// 試合の前に、だれもえらんでいない側の種類を、くじで決める
+function drawSides() {
+  if (SOLO || !room.hosted) return;
+  for (const s of [1, 2].sort(() => Math.random() - 0.5)) if (!wished(s)) { const list = [1, 2, 3, 4].filter((k) => k !== Stage.sides[2 - s]); setSide(s, list[Math.random() * list.length | 0]); }
+  for (const p of clients.values()) p.send(JSON.stringify({ type: "sides", sides: Stage.sides }));
+}
 function takeSlot(id, want) {
   const humans = (t) => slots.filter((c) => c.team === t && c.player).length;
   if (tower.on) {                                              // 塔の途中から入る：仲間の空き枠だけ
@@ -1383,7 +1417,7 @@ const letters = (a) => new TextDecoder().decode(a.map((v) => v + 48));   // 升�
 const inkedWalls = () => [...wallInk].map(([id, a]) => [id, letters(a)]);
 const runs = (a) => { let s = ""; for (let i = 0; i < a.length;) { let n = i + 1; while (n < a.length && a[n] === a[i] && n - i < 50000) n++; s += String.fromCharCode(a[i] + 48, n - i + 256); i = n; } return s; };
 function hello(client) {
-  client.send(JSON.stringify({ type: "hello", slot: client.slot, stage: Stage.index, mega: SOLO || MEGA, duo: SOLO ? solo.duo : 0, tower: tower.on ? tower.side : 0 }));
+  client.send(JSON.stringify({ type: "hello", slot: client.slot, stage: Stage.index, mega: SOLO || MEGA, duo: SOLO ? solo.duo : 0, tower: tower.on ? tower.side : 0, sides: Stage.sides }));
   if (!SOLO || stained) client.send(JSON.stringify({ type: "grid", grid: SOLO ? owner.tiles.flatMap((t, i) => t ? [[i, runs(t)]] : []) : letters(owner), walls: SOLO ? inkedWalls() : wallOwner.some((v) => v) ? letters(wallOwner) : "" }));
   const fell = SOLO && solo.all(); if (fell) client.send(JSON.stringify({ type: "loot", ...fell }));
 }
@@ -1413,7 +1447,7 @@ const info = () => ({ title: room.title, mode: room.mode, stage: room.stage, lev
 function startWhenReady() { if (!room.hosted && state !== "play" && okay()) begin(); }
 function begin() {
   if (![...clients.values()].some((p) => p.slot >= 0)) return;
-  level = room.level;
+  level = room.level; drawSides();
   if (room.mode === 1 || room.mode === 7) climb(room.mode === 7);
   else { start(room.stage, false, ["", "", "dango", "koshi", "", "dango", "koshi"][room.mode] || ""); intro = SOLO ? 4.5 : INTRO; }
   announce();
@@ -1446,7 +1480,7 @@ function connect(send) {
         client.joined = true;
         client.name = String(m.name || "").slice(0, 8) || "ゲスト" + id;
         client.input.weapon = Math.floor(num(m.weapon, 0, ARMS.length - 1)); client.input.kit = Math.floor(num(m.kit, 0, SUBS.length - 1));
-        client.slot = takeSlot(id, m.team);
+        client.slot = takeSlot(id, sideFor(client, m.team));
         if (client.slot >= 0) {
           const c = slots[client.slot];
           client.input.aim = c.aim;
@@ -1455,8 +1489,8 @@ function connect(send) {
         hello(client); announce();
       } else if (m.type === "team") {                              // 試合と試合の間は、チームを変えられる
         if (state === "play" || !client.joined || SOLO) return;
-        const old = client.slot, want = m.team === 1 || m.team === 2 ? m.team : 0;
-        if (!want || (old >= 0 && slots[old].team === want)) return;
+        const old = client.slot, want = sideFor(client, m.team);
+        if (!want) return; if (old >= 0 && slots[old].team === want) { hello(client); announce(); return; }
         if (!slots.some((c) => c.team === want && !c.player)) return;   // 満員なら今のまま
         if (old >= 0) slots[old].player = null;
         client.slot = takeSlot(id, want);
