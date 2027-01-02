@@ -7,7 +7,9 @@
 <link rel="manifest" href="app.webmanifest">
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#1d2340"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ぬりあい">
-<link rel="modulepreload" href="https://unpkg.com/three@0.160.0/build/three.module.min.js" crossorigin>
+<!-- よその部品は、中身の指紋がちがったら動かさない -->
+<script type="importmap">{ "integrity": { "https://unpkg.com/three@0.160.0/build/three.module.min.js": "sha384-8/hf5tabFfIo0BPku31TKUvGIKpWGYaMwNtlSNqNyZzXgZCMd4lnOGWbJElML9dv" } }</script>
+<link rel="modulepreload" href="https://unpkg.com/three@0.160.0/build/three.module.min.js" integrity="sha384-8/hf5tabFfIo0BPku31TKUvGIKpWGYaMwNtlSNqNyZzXgZCMd4lnOGWbJElML9dv" crossorigin>
 <style>
   :root { --ink:#1d2340; --mochi:#1597ff; --corn:#ffc83d; --paper:#fbfbf8; --hi:#fff27a; }
   * { box-sizing: border-box; }
@@ -2002,7 +2004,7 @@ setInterval(() => {
 const PEER = "nuriai-room-", LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 let peerLib = null;
 const loadPeer = () => peerLib ||= new Promise((ok, no) => {
-  const e = document.createElement("script"); e.src = "https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"; e.crossOrigin = "anonymous";
+  const e = document.createElement("script"); e.src = "https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"; e.integrity = "sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu"; e.crossOrigin = "anonymous";   // 中身の指紋がちがったら動かさない
   e.onload = ok; e.onerror = () => { peerLib = null; no(); }; document.head.appendChild(e);
 });
 const tellRoom = (t) => { $("friendnote").textContent = t; };
