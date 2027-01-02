@@ -599,62 +599,6 @@ function building(st, x, y, ww, hh, top) {
     land.add(m);
   }
 }
-// ---------- 塗れる壁 ----------
-// 全部の面を1枚の絵（wallInk）にならべて、壁のすぐ前に重ねる。塗られていない所は透明
-const wallInk = document.createElement("canvas"), wctx = wallInk.getContext("2d", { willReadFrequently: true }); let wallTex = null, wallSpots = [], wallScale = 0.5;
-function wallPlanes() {
-  const list = Stage.faces(), wide = 2048; wallScale = Stage.mega ? 0.25 : 0.5; wallSpots = [];
-  let x = 1, y = 1, row = 0;
-  for (const f of [...list].sort((a, b) => b.top - b.low - a.top + a.low)) { const w = Math.min(wide - 2, Math.ceil(f.long * wallScale)), h = Math.ceil((f.top - f.low) * wallScale); if (x + w + 1 > wide) { x = 1; y += row + 2; row = 0; } wallSpots[list.indexOf(f)] = { x, y, w, h }; x += w + 2; row = Math.max(row, h); }
-  wallInk.width = wide; wallInk.height = Math.max(4, y + row + 2); wallTex?.dispose(); wallTex = null; if (!list.length) return;
-  wallTex = new THREE.CanvasTexture(wallInk); wallTex.colorSpace = THREE.SRGBColorSpace; wallTex.generateMipmaps = false; wallTex.minFilter = THREE.LinearFilter;
-  const at = [], uv = [], nor = [];
-  list.forEach((f, i) => {
-    const s = wallSpots[i], c = (u, z) => { at.push(X(f.x + f.dx * f.long * u + f.nx * f.out), f.low + (f.top - f.low) * z, Z(f.y + f.dy * f.long * u + f.ny * f.out)); uv.push((s.x + s.w * u) / wide, 1 - (s.y + s.h * (1 - z)) / wallInk.height); nor.push(f.nx, 0, f.ny); };
-    const e = f.edge ? f.edge.map((z) => (z - f.low) / (f.top - f.low)) : [1, 1]; c(0, 0); c(1, 0); c(1, e[1]); c(0, 0); c(1, e[1]); c(0, e[0]);
-  });
-  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(at, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
-  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: wallTex, color: "#ececec", alphaTest: 0.5, side: THREE.DoubleSide })); m.frustumCulled = false; land.add(m);
-}
-const wallDirty = [], shelf = { x: 1, y: 1, row: 0 }; let wallMat = null;
-function wallReset() { wallScale = 0.4; wallSpots = []; Object.assign(shelf, { x: 1, y: 1, row: 0 }); wallTex?.dispose(); wallInk.width = 2048; wallInk.height = 4096; wallTex = new THREE.CanvasTexture(wallInk); wallTex.colorSpace = THREE.SRGBColorSpace; wallTex.generateMipmaps = false; wallTex.minFilter = THREE.LinearFilter; wallMat = new THREE.MeshBasicMaterial({ map: wallTex, color: "#ececec", alphaTest: 0.5, side: THREE.DoubleSide }); renderer.initTexture(wallTex); }   // 先に送っておく（試合中にはじめて送ると、一瞬止まる）
-function wallGive(i) {
-  const f = Stage.faceNo(i); if (!f) return null; const w = Math.min(2046, Math.ceil(f.long * wallScale)), h = Math.ceil((f.top - f.low) * wallScale);
-  if (shelf.x + w + 1 > 2048) { shelf.x = 1; shelf.y += shelf.row + 2; shelf.row = 0; } if (shelf.y + h + 1 > 4096) return null;
-  const s = wallSpots[i] = { x: shelf.x, y: shelf.y, w, h }; shelf.x += w + 2; shelf.row = Math.max(shelf.row, h);
-  const at = [], uv = [], c = (u, z) => { at.push(X(f.x + f.dx * f.long * u + f.nx * f.out), f.low + (f.top - f.low) * z, Z(f.y + f.dy * f.long * u + f.ny * f.out)); uv.push((s.x + w * u) / 2048, 1 - (s.y + h * (1 - z)) / 4096); }; const e = f.edge ? f.edge.map((z) => (z - f.low) / (f.top - f.low)) : [1, 1]; c(0, 0); c(1, 0); c(1, e[1]); c(0, 0); c(1, e[1]); c(0, e[0]);
-  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(at, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); land.add(new THREE.Mesh(g, wallMat)); return s;
-}
-function wallSpot([i, u, v, r, t]) {                            // まるい塗りと、下へたれるすじ
-  const s = wallSpots[i] || (Stage.solo ? wallGive(i) : null), f = Stage.faceNo(i); if (!s || !wallTex) return; const k = wallScale, cx = s.x + u * k, cy = s.y + s.h - v * k, rr = r * k;
-  wctx.save(); wctx.beginPath(); wctx.rect(s.x, s.y, s.w, s.h); wctx.clip(); wctx.fillStyle = COLOR[t]; wctx.beginPath(); wctx.arc(cx, cy, rr, 0, 7); wctx.fill();
-  for (const [o, w, long] of [[0, 0.5, 1], [-0.62, 0.2, 0.55 + (u * 7 % 10) / 25], [0.6, 0.22, 0.35 + (v * 3 % 10) / 20]]) {
-    const end = o ? cy + (s.y + s.h - cy) * long : s.y + s.h + 9, wide = Math.max(2, rr * w * 2); if (runs.length < 90) { runs.push({ s, x: cx + o * rr, at: cy, end, wide, t, sp: (60 + (u * 13 + v * 7 + o * 50) % 50) * k }); continue; }
-    wctx.beginPath(); wctx.lineCap = "round"; wctx.lineWidth = wide; wctx.strokeStyle = COLOR[t]; wctx.moveTo(cx + o * rr, cy); wctx.lineTo(cx + o * rr, end); wctx.stroke();
-  }
-  wctx.restore(); const x0 = Math.max(s.x - 1, Math.floor(cx - rr - 1)), x1 = Math.min(s.x + s.w + 1, Math.ceil(cx + rr + 1)), y0 = Math.max(s.y - 1, Math.floor(cy - rr - 1)); if (x1 > x0) wallDirty.push([x0, y0, x1, s.y + s.h + 1]);
-}
-const runs = [];                                               // たれている途中のインク
-function running(dt) {                                         // 少しずつ下へのばす。はじめは速く、だんだんおそく
-  for (let i = runs.length - 1; i >= 0; i--) {
-    const q = runs[i], was = q.at; if (q.vol) { q.at -= q.sp * dt; q.sp = Math.max(8, q.sp * (1 - dt * 0.7)); q.gone = (q.gone || 0) + was - q.at; if (q.gone > 7) { q.gone = 0; volBall(q.x, q.y, q.at, q.r, q.t); } if (q.at <= q.end) runs.splice(i, 1); continue; }
-    q.sp = Math.max(9 * wallScale, q.sp * (1 - dt * 0.6)); q.next = (q.next ?? q.at) + q.sp * dt; if (q.next - q.at < 1 && q.next < q.end) continue; q.at = Math.min(q.end, q.next); const { s } = q;
-    wctx.save(); wctx.beginPath(); wctx.rect(s.x, s.y, s.w, s.h); wctx.clip(); wctx.beginPath(); wctx.lineCap = "round"; wctx.lineWidth = q.wide; wctx.strokeStyle = COLOR[q.t]; wctx.moveTo(q.x, was); wctx.lineTo(q.x, q.at); wctx.stroke(); wctx.restore();
-    const x0 = Math.max(s.x - 1, Math.floor(q.x - q.wide / 2 - 1)), x1 = Math.min(s.x + s.w + 1, Math.ceil(q.x + q.wide / 2 + 1)), y0 = Math.max(s.y - 1, Math.floor(was - q.wide / 2 - 1)), y1 = Math.min(s.y + s.h + 1, Math.ceil(q.at + q.wide / 2 + 1)); if (x1 > x0 && y1 > y0) wallDirty.push([x0, y0, x1, y1]); if (q.at >= q.end) runs.splice(i, 1);
-  }
-}
-function flushWalls() {
-  if (wallDirty.length > 12) {                                 // 近い四角は1つにまとめる（たれるすじは細かいので）
-    const out = []; for (const a of wallDirty) { const q = out.find((b) => (Math.max(a[2], b[2]) - Math.min(a[0], b[0])) * (Math.max(a[3], b[3]) - Math.min(a[1], b[1])) <= ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1])) * 2); if (q) { q[0] = Math.min(q[0], a[0]); q[1] = Math.min(q[1], a[1]); q[2] = Math.max(q[2], a[2]); q[3] = Math.max(q[3], a[3]); } else out.push(a); } wallDirty.splice(0, wallDirty.length, ...out);
-  }
-  if (wallDirty.length > 24 && !Stage.solo) { wallTex.needsUpdate = true; wallDirty.length = 0; return; }
-  for (const [l, t, rr, b] of wallDirty.splice(0, 24)) { const w = rr - l, h = b - t; if (h > 0) renderer.copyTextureToTexture(new THREE.Vector2(l, wallInk.height - b), new THREE.DataTexture(new Uint8Array(wctx.getImageData(l, t, w, h).data.buffer), w, h), wallTex); }
-}
-function wallGrid(text) {                                       // とちゅうから入った人に、今の塗りを見せる
-  if (Stage.solo) { for (const [id, cells] of text) { const f = Stage.faceNo(id), s = wallSpots[id] || wallGive(id), k = 16 * wallScale; if (s) for (let n = 0; n < cells.length; n++) if (cells[n] !== "0") { wctx.fillStyle = COLOR[cells.charCodeAt(n) - 48]; wctx.fillRect(s.x + n % f.cols * k, Math.max(s.y, s.y + s.h - ((n / f.cols | 0) + 1) * k), k, k); } } if (wallTex) wallTex.needsUpdate = true; return; }
-  Stage.faces().forEach((f, i) => { const s = wallSpots[i], k = 16 * wallScale; for (let row = 0; row < f.rows; row++) for (let col = 0; col < f.cols; col++) { const t = +text[f.at + row * f.cols + col]; if (t) { wctx.fillStyle = COLOR[t]; wctx.fillRect(s.x + col * k, Math.max(s.y, s.y + s.h - (row + 1) * k), Math.min(k, s.w - col * k), Math.min(k, s.h - row * k)); } } });
-  if (wallTex) wallTex.needsUpdate = true;
-}
 // もち上がった床のふちに、側面をつける（ないと、床がうすい紙のように浮いて見える）
 function skirts(st, mat) {
   const at = [], line = (pts) => {
@@ -676,7 +620,7 @@ function skirts(st, mat) {
 }
 // ---------- 立体のインク ----------
 // 丸い物・屋根・飾りなど、形がいろいろな物は、空間を細かい升に分けた「立体の絵」にインクを置いて、建物の色にその場で重ねる
-const vol = { size: [1, 1, 1], cell: 12, loop: false, data: null, tex: null, used: false, cols: null, all: [], box: [] }, volU = { inkVol: { value: null }, inkFit: { value: new THREE.Vector4(1, 1, 1, 0) }, inkOff: { value: new THREE.Vector2() } };
+const vol = { size: [1, 1, 1], cell: 12, loop: false, data: null, tex: null, used: false, cols: null, all: [], box: [] }, volU = { inkVol: { value: null }, inkFit: { value: new THREE.Vector4(1, 1, 1, 0) }, inkOff: { value: new THREE.Vector2() }, inkOne: { value: new THREE.Vector3() }, inkTwo: { value: new THREE.Vector3() } };
 function volReset() {
   const loop = !!Stage.solo, cell = loop || Stage.mega ? 16 : 12, size = loop ? [224, 224, 24] : [Math.ceil(W / cell), Math.ceil(H / cell), 32], same = vol.tex && String(size) === String(vol.size); runs.length = 0; vol.box.length = 0; vol.all = [];
   if (same && !vol.used) return; Object.assign(vol, { size, cell, loop, used: false });
@@ -684,17 +628,29 @@ function volReset() {
   vol.cols = loop ? new Int32Array(size[0] * size[1]).fill(-1) : null; vol.tex.needsUpdate = true; volU.inkVol.value = vol.tex; volU.inkFit.value.set(size[0] * cell, size[1] * cell, size[2] * cell, loop ? 1 : 0); volU.inkOff.value.set(W / 2, H / 2);
 }
 const volHue = COLOR.map(() => null), volTone = (t) => { const c = COLOR[t], o = volHue[t]; if (o?.c === c) return o.v; const k = new THREE.Color(c), v = [k.r, k.g, k.b].map((n) => Math.round(n * 255)); volHue[t] = { c, v }; return v; };
-function volBall(x, y, z, r, t) {                                // (x, y, z) に、半径 r の玉のインクを置く
-  const { size: [nx, ny, nz], cell, data, loop, cols } = vol, [cr, cg, cb] = volTone(t), i0 = Math.floor((x - r) / cell - 1), i1 = Math.ceil((x + r) / cell), j0 = Math.floor((y - r) / cell - 1), j1 = Math.ceil((y + r) / cell), k0 = Math.max(0, Math.floor((z - r) / cell - 1)), k1 = Math.min(nz - 1, Math.ceil((z + r) / cell)); if (k1 < k0) return; vol.used = true;
-  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-    if (!loop && (i < 0 || j < 0 || i >= nx || j >= ny)) continue; const a = ((i % nx) + nx) % nx, b = ((j % ny) + ny) % ny;
-    if (loop) { const no = j * 100000 + i; if (cols[b * nx + a] !== no) { cols[b * nx + a] = no; for (let k = 0; k < nz; k++) data.fill(0, ((k * ny + b) * nx + a) * 4, ((k * ny + b) * nx + a) * 4 + 4); } }   // 島が広いので、遠くの升は使いまわす
-    for (let k = k0; k <= k1; k++) { const d = Math.hypot((i + 0.5) * cell - x, (j + 0.5) * cell - y, (k + 0.5) * cell - z), v = Math.round(255 * Math.max(0, Math.min(1, 0.5 + (r - d) / cell / 1.6))), q = ((k * ny + b) * nx + a) * 4; if (v > 127 || v > data[q + 3]) { data[q] = cr * v / 255; data[q + 1] = cg * v / 255; data[q + 2] = cb * v / 255; data[q + 3] = v; } }
+const runs = [];                                               // たれている途中のインク
+function running(dt) {                                         // 少しずつ下へのばす。だんだんおそく
+  for (let i = runs.length - 1; i >= 0; i--) {
+    const q = runs[i], was = q.at; q.at = Math.max(q.end, q.at - q.sp * dt); q.sp = Math.max(8, q.sp * (1 - dt * 0.7)); q.gone = (q.gone || 0) + was - q.at;
+    if (q.gone > 7 || q.at <= q.end) { q.gone = 0; volBall(q.x, q.y, q.at, q.r, q.t, q.way); } if (q.at <= q.end) runs.splice(i, 1);
   }
-  vol.box.push([i0, j0, i1, j1]);
 }
-function flushVol() {                                           // 変わった所だけを送る
-  const { size: [nx, ny, nz], data, loop } = vol, list = vol.box.splice(0, 10); if (list.length > 9) { vol.box.length = 0; vol.tex.needsUpdate = true; return; }
+// (x, y, z) に、半径 r の玉のインクを置く。way（0〜5）があれば、その面のうらへは通さない。only＝弾がすりぬける飾りの升だけ
+function volBall(x, y, z, r, t, way = -1, only) {
+  const { size: [nx, ny, nz], cell, data, loop, cols } = vol, [cr, cg, cb] = volTone(t), i0 = Math.floor((x - r) / cell - 1), i1 = Math.ceil((x + r) / cell), j0 = Math.floor((y - r) / cell - 1), j1 = Math.ceil((y + r) / cell), k0 = Math.max(0, Math.floor((z - r) / cell - 1)), k1 = Math.min(nz - 1, Math.ceil((z + r) / cell)); if (k1 < k0) return; let hit = false;
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    if (!loop && (i < 0 || j < 0 || i >= nx || j >= ny)) continue; const a = ((i % nx) + nx) % nx, b = ((j % ny) + ny) % ny, px = (i + 0.5) * cell, py = (j + 0.5) * cell, deep = way === 0 ? x - px : way === 1 ? y - py : way === 2 ? px - x : way === 3 ? py - y : 0; if (deep > 8 + cell / 2) continue;
+    if (loop) { const no = j * 100000 + i; if (cols[b * nx + a] !== no) { cols[b * nx + a] = no; for (let k = 0; k < nz; k++) data.fill(0, ((k * ny + b) * nx + a) * 4, ((k * ny + b) * nx + a) * 4 + 4); } }   // 島が広いので、遠くの升は使いまわす
+    for (let k = k0; k <= k1; k++) {
+      const n = (k * ny + b) * nx + a, q = n * 4, pz = (k + 0.5) * cell, d = Math.hypot(px - x, py - y, pz - z), back = way === 4 ? z - pz : way === 5 ? pz - z : deep; if (only && !only[n]) continue;
+      const v = Math.round(255 * Math.max(0, Math.min(1, 0.5 + (r - d) / cell / 1.6, way < 0 ? 1 : 0.5 + (8 - back) / cell))); if (v > 127 || v > data[q + 3]) { data[q] = cr * v / 255; data[q + 1] = cg * v / 255; data[q + 2] = cb * v / 255; data[q + 3] = v; hit = true; }
+    }
+  }
+  if (hit) { vol.used = true; vol.box.push([i0, j0, i1, j1]); }
+}
+function flushVol() {                                           // 変わった所だけを送る。近い四角は1つにまとめて、1コマに8つまで
+  const { size: [nx, ny, nz], data, loop } = vol, all = []; for (const a of vol.box) { const q = all.find((b) => (Math.max(a[2], b[2]) - Math.min(a[0], b[0]) + 1) * (Math.max(a[3], b[3]) - Math.min(a[1], b[1]) + 1) <= ((a[2] - a[0] + 1) * (a[3] - a[1] + 1) + (b[2] - b[0] + 1) * (b[3] - b[1] + 1)) * 1.4); if (q) { q[0] = Math.min(q[0], a[0]); q[1] = Math.min(q[1], a[1]); q[2] = Math.max(q[2], a[2]); q[3] = Math.max(q[3], a[3]); } else all.push(a); }
+  const list = all.splice(0, 8); vol.box = all; if (all.length > 60) { vol.box.length = 0; vol.tex.needsUpdate = true; return; }
   for (const [i0, j0, i1, j1] of list) {
     if (loop && (Math.floor(i0 / nx) !== Math.floor(i1 / nx) || Math.floor(j0 / ny) !== Math.floor(j1 / ny))) { vol.box.length = 0; vol.tex.needsUpdate = true; return; }
     const a = loop ? ((i0 % nx) + nx) % nx : Math.max(0, i0), b = loop ? ((j0 % ny) + ny) % ny : Math.max(0, j0), w = (loop ? a + i1 - i0 : Math.min(nx - 1, i1)) - a + 1, h = (loop ? b + j1 - j0 : Math.min(ny - 1, j1)) - b + 1; if (w < 1 || h < 1) continue;
@@ -702,30 +658,97 @@ function flushVol() {                                           // 変わった�
     const bit = new THREE.Data3DTexture(part, w, h, nz); bit.format = THREE.RGBAFormat; bit.unpackAlignment = 1; renderer.copyTextureToTexture3D(new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(w - 1, h - 1, nz - 1)), new THREE.Vector3(a, b, 0), bit, vol.tex); bit.dispose();
   }
 }
-function volBlot([x, y, z, r, t], still) {
-  if (vol.loop) vol.all.push([x, y, z, r, t]); if (vol.loop && vol.all.length > 4000) vol.all.shift(); if (!vol.loop || Math.hypot(X(x) - camera.position.x, Z(y) - camera.position.z) < 1700) volBall(x, y, z, r, t);
-  const low = Stage.ground(x, y); if (r < 15 || z - low < 20) return;
-  for (let n = 0; n < 2; n++) { const a = Math.random() * 7, u = x + Math.cos(a) * r * 0.5 * n, v = y + Math.sin(a) * r * 0.5 * n, end = Math.max(low, z - r - (30 + Math.random() * 70) * (r / 26)); if (still) { for (let q = z; q > end; q -= 9) volBall(u, v, q, 9, t); } else if (runs.length < 50) runs.push({ vol: true, x: u, y: v, at: z - r * 0.5, end, r: 9, t, sp: 26 + Math.random() * 30 }); }
+// 物についたインク [x, y, z, 半径, チーム, 向き, 足もとの高さ]。横の面なら、足もとまでたれる
+function volBlot(q, still) {
+  const [x, y, z, r, t, way = -1, foot = -999] = q; if (vol.loop && !still) { vol.all.push(q); if (vol.all.length > 5000) vol.all.shift(); } if (vol.loop && Math.hypot(X(x) - camera.position.x, Z(y) - camera.position.z) > 1700) return; volBall(x, y, z, r, t, way);
+  if (way > 3) return; const low = foot > -900 ? foot : Stage.ground(x, y), run = (u, v, end, wide, sp) => { if (still || runs.length > 70) { for (let h = z; h > end; h -= wide * 0.7) volBall(u, v, h, wide, t, way); volBall(u, v, end, wide, t, way); } else runs.push({ x: u, y: v, at: z, end, r: wide, t, way, sp }); };
+  if (foot > -900 && z - low > 4) run(x, y, low, Math.max(9, r * 0.5), 110);
+  if (r < 15 || z - low < 20) return; const n = (x * 7 + y * 13 + z * 3) % 10 / 10, side = way < 0 ? [Math.cos(n * 7), Math.sin(n * 7)] : way % 2 ? [1, 0] : [0, 1];   // 同じ塗りなら、いつも同じたれ方
+  for (const k of [-0.68, 0.64]) run(x + side[0] * r * k, y + side[1] * r * k, Math.max(low, z - r * 0.7 - (20 + (n * 10 + k * 5 + 9) % 7 * 11) * Math.min(2, r / 26)), 9, 30 + n * 30);
 }
 let volSeen = new THREE.Vector3(1e9, 0, 0);
 function volKeep() {                                             // サバイバル：遠くへ来たら、そのあたりのインクを置きなおす
   if (!vol.loop || Math.hypot(camera.position.x - volSeen.x, camera.position.z - volSeen.z) < 350) return; volSeen.copy(camera.position); if (!vol.all.length) return; vol.cols.fill(-1); vol.data.fill(0);
-  for (const q of vol.all) if (Math.hypot(X(q[0]) - camera.position.x, Z(q[1]) - camera.position.z) < 1700) volBall(...q); vol.box.length = 0; vol.tex.needsUpdate = true;
+  for (const q of vol.all) if (Math.hypot(X(q[0]) - camera.position.x, Z(q[1]) - camera.position.z) < 1700) volBlot(q, true); vol.box.length = 0; vol.tex.needsUpdate = true;
 }
+const plain = new WeakMap();                                   // インクを重ねる前の、材質のしあげ
 function inky(m) {                                              // 材質に、立体のインクを重ねる
-  if (!m || m === floorMat || m.userData.inky || m.transparent || m.alphaTest || !(m.isMeshLambertMaterial || m.isMeshBasicMaterial)) return; m.userData.inky = true; const before = Object.hasOwn(m, "onBeforeCompile") ? m.onBeforeCompile : null, key = before ? m.customProgramCacheKey() : "";
+  if (!m || m === floorMat || m.userData.inky || m.alphaTest || (m.transparent && (m.map || !m.isMeshLambertMaterial || m.opacity < 0.1)) || !(m.isMeshLambertMaterial || m.isMeshBasicMaterial)) return; m.userData.inky = true; plain.set(m, [Object.hasOwn(m, "onBeforeCompile") ? m.onBeforeCompile : null, Object.hasOwn(m, "customProgramCacheKey") ? m.customProgramCacheKey : null]); const before = Object.hasOwn(m, "onBeforeCompile") ? m.onBeforeCompile : null, key = before ? m.customProgramCacheKey() : "";
   m.onBeforeCompile = (q, r) => {
     before?.(q, r); Object.assign(q.uniforms, volU);
     q.vertexShader = q.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vInk;").replace("#include <project_vertex>", "#include <project_vertex>\n{ vec4 p = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\np = instanceMatrix * p;\n#endif\nvInk = (modelMatrix * p).xyz; }");
-    q.fragmentShader = q.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vInk; uniform mediump sampler3D inkVol; uniform vec4 inkFit; uniform vec2 inkOff;").replace("#include <opaque_fragment>", `
+    q.fragmentShader = q.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vInk; uniform mediump sampler3D inkVol; uniform vec4 inkFit; uniform vec2 inkOff; uniform vec3 inkOne; uniform vec3 inkTwo;").replace("#include <opaque_fragment>", `
       { vec3 p = vec3((vInk.xz + inkOff) / inkFit.xy, vInk.y / inkFit.z);
         bool near_ = inkFit.w > 0.5 ? distance(vInk.xz, cameraPosition.xz) < 1700.0 : all(greaterThan(p.xy, vec2(0.0))) && all(lessThan(p.xy, vec2(1.0)));
-        if (near_ && p.z > -0.01 && p.z < 1.0) { vec3 w = vInk * 0.16; vec4 k = texture(inkVol, p + vec3(sin(w.y + w.z), sin(w.y * 1.3 + w.x), 0.0) * 2.0 / inkFit.xyz); float e = clamp((k.a - 0.5) / max(fwidth(k.a), 0.02) + 0.5, 0.0, 1.0) * step(0.3, k.a); if (e > 0.0) outgoingLight = mix(outgoingLight, k.rgb / max(k.a, 0.01) * (0.74 + 0.12 * smoothstep(0.5, 0.72, k.a)), e); } }
+        if (near_ && p.z > -0.01 && p.z < 1.0) { vec3 w = vInk * 0.16; vec4 k = texture(inkVol, p + vec3(sin(w.y + w.z), sin(w.y * 1.3 + w.x), 0.0) * 2.0 / inkFit.xyz); float e = clamp((k.a - 0.5) / max(fwidth(k.a), 0.02) + 0.5, 0.0, 1.0) * step(0.3, k.a); if (e > 0.0) { vec3 tint = k.rgb / max(k.a, 0.01); if (inkFit.w < 0.5) tint = distance(tint, inkOne) < distance(tint, inkTwo) ? inkOne : inkTwo; outgoingLight = mix(outgoingLight, tint * (0.74 + 0.12 * smoothstep(0.5, 0.72, k.a)), e), diffuseColor.a = mix(diffuseColor.a, 1.0, e); } } }
 #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => key + "ink"; m.needsUpdate = true;
 }
 const inkyAll = (o) => o.traverse((m) => { if (m.isMesh && !m.userData.dry) for (const q of [m.material].flat()) inky(q); });
+// ---------- 弾がすりぬける飾りと、動く物 ----------
+// 飾り（ロープ・旗・風車の上の方など）：ある升を shell に覚えておいて、弾が通ったら、その升だけを塗る
+// 動く物（リフトのいす・風車の羽など）：空間の升では色がずれるので、物の中の位置で、玉のインクを覚える
+const loose_ = { shell: null, job: null, wait: 0, was: null, list: [] }, SPOTS = 10;
+function looseReset() { Object.assign(loose_, { shell: null, job: null, wait: 0.7, was: null, list: [] }); }
+function* shellOf() {
+  const { size: [nx, ny, nz], cell } = vol, out = new Uint8Array(nx * ny * nz), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), p = new THREE.Vector3(), at = new THREE.Matrix4(), list = [], lx = W / 2, lz = H / 2; let n = 0;
+  const dot = () => { const x = p.x + lx, y = p.z + lz, z = p.y; if (x < 0 || y < 0 || x > W || y > H || z > nz * cell || z < Stage.ground(x, y) + 24 || Stage.wallAt(x, y, z, 10)) return; const i = Math.floor(x / cell - 0.5), j = Math.floor(y / cell - 0.5), k = Math.floor(z / cell - 0.5); for (let q = 0; q < 8; q++) { const u = i + (q & 1), v = j + (q >> 1 & 1), w = k + (q >> 2); if (u >= 0 && v >= 0 && w >= 0 && u < nx && v < ny && w < nz) out[(w * ny + v) * nx + u] = 1; } };
+  land.updateMatrixWorld(true); land.traverse((m) => { if (m.isMesh && !m.userData.dry && [m.material].flat().some((q) => q.userData.inky)) list.push(m); });
+  for (const m of list) { const g = m.geometry, pos = g.attributes.position, idx = g.index, count = idx ? idx.count : pos.count, get = (v, k) => v.fromBufferAttribute(pos, idx ? idx.getX(k) : k).applyMatrix4(at);
+    for (let t = 0; t < (m.isInstancedMesh ? m.count : 1); t++) {
+      if (m.isInstancedMesh) { m.getMatrixAt(t, at); at.premultiply(m.matrixWorld); } else at.copy(m.matrixWorld);
+      for (let k = 0; k + 2 < count; k += 3) {
+        get(a, k); get(b, k + 1); get(c, k + 2); if (++n % 60 === 0) yield; if (Math.max(a.y, b.y, c.y) < 24 || Math.min(a.x, b.x, c.x) > lx || Math.max(a.x, b.x, c.x) < -lx || Math.min(a.z, b.z, c.z) > lz || Math.max(a.z, b.z, c.z) < -lz) continue;
+        const long = Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)); if (long > 1600) continue; const s = Math.ceil(long / (cell * 0.9));
+        for (let u = 0; u <= s; u++) for (let v = 0; v <= s - u; v++) { p.set(0, 0, 0).addScaledVector(a, u / s).addScaledVector(b, v / s).addScaledVector(c, 1 - (u + v) / s); dot(); if (++n % 60 === 0) yield; }
+      }
+    } }
+  loose_.shell = out;
+}
+function looseOn(dt) {
+  if (Stage.solo || !land) return; if (loose_.job) { const end = performance.now() + 1.5; while (performance.now() < end) if (loose_.job.next().done) { loose_.job = null; break; } return; }
+  for (const o of loose_.list) o.back.value.copy(o.root.matrixWorld).invert();
+  if (loose_.wait <= 0) return; if (!loose_.was) { land.updateMatrixWorld(true); loose_.was = new Map(); land.traverse((m) => { if (m.isMesh || m.isGroup) loose_.was.set(m, m.isInstancedMesh ? m.instanceMatrix.version : m.matrixWorld.clone()); }); return; }
+  if ((loose_.wait -= dt) > 0) return; movers(); loose_.job = shellOf();
+}
+function movers() {                                            // 少し待って、場所が変わった物をさがす
+  const roots = new Map(), moved = (m) => loose_.was.has(m) && !m.isInstancedMesh && !loose_.was.get(m).equals(m.matrixWorld); land.updateMatrixWorld(true);
+  land.traverse((m) => {
+    if (!m.isMesh || m.userData.dry) return; if (m.isInstancedMesh) { if (m.instanceMatrix.version !== loose_.was.get(m)) { m.userData.dry = true; m.material = [m.material].flat().map(bare)[0]; } return; }
+    if (!moved(m)) return; m.userData.dry = true; let root = m; while (root.parent && root.parent !== land && moved(root.parent)) root = root.parent; let o = roots.get(root);
+    if (!o) { o = { root, parts: [], spots: { value: Array.from({ length: SPOTS }, () => new THREE.Vector4(0, 0, 0, 0)) }, tints: { value: Array.from({ length: SPOTS }, () => new THREE.Vector3()) }, back: { value: root.matrixWorld.clone().invert() }, at: 0, mats: new Map() }; roots.set(root, o); }
+    o.parts.push(m); m.geometry.boundingBox || m.geometry.computeBoundingBox(); const was = [m.material].flat()[0]; if (!was.userData.inky) return; let mat = o.mats.get(was); if (!mat) o.mats.set(was, mat = spotty(bare(was), o)); m.material = mat;
+  });
+  for (const o of roots.values()) { const box = new THREE.Box3().setFromObject(o.root); o.ball = box.getBoundingSphere(new THREE.Sphere()); o.root.worldToLocal(o.ball.center); if (o.ball.radius < 900) loose_.list.push(o); }
+}
+function bare(m) { const q = m.clone(), [a, b] = plain.get(m) || []; q.userData = { ...m.userData, inky: false }; if (a) q.onBeforeCompile = a; if (b) q.customProgramCacheKey = b; return q; }
+function spotty(m, o) {
+  const a = Object.hasOwn(m, "onBeforeCompile") ? m.onBeforeCompile : null, key = a ? m.customProgramCacheKey() : "";
+  m.onBeforeCompile = (q, r) => {
+    a?.(q, r); Object.assign(q.uniforms, { spots: o.spots, tints: o.tints, rootBack: o.back });
+    q.vertexShader = q.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vSpot; uniform mat4 rootBack;").replace("#include <project_vertex>", "#include <project_vertex>\nvSpot = (rootBack * modelMatrix * vec4(transformed, 1.0)).xyz;");
+    q.fragmentShader = q.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vSpot; uniform vec4 spots[${SPOTS}]; uniform vec3 tints[${SPOTS}];`).replace("#include <opaque_fragment>", `
+      for (int i = 0; i < ${SPOTS}; i++) if (spots[i].w > 0.0 && distance(vSpot, spots[i].xyz) + sin(vSpot.x * 0.5 + vSpot.z * 0.4) * 1.5 + sin(vSpot.y * 0.6) * 1.5 < spots[i].w) { outgoingLight = tints[i] * 0.86; diffuseColor.a = 1.0; }
+#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => key + "spot"; return m;
+}
+const gzA = new THREE.Vector3(), gzB = new THREE.Vector3(), gzM = new THREE.Matrix4();
+// 弾が from から to へ通った（画面の座標）。すりぬけた飾りに、色をつける
+function graze(from, to, team, r) {
+  if (Stage.solo || !team) return; const long = from.distanceTo(to), n = Math.max(1, Math.ceil(long / 14)); if (long > 400) return;
+  const near = loose_.list.filter((o) => { gzA.copy(o.ball.center).applyMatrix4(o.root.matrixWorld); return gzA.distanceTo(from) < o.ball.radius + long + r; }), { size: [nx, ny, nz], cell } = vol;
+  for (let i = 1; i <= n; i++) {
+    gzA.lerpVectors(from, to, i / n); const x = gzA.x + W / 2, y = gzA.z + H / 2, a = Math.floor(x / cell), b = Math.floor(y / cell), k = Math.floor(gzA.y / cell);
+    if (loose_.shell && a >= 0 && b >= 0 && k >= 0 && a < nx && b < ny && k < nz && loose_.shell[(k * ny + b) * nx + a]) volBall(x, y, gzA.y, r + 6, team, -1, loose_.shell);
+    for (const o of near) for (const m of o.parts) {
+      gzB.copy(gzA).applyMatrix4(gzM.copy(m.matrixWorld).invert()); m.geometry.boundingBox.clampPoint(gzB, gzB); gzB.applyMatrix4(m.matrixWorld); if (gzB.distanceTo(gzA) > r) continue;
+      o.root.worldToLocal(gzB); const q = o.spots.value, t = volTone(team).map((v) => v / 255), same = q.findIndex((s, e) => s.w > 0 && Math.hypot(s.x - gzB.x, s.y - gzB.y, s.z - gzB.z) < 8 && o.tints.value[e].x === t[0] && o.tints.value[e].y === t[1]); if (same >= 0) break;
+      const e = o.at++ % SPOTS; if (o.at > SPOTS) { q.push(q.shift()); o.tints.value.push(o.tints.value.shift()); } const to_ = o.at > SPOTS ? SPOTS - 1 : e; q[to_].set(gzB.x, gzB.y, gzB.z, r + 4); o.tints.value[to_].set(...t); break;
+    }
+  }
+}
 // ---------- もち工場 ----------
 // 動くもの：きね・ベルトのもち・ゆげ・歯車。buildStage のたびに作りなおす
 const hazeTex = (() => { const cv = document.createElement("canvas"); cv.width = cv.height = 64; const g = cv.getContext("2d"), q = g.createRadialGradient(32, 32, 2, 32, 32, 31); q.addColorStop(0, "#ffffffd0"); q.addColorStop(0.45, "#ffffff70"); q.addColorStop(1, "#ffffff00"); g.fillStyle = q; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(cv); })();
@@ -991,8 +1014,9 @@ const PLACES = {
     },
     extra(st) {
       for (const s of [1, -1]) {                                // リフト：ゆっくり回るいす
-        const p = st.walls.filter((w) => w[5] === "pylon" && (s > 0 ? w[1] < H / 2 : w[1] > H / 2)).map((w) => [X(w[0] + w[2] / 2), Stage.wallTop(w) - 4, Z(w[1] + w[3] / 2)]).sort((a, b) => s * (a[0] - b[0])), end = [s * (oldX(900) - W / 2), p[0][1] + 90, s * (oldY(165) - H / 2)], path = [[p[0][0] - s * 330, p[0][1] - 60, p[0][2] - s * 20], ...p.filter((q) => s * q[0] < 0), end];
+        const p = st.walls.filter((w) => w[5] === "pylon" && (s > 0 ? w[1] < H / 2 : w[1] > H / 2)).map((w) => [X(w[0] + w[2] / 2), Stage.wallTop(w) - 4, Z(w[1] + w[3] / 2)]).sort((a, b) => s * (a[0] - b[0])), end = [s * (oldX(1040) - W / 2 - 150), 300, s * (oldY(72) - H / 2)], path = [[p[0][0] - s * 330, p[0][1] - 60, p[0][2] - s * 20], ...p.filter((q) => s * q[0] < 0), end];
         for (const o of [-48, 48]) { const q = path.map(([x, y, z]) => [x, y, z + o * 0.9]); pipe(q, 2, "#33434d"); }
+        for (const [x, y, z] of [path[0], end]) { box(70, 40, 130, "#6d7c84", x, y + 12, z, land); box(82, 8, 142, "#ffffff", x, y + 36, z, land); box(72, 10, 132, "#d0604f", x, y + 2, z, land); if (x === end[0]) { box(60, 10, 14, "#6d7c84", x + s * 40, y - 12, z, land); cyl(7, 9, y, "#6d7c84", x, y / 2, z); } else { cyl(13, 18, y + 30, "#6d7c84", x, y / 2 - 15, z); } }   // ロープのはしの、のりば
         const curve = new THREE.CatmullRomCurve3(path.map((q) => new THREE.Vector3(...q)), false, "catmullrom", 0.08), n = 9, seats = Array.from({ length: n * 2 }, () => { const g = new THREE.Group(); box(3, 46, 3, "#33434d", 0, -23, 0, g); box(16, 4, 40, "#d0604f", 0, -48, 0, g); box(3, 20, 40, "#d0604f", -8, -38, 0, g); land.add(g); return g; }), v = new THREE.Vector3();
         works.push((time) => seats.forEach((g, i) => { const back = i >= n, t = ((i % n) / n + time * 0.018) % 1; curve.getPointAt(back ? 1 - t : t, v); g.position.set(v.x, v.y, v.z + (back ? 43 : -43)); g.rotation.y = back ? Math.PI : 0; }));
         const x = s * (oldX(1040) - W / 2), z = s * (oldY(72) - H / 2); sign("もちもちゲレンデ", 260, 60, x, 280, z, s > 0 ? 0 : Math.PI, "#ffffff", "#3f7fa3"); for (const o of [-110, 110]) cyl(5, 5, 290, "#6d7c84", x + o, 140, z - s * 6);
@@ -1191,8 +1215,8 @@ function buildStage(n) {
       arrows.push({ m, x, y, ww, hh, vx, vy, long, at: i / n * long });
     }
   }
-  wallDirty.length = 0; if (Stage.solo) { wallReset(); held = new Map(); stains = new Map(); overview.draw(st); inkAll(); } else { wallPlanes(); cutInk(st); clearInk(); inkAll(); }
-  inkyAll(land);
+  if (Stage.solo) { held = new Map(); stains = new Map(); overview.draw(st); inkAll(); } else { cutInk(st); clearInk(); inkAll(); }
+  inkyAll(land); looseReset();
 }
 let cleanSoot = 0, sooty = 0, nearFloor = null, nearAt = "";
 buildStage(0);
@@ -2028,14 +2052,14 @@ function connect() {
     } else if (m.type === "rooms") { rooms = m.rooms; drawRooms(); }
     else if (m.type === "no") { $("joinnote").textContent = $("hubnote").textContent = NO[m.why] || ""; if (screen === "make") go("hub", true); }
     else if (m.type === "grid") {
-      if ((Stage.solo ? m.grid.length : /[^0]/.test(m.grid)) || m.walls?.length || m.blots?.length) clean = null;
+      if ((Stage.solo ? m.grid.length : /[^0]/.test(m.grid)) || m.blots?.length) clean = null;
       const cells = floorOwner = Stage.solo ? new Stage.Big(W / CELL, H / CELL) : Uint8Array.from(m.grid, Number);
       if (Stage.solo) for (const [no, text] of m.grid) { const list = cells.tiles[no] = unrun(text), bx = no % cells.wide * 64, by = (no / cells.wide | 0) * 64; for (let i = 0; i < 4096; i++) if (list[i]) { let n = 1; while (n < 30 && (i + n) % 64 && list[i + n] === list[i]) n++; stain((bx + i % 64) * CELL, (by + (i >> 6)) * CELL, -n * CELL, list[i]); i += n - 1; } }
       else for (let i = 0; i < cells.length; i++) if (cells[i]) {
         ictx.fillStyle = COLOR[cells[i]];
         ictx.fillRect(i % (W / CELL) * CELL, (i / (W / CELL) | 0) * CELL, CELL, CELL);
       }
-      if (m.walls) wallGrid(m.walls); m.blots?.forEach((q) => volBlot(q, true)); inkAll();
+      m.blots?.forEach((q) => volBlot(q, true)); inkAll();
     } else if (m.type === "reset") {
       turfWas = turfTop = 0;
       offer = null;
@@ -2047,7 +2071,7 @@ function connect() {
     } else if (m.type === "paint") {
       clean = null;
       for (const [x, y, r, t] of m.ops) { if (Stage.solo) stain(x, y, r, t); else { blot(x, y, r, t); touch(x, y, r); } ownFloor(x, y, r, t); }
-      m.walls?.forEach(wallSpot); m.blots?.forEach((q) => volBlot(q));
+      m.blots?.forEach((q) => volBlot(q));
     } else if (m.type === "me") {
       gotBag(m);
       drawShop();
@@ -2551,7 +2575,7 @@ function updateShots(s, now) {
       if (fresh) { f = spare.pop() || makeShot(); f.v.set(0, 0, 0); f.last = new THREE.Vector3(X(x), z, Z(y)); f.born = s.time; spray(X(x), z, Z(y), COLOR[team], 2.5, 60); f.root.visible = true; flying.set(id, f); heard(size > 12 ? "cannon" : size > 8 ? "lob" : size < 6 ? "flick" : "shot", x, y, 0.8, 0.04); }
       const next = new THREE.Vector3(X(x), z, Z(y));
       if (!fresh && gap > 0.01) f.v.copy(next).sub(f.at).divideScalar(gap);
-      f.at.copy(next); f.size = size; f.team = team; f.disc = disc; f.dry = dry;
+      if (!fresh && sub === undefined) graze(f.at, next, team, Math.max(9, size + 4)); f.at.copy(next); f.size = size; f.team = team; f.disc = disc; f.dry = dry;
       f.kit.visible = sub !== undefined; f.core.visible = !f.kit.visible;
       if (f.kit.visible && (fresh || f.sub !== sub)) { const { parts, mid, k } = flyParts(sub, team); f.kit.children.forEach((m, i) => { m.geometry = parts[i]; m.position.copy(mid).negate(); }); f.kit.scale.setScalar(sub === 92 ? k * 3.4 : sub === 93 ? k * 2 : k); }
       f.sub = sub;
@@ -3996,7 +4020,8 @@ function frame(now) {
     else e.update(e, dt);
   }
   moveSpray(dt);
-  if (runs.length) running(dt); volKeep(); if (vol.box.length) flushVol(); if (dirty.length) flushInk(); if (wallDirty.length && wallTex) flushWalls();
+  volU.inkOne.value.set(...volTone(1)).divideScalar(255); volU.inkTwo.value.set(...volTone(2)).divideScalar(255);   // 2色のさかい目を、くっきり分けるため
+  looseOn(dt); if (runs.length) running(dt); volKeep(); if (vol.box.length) flushVol(); if (dirty.length) flushInk();
   turnTable(dt);
   renderer.render(scene, camera);
   requestAnimationFrame(frame);

@@ -550,6 +550,38 @@ const build = (kind) => {
       const land = Stage.landSize(), part = area / land * 100, k = Math.min(1, TURF.base / land) * TURF.size[Math.max(1, Math.min(3, size || 1))]; let lv = 0; while (lv < 5 && part >= TURF.need[lv + 1] * k) lv++;
       return [part, lv, lv > 4 ? 1 : (part - TURF.need[lv] * k) / ((TURF.need[lv + 1] - TURF.need[lv]) * k)];
     },
+    // (x, y, z) から r までにある物の、表面の点ぜんぶ（上・横・下・床板）。近い順に [x, y, z, 向き, 遠さ, 面, 面の中の横]。向き：0 右 1 下 2 左 3 上（横の面）、4 上の面、5 下の面、-1 丸い物など
+    touches(x, y, z, r) {
+      const out = [], put = (a, b, c, way, d, f, u) => { if (d < r) out.push([a, b, c, way, d, f, u]); };
+      for (const w of wallsAt(x, y, r)) {
+        const low = w[6] > 40 ? w[6] : 0, top = topOf(w); if (!near(w, x, y, r) || z - r > top || (low && z + r < low)) continue;
+        const a = Math.max(w[0], Math.min(w[0] + w[2], x)), b = Math.max(w[1], Math.min(w[1] + w[3], y)), d = Math.hypot(x - a, y - b), round = ROUND.includes(w[5]);
+        if (z >= top - 4) put(a, b, top, low ? 4 : -1, Math.hypot(d, z - top));   // 下があいていない物は、屋根の形にそって全部つく
+        if (low && z <= low + 4) put(a, b, low, 5, Math.hypot(d, low - z));
+        if (z >= top + 8 || (low && z < low - 8) || (d < 0.01 && !round)) continue; const h = Math.max(low + 2, Math.min(z, top));
+        if (round) { const cx = w[0] + w[2] / 2, cy = w[1] + w[3] / 2, q = Math.hypot(a - cx, b - cy) || 1, k = Math.min(1, Math.min(w[2], w[3]) * 0.46 / q); const u = cx + (a - cx) * k, v = cy + (b - cy) * k; put(u, v, h, -1, Math.hypot(x - u, y - v, z - h)); }
+        else if (w[5] === "side" || SLICK.includes(w[5]) || Stage.current.homes?.includes(w)) put(a, b, h, Math.min(w[2], w[3]) > 30 ? -1 : Math.abs(x - a) > Math.abs(y - b) ? (x > a ? 0 : 2) : y > b ? 1 : 3, Math.hypot(d, z - h));
+      }
+      for (const f of solo || r <= 50 ? Stage.facesNear(x, y) : Stage.faces()) {
+        const px = x - f.x, py = y - f.y, d = px * f.nx + py * f.ny; if (d < -6 || d > r) continue; const u = px * f.dx + py * f.dy, v = Math.max(0, Math.min(f.long, u)); if (Math.abs(u - v) > r) continue;
+        const h = Math.max(f.low, Math.min(Stage.edgeTop(f, v), z)); put(f.x + f.dx * v, f.y + f.dy * v, h, f.way, Math.hypot(d, u - v, z - h), f, v);
+      }
+      if (!solo) { for (const { c } of Stage.current.plats) if (c && z < c[3] + r) { const q = Math.hypot(x - c[0], y - c[1]) || 1, h = Math.min(z, c[3]); if (q > c[2] - 6) put(c[0] + (x - c[0]) / q * (c[2] + 1), c[1] + (y - c[1]) / q * (c[2] + 1), h, -1, Math.hypot(q - c[2], z - h)); } }
+      else { const b = indoors(x, y); if (b) { for (const q of b.slabs) { if (!inRect(q, x, y, r)) continue; const u = Math.max(q[0], Math.min(q[0] + q[2], x)), v = Math.max(q[1], Math.min(q[1] + q[3], y)), d = Math.hypot(x - u, y - v), up = z >= q[4] - SLAB / 2, h = up ? q[4] : q[4] - SLAB; put(u, v, h, up ? 4 : 5, Math.hypot(d, z - h)); } for (const q of b.flights) if (inRect(q, x, y)) { const h = stair(q, y); put(x, y, h, -1, Math.abs(z - h)); } } }
+      return out.sort((a, b) => a[4] - b[4]);
+    },
+    // (x, y, z) の横にある、いちばん近い物。[表面の x, y, 外向きの x, y, 上の高さ, 物]
+    solid(x, y, z, far) {
+      let best = null, top = far;
+      for (const w of wallsAt(x, y, far)) {
+        if (!near(w, x, y, far) || z > topOf(w) + 4 || (w[6] && z < w[6] - 20)) continue;
+        const a = Math.max(w[0], Math.min(w[0] + w[2], x)), b = Math.max(w[1], Math.min(w[1] + w[3], y)), d = Math.hypot(x - a, y - b); if (d >= top || d < 0.01) continue; top = d;
+        const cx = w[0] + w[2] / 2, cy = w[1] + w[3] / 2, q = Math.hypot(a - cx, b - cy) || 1, k = ROUND.includes(w[5]) ? Math.min(1, Math.min(w[2], w[3]) * 0.46 / q) : 1;
+        best = [cx + (a - cx) * k, cy + (b - cy) * k, (x - a) / d, (y - b) / d, topOf(w), w];
+      }
+      if (!solo) for (const { c } of Stage.current.plats) if (c && z < c[3] + 4) { const q = Math.hypot(x - c[0], y - c[1]) || 1, d = q - c[2]; if (d > 0 && d < top) { top = d; const nx = (x - c[0]) / q, ny = (y - c[1]) / q; best = [c[0] + nx * c[2], c[1] + ny * c[2], nx, ny, c[3] + Stage.ground(c[0], c[1]) - step(Stage.current, c[0], c[1]), null]; } }
+      return best;
+    },
     roofAt: (x, y) => { let top = null; for (const w of wallsAt(x, y, 0)) if (inRect(w, x, y)) top = Math.max(top ?? -1, Stage.wallTop(w)); return top; },   // (x, y) にある建物の、上の高さ
     edgeTop: (f, u) => f.edge ? f.edge[0] + (f.edge[1] - f.edge[0]) * Math.max(0, Math.min(1, u / f.long)) : f.top,   // 面の、その場所の上の高さ
     // 床のインクが広がる所：(x, y) から、同じ高さの床つづきで行ける升だけ。かべの向こうや、段の上・下には広がらない。じゃまな物が近くになければ null（丸ごと塗ってよい）
