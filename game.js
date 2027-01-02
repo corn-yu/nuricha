@@ -5,9 +5,12 @@ const MEGA = !!Stage.mega, SOLO = Stage.solo || 0, SIDE = SOLO ? SOLO / 2 : MEGA
 const Up = require("./upgrades.js");
 const makeBrain = require("./brain.js"), makeTactics = require("./tactics.js");
 const makeTower = require("./tower.js"), makeDango = require("./dango.js"), makeKoshi = require("./koshi.js"), makeSurvive = require("./survive.js");
-const { W, H, BALL, ARMS, SUBS, LOB, arm, solve, ground, inWall, inPond, blocked, support } = Stage;
+const { W, H, BALL, ARMS, SUBS, LOB, arm, solve, inWall, inPond, blocked, support } = Stage;
 const CELL = SOLO ? 16 : 8, HALF_ = CELL / 2, EACH = CELL * CELL / 64, LOOSE = SOLO ? 3 : 0, COLS = W / CELL, ROWS = H / CELL;
 const MATCH = SOLO ? 1500 : MEGA ? 420 : 240, DT = 1 / 30;
+// 出てくる台の上も、ふつうの床。塗れて、もぐれて、広さにも数える。homeTop＝台の上の高さ（台でなければ 0）
+const homeTop = (x, y) => { for (let t = 1; t <= 2; t++) { const h = Stage.current.homes[t]; if (h && x >= h[0] && x <= h[0] + h[2] && y >= h[1] && y <= h[1] + h[3]) return Stage.wallTop(h); } return 0; };
+const ground = (x, y) => homeTop(x, y) || Stage.ground(x, y);
 const BASE = Stage.DOCK;           // 陣地の入口（台の下）。出てくるのは台の上
 // 武器の表は docs/stage.js の ARMS。c.weapon はその番号で、armOf(c) が中身
 const armOf = (c) => arm(c.weapon, c.team);
@@ -182,7 +185,9 @@ function start(n, demo = false, goal = "") {
   cast(); for (const c of slots) c.run = 0;
   slots.forEach((c) => { respawn(c); c.gauge = 0; c.did = deeds(); });
   if (SOLO) { eventTimes = []; if (!demo) solo.begin(); return; }
-  for (let t = 1; t <= 2; t++) paint(BASE[t].x, BASE[t].y, 80, t);
+  for (let t = 1; t <= 2; t++) {
+    paint(BASE[t].x, BASE[t].y, 80, t); const h = Stage.current.homes[t]; if (h) for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) paint(h[0] + 36 + (h[2] - 72) * i / 4, h[1] + 36 + (h[3] - 72) * j / 4, 50, t, null, true);   // 台の上は、はじめから自分の色
+  }
   if (goal === "dango") dango.begin();
   if (goal === "koshi") koshi.begin();
   if (demo) reseat();
@@ -193,7 +198,7 @@ function prepare(n, more) {
   if (!SOLO) for (let k = 0; k < open.length; k++) {
     const x = k % COLS * CELL + 4, y = (k / COLS | 0) * CELL + 4;
     open[k] = Stage.outside(x, y) || inPond(x, y) ? 0 : 1;
-    field[k] = open[k] && !inWall(x, y) ? 1 : 0;
+    field[k] = open[k] && (!inWall(x, y) || homeTop(x, y)) ? 1 : 0;
   }
   makeRoutes();
   stained = false; SOLO ? owner.clear() : owner.fill(0); wallInk.clear(); wallOwner = new Uint8Array(SOLO ? 0 : Stage.faces().cells); wops = []; for (const c of slots) c.climb = c.wall = null; drips = []; shots = []; ops = []; fx = []; turrets = []; falls = []; gear = []; event = null;
@@ -581,7 +586,7 @@ function weapon(c, held, moving) {
       const fx_ = c.x + Math.cos(c.aim) * 20, fy = c.y + Math.sin(c.aim) * 20;
       for (const k of a.wide) {
         const px = fx_ - Math.sin(c.aim) * k, py = fy + Math.cos(c.aim) * k;
-        if (!inWall(px, py) && sameHeight(c, ground(px, py))) paint(px, py, 15, c.team, c);
+        if ((!inWall(px, py) || homeTop(px, py)) && sameHeight(c, ground(px, py))) paint(px, py, 15, c.team, c);
       }
       if (tick % 3 === 0 && blocked(c.x + Math.cos(c.aim) * 30, c.y + Math.sin(c.aim) * 30, c.z + 18)) paintWall(c.x + Math.cos(c.aim) * 12, c.y + Math.sin(c.aim) * 12, c.z + 40, a.wide.at(-1) + 14, c.team, c);   // 壁におしつけると、壁も塗れる
       if (Math.random() < 0.6) {                               // ころがすと、両わきへ小さなしぶきが飛ぶ
@@ -681,7 +686,7 @@ function updateGear() {
     if (o.next <= 0) {                                         // くるくるシャワー
       o.next = 0.12; o.aim += 0.8;
       const far = rand(25, near), x = o.x + Math.cos(o.aim) * far, y = o.y + Math.sin(o.aim) * far;
-      if (!inWall(x, y)) paint(x, y, 14, o.team, o.by);
+      if (!inWall(x, y) || (homeTop(x, y) && homeTop(o.x, o.y))) paint(x, y, 14, o.team, o.by);
       for (const c of all()) if (c.team !== o.team && Math.hypot(c.x - o.x, c.y - o.y) < near + (c.big || 0)) damage(c, 2.2, o.team, o.by);
     }
     return o.t > 0;
@@ -828,7 +833,7 @@ function move(c, dx, dy) {
   if (c.roll > 0) sp = dashing(c) ? DASH.speed : ROLL.speed;                             // ころころは、覚醒・強化・フィーバーでも速くならない
   if (c.onFloor && inPond(c.x, c.y)) sp *= 0.5;
   if (c.onFloor && len > 0.01) {                               // のぼりは遅く、くだりは速い
-    const slope = (ground(c.x + dx / len * 8, c.y + dy / len * 8) - ground(c.x, c.y)) / 8;
+    const slope = (Stage.ground(c.x + dx / len * 8, c.y + dy / len * 8) - Stage.ground(c.x, c.y)) / 8;
     sp *= clamp(1 - slope * 0.7, 0.6, 1.3);
   }
   const k = sp / Math.max(1, len), grip = Stage.current.ice && c.roll <= 0 ? 0.18 : 1;
@@ -1029,7 +1034,7 @@ const tactics = makeTactics({ Stage, slots, rand, clamp, armOf: (c) => armOf(c),
 function cpu(c) {
   const lv = levelOf(c), f = Stage.FOLKS[c.folk], m = c.mind ||= { react: 0, miss: 0, missTo: 0, missT: 0, side: Math.random() < 0.5 ? 1 : -1, sideT: 0, pause: rand(0, 0.7), lost: 0, hide: 0, joy: 0, foe: null, last: null, spot: null, spotT: 0, flee: false, fled: 0, sx: 0, sy: 0, shy: rand(0, 1), foes: 0, pals: 0, burst: 0, n: slots.indexOf(c) };
   const s = clamp(lv.skill + c.knack, 0, 1);
-  if (!c.air && Stage.atHome(c.team, c.x, c.y) && c.z > ground(c.x, c.y) + 60) {   // 台の上：トランポリンで飛び出す
+  if (!c.air && Stage.atHome(c.team, c.x, c.y) && c.z > Stage.ground(c.x, c.y) + 60) {   // 台の上：トランポリンで飛び出す
     if ((m.pause -= DT) > 0) { move(c, 0, 0); return; }
     const own = Stage.current.pads.filter(([x, y]) => Stage.atHome(c.team, x, y)), [x, y] = own[c.exit ??= Math.random() * own.length | 0], d = Math.hypot(x - c.x, y - c.y) || 1;
     c.aim = c.team === 1 ? 0 : Math.PI; c.dive = false; move(c, (x - c.x) / d, (y - c.y) / d); return;
@@ -1289,7 +1294,7 @@ function update() {
     const hit = (o, r) => hits(o, s.x, s.y, s.z, r) || hits(o, mx, my, mz, r);
     if (s.z < -500) return false;                              // 床のない所では、ずっと下まで落ちて見えなくなる
     const floor = ground(s.x, s.y), side = Stage.current.plats.length > 0 && s.z < floor - 10 && Stage.step(s.x, s.y) - Stage.step(px, py) > 24;   // side＝段の横に当たった
-    const hitWall = side || (!Stage.beyond(s.x, s.y) && blocked(s.x, s.y, s.z));
+    const hitWall = side || (!Stage.beyond(s.x, s.y) && blocked(s.x, s.y, s.z) && !(pz >= floor - 4 && homeTop(s.x, s.y)));   // 台の上へ落ちてきた弾は、床に当たったことにする
     const land = hitWall || (s.z <= floor && s.z > floor - 60 && Stage.onFloor(s.x, s.y));
     const shield = gear.length ? wallBetween(s.team, px, py, pz, s.x, s.y, s.z) : null;
     if (shield) { crack(shield, s.sub !== undefined ? 0 : s.blast ? 110 * (s.power || 1) : s.dmg, s.team, s.who); if (s.sub !== undefined) { s.x = px; s.y = py; s.vx = s.vy = 0; } else { if (s.blast) explode(s, px, py); return false; } }

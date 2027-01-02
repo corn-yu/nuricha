@@ -987,7 +987,7 @@ const PLACES = {
       const floor2 = new THREE.Mesh(new THREE.CircleGeometry(r * 2.2, 48), new THREE.MeshBasicMaterial({ color: "#8a7f8f" })); floor2.rotation.x = -Math.PI / 2; floor2.position.set(cx, -420, cz); land.add(floor2); cyl(r * 0.5, r * 0.55, 30, "#d9cfe0", cx, -404, cz); const well = cyl(r + 3, r + 3, 420, "#b9adc0", cx, -262, cz, land, 48); well.geometry.dispose(); well.geometry = new THREE.CylinderGeometry(r + 3, r + 3, 420, 48, 1, true); well.material.side = THREE.BackSide;
       const mobile = new THREE.Group(); mobile.position.set(cx, 330, cz); land.add(mobile); cyl(3, 3, 300, "#c9a45f", 0, 160, 0, mobile); [["#fffdf6", "もち"], ["#ff9db8", ""], ["#cfe8b8", ""], ["#fffdf6", ""], ["#ffd3dc", ""], ["#fffdf6", ""]].forEach(([c], i) => { const a = i * Math.PI / 3, d = oldK(66), h = -30 - i % 3 * 46; cyl(1.5, 1.5, 100 - h, "#c9a45f", Math.cos(a) * d, (100 + h) / 2 + 10, Math.sin(a) * d, mobile); orb(38, c, Math.cos(a) * d, h, Math.sin(a) * d, mobile, 0.75); }); const top = new THREE.Mesh(new THREE.TorusGeometry(oldK(66), 4, 8, 48), lambert("#c9a45f")); top.rotation.x = Math.PI / 2; top.position.y = 100; mobile.add(top); works.push((time) => { mobile.rotation.y = time * 0.25; });
       for (const s of [-1, 1]) { sign("もちたぴモール", 400, 90, 0, 250, s * (H / 2 - oldY(66) - 6), s > 0 ? Math.PI : 0, "#fffdf6", "#c8372d"); }
-      for (const [x, y, w, h, a, b, way] of st.ramps) for (const e of [0, 1]) { const at = (t) => [X(x + w * t), a + (b - a) * t + 34, Z(y + e * h) + (e ? 3 : -3)]; pipe([at(0), at(0.5), at(1)], 5, "#2f3a42"); pipe([at(0), at(0.5), at(1)].map(([p, q, z]) => [p, q - 18, z]), 9, "#cfe6ef"); }
+      for (const [x, y, w, h, a, b, way] of st.ramps) for (const e of [0, 1]) { /* way が 2・3 の坂は、向きが逆 */ const turn_ = way > 1, side_ = e ? 3 : -3, at = (t) => way % 2 ? [X(x + e * w) + side_, a + (b - a) * (turn_ ? 1 - t : t) + 34, Z(y + h * t)] : [X(x + w * t), a + (b - a) * (turn_ ? 1 - t : t) + 34, Z(y + e * h) + side_]; pipe([at(0), at(0.5), at(1)], 5, "#2f3a42"); pipe([at(0), at(0.5), at(1)].map(([p, q, z]) => [p, q - 18, z]), 9, "#cfe6ef"); }
     },
   },
   moon: {
@@ -1074,7 +1074,7 @@ function buildStage(n) {
     if (st.look === "factory" && !team) { crate(w, top); continue; }
     box(ww, top, hh, st.wall, X(x + ww / 2), top / 2, Z(y + hh / 2), land);
     box(ww + 4, 3, hh + 4, team ? COLOR[team] : st.edge, X(x + ww / 2), top - 1, Z(y + hh / 2), land);
-    if (team) box(ww + 6, 16, hh + 6, COLOR[team], X(x + ww / 2), top - 40, Z(y + hh / 2), land);
+    if (team) { box(ww + 6, 16, hh + 6, COLOR[team], X(x + ww / 2), top - 40, Z(y + hh / 2), land); land.add(inkPlane(new THREE.PlaneGeometry(ww, hh).rotateX(-Math.PI / 2).translate(X(x + ww / 2), top + 1.5, Z(y + hh / 2)), (a, b) => [a + W / 2, b + H / 2])); }   // 台の上も、塗れる床
   }
   const under = lambert(st.edge);                              // 床の厚み
   for (const q of st.pieces) {
@@ -2898,7 +2898,7 @@ function setMode(v) {
   for (const id of ["teams", "teams-note"]) $(id).hidden = !here || coop(v) || v === 8;
   for (const id of ["weapons", "weapons-note", "kits", "kits-note"]) $(id).hidden = !here || v === 8;
   $("lockbox").hidden = here;
-  $("modes-note").textContent = v === 8 ? "飛行船から飛びおりて、宝箱から武器とアイテムをさがそう（出るのは、ショップで買った武器）。地図の★が多い地域ほど、いい物が出る。とちゅうで空からの箱や「島のぬし」も出る。大福カーにも乗れる。もやもやの外側ではHPがへる。はじめのうちは、やられても1回だけ、おばけになってもどれるチャンスがある。はじめの円は毎回ちがう場所。敵をたおすと、HPが回復して強いアイテムが落ち、ポイントもたくさんもらえる。「最強の宝箱」は、みんなの地図に出る。最後まで残れば勝ち！" : v === 7 ? "4人で協力（足りない分はCPU）。まん中の巨大な鏡もちを、おしよせる敵から守ろう。波をこえるたびに強化を1つ選んで、10回目の波まで守れたら勝ち。" : (v > 3 ? "10人対10人の大乱戦。ステージの広さは3倍、時間は7分。" : "") + [v > 3 ? "広く塗った方の勝ち。" : "4人対4人。4分で広く塗った方の勝ち。", "1〜4人で協力。部屋を選び、すすのおばけをたおして10階を目指そう。", "おだんごを拾って、自分の陣地へ運ぼう。先に90こ運ぶか、時間切れのときに多い方の勝ち。やられると全部落とす。",
+  $("modes-note").textContent = v === 8 ? "飛行船から飛びおりて、宝箱から武器とアイテムをさがそう（出るのは、ショップで買った武器）。地図の★が多い地域ほど、いい物が出る。とちゅうで空からの箱や「島のぬし」も出る。大福カーにも乗れる。もやもやの外側ではHPがへる。はじめのうちは、やられても1回だけ、おばけになってもどれるチャンスがある。はじめは島ぜんぶを使えるけど、1つ目の円はかなり小さくて、毎回ちがう場所。敵をたおすと、HPが回復して強いアイテムが落ち、ポイントもたくさんもらえる。「最強の宝箱」は、みんなの地図に出る。なかまがたおれた所には×の印が出て、落とした物を拾える。最後まで残れば勝ち！" : v === 7 ? "4人で協力（足りない分はCPU）。まん中の巨大な鏡もちを、おしよせる敵から守ろう。波をこえるたびに強化を1つ選んで、10回目の波まで守れたら勝ち。" : (v > 3 ? "10人対10人の大乱戦。ステージの広さは3倍、時間は7分。" : "") + [v > 3 ? "広く塗った方の勝ち。" : "4人対4人。4分で広く塗った方の勝ち。", "1〜4人で協力。部屋を選び、すすのおばけをたおして10階を目指そう。", "おだんごを拾って、自分の陣地へ運ぼう。先に90こ運ぶか、時間切れのときに多い方の勝ち。やられると全部落とす。",
     "真ん中のみこしに自分のチームだけが乗ると、相手の陣地へ進む。とちゅうの関門は、乗ったままこわそう。着いたら勝ち、時間切れなら遠くまで運んだ方の勝ち。"][baseOf(v)];
 }
 function drawRules() {
@@ -3331,7 +3331,7 @@ function funText(s, c) {
   return car ? `${ride} で大福カーに乗る` : "";
 }
 // ---- 合図ピン
-const PINGS = [["ここへ行こう！", "#6fe08a"], ["敵がいる！", "#ff5f6d"], ["がある", "#ffc62e"], ["宝箱がある", "#ffc62e"], ["大福カーがある", "#ff9dcb"], ["高い所をとるよ！", "#7fd4ff"], ["横から回りこむよ！", "#c9a6ff"], ["ここで待ちぶせるよ！", "#c9a6ff"], ["助けに行くよ！", "#6fe08a"], ["最強の宝箱", "#ff8ad8"]];   // 5〜8は、CPUのなかまが作戦を知らせる合図
+const PINGS = [["ここへ行こう！", "#6fe08a"], ["敵がいる！", "#ff5f6d"], ["がある", "#ffc62e"], ["宝箱がある", "#ffc62e"], ["大福カーがある", "#ff9dcb"], ["高い所をとるよ！", "#7fd4ff"], ["横から回りこむよ！", "#c9a6ff"], ["ここで待ちぶせるよ！", "#c9a6ff"], ["助けに行くよ！", "#6fe08a"], ["最強の宝箱", "#ff8ad8"], ["がたおれた所", "#ffa25e"]];   // 5〜8は、CPUのなかまが作戦を知らせる合図
 function aimedAt() {                                            // 見ている先。敵・物・宝箱・車のそばなら、それを指す
   const s = snap, v = s.solo, dir = camera.getWorldDirection(new THREE.Vector3()), p = camera.position.clone().addScaledVector(dir, eyeBack), from = p.clone(); let hit = null;
   for (let i = 0, d = 0; i < 900 && d < 16000; i++) { const step = Math.max(8, Math.min(60, (p.y - 300) * 0.12)); p.addScaledVector(dir, step); d += step; const x = p.x + W / 2, y = p.z + H / 2; if (Stage.beyond(x, y) || p.y < -60) break; if (p.y < ground(x, y) || (p.y < 1400 && Stage.blocked(x, y, p.y))) { hit = { x, y, z: Math.max(p.y, ground(x, y)), d }; break; } }
@@ -3372,18 +3372,19 @@ function pinMap() {                                            // 地図の上�
   gear({ op: "ping", x, y, k: 0 });
 }
 function sendPing() { if (!snap?.solo || me.slot < 0 || snap.chars[me.slot][3] || snap.chars[me.slot][28] === 2) return; const q = aimedAt(); if (q) gear({ op: "ping", x: Math.round(q.x), y: Math.round(q.y), z: Math.round(q.z), k: q.k, ...(q.w !== undefined ? { w: q.w } : {}) }); }
-const pingWords = (m) => m.k === 2 && m.w >= 0 ? `${m.w < 100 ? Stage.arm(m.w, teamOf(me.slot)).name : Stage.itemName(m.w - 100)}がある` : PINGS[m.k][0];
+const pingWords = (m) => m.k === 10 ? (m.slot === me.slot ? "あなたがたおれた所" : `${nameOf(m.slot)} がたおれた所`) : m.k === 2 && m.w >= 0 ? `${m.w < 100 ? Stage.arm(m.w, teamOf(me.slot)).name : Stage.itemName(m.w - 100)}がある` : PINGS[m.k][0];
 function gotPing(m) {
-  if (!Stage.solo || !PINGS[m.k] || (m.k !== 9 && !snap?.chars[m.who])) return; const old = pings.get(m.who); if (old) { scene.remove(old.mark); old.mark.material.map.dispose(); old.mark.material.dispose(); } const cv = document.createElement("canvas"); cv.width = 512; cv.height = 176; const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  if (!Stage.solo || !PINGS[m.k] || (m.k < 9 && !snap?.chars[m.who])) return; const old = pings.get(m.who); if (old) { scene.remove(old.mark); old.mark.material.map.dispose(); old.mark.material.dispose(); } const cv = document.createElement("canvas"); cv.width = 512; cv.height = 176; const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
   const mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, fog: false, sizeAttenuation: false })); mark.center.set(0.5, 0); mark.renderOrder = 7; mark.position.set(X(m.x), m.z + 12, Z(m.y)); scene.add(mark); pings.set(m.who, { ...m, mark, cv, t: m.k === 1 ? 7 : 14, far: -1 });
-  if (m.k === 9) return; Sound.play(m.k === 1 ? "event" : "point"); const row = make("div", `${nameOf(m.who)}：${pingWords(m)}`); row.className = m.who === me.slot ? "" : "mine"; notice(row);
+  if (m.k >= 9) return; Sound.play(m.k === 1 ? "event" : "point"); const row = make("div", `${nameOf(m.who)}：${pingWords(m)}`); row.className = m.who === me.slot ? "" : "mine"; notice(row);
 }
 function drawPings(on, dt) {
   const high = innerHeight <= 480 ? 58 : innerWidth <= 560 ? 62 : Math.max(74, innerHeight * 0.105), k = 2 * Math.tan(camera.fov * Math.PI / 360) * high / innerHeight;
   if (on) for (const [id, x, y, z, open, , wait] of snap.solo.gifts || []) if (wait !== undefined) { const k = "top" + id; if (!open && !pings.has(k)) gotPing({ who: k, x, y, z: z + 60, k: 9, w: -1 }); const p = pings.get(k); if (p) { if (open) p.t = 0; else { p.t = 9; if (p.wait !== wait) { p.wait = wait; p.far = -1; } } } }   // 最強の宝箱は、どこからでも見える
+  if (on) for (const [i, x, y, z, n, heal] of snap.solo.graves || []) if (isMate(i) || (i === me.slot && !(snap.chars[i][3] > 0))) { const k = "fell" + i, old = pings.get(k); if (!old || old.x !== x || old.y !== y) gotPing({ who: k, slot: i, x, y, z: z + 46, k: 10, w: -1 }); const p = pings.get(k); p.t = 0.4; if (p.n !== n * 100 + heal) { p.n = n * 100 + heal; p.what = heal ? `回復アイテム ${heal}こ` : `持ち物 ${n}こ`; p.far = -1; } }   // なかま（と、もどってきた自分）がたおれた所。落とし物がなくなると消える
   for (const [who, p] of pings) {
     p.t -= dt; if (!on || p.t <= 0) { scene.remove(p.mark); p.mark.material.map.dispose(); p.mark.material.dispose(); pings.delete(who); continue; }
-    const a = actors[me.slot >= 0 ? me.slot : 0], m = Math.round(Math.hypot(a.x - p.x, a.y - p.y) / 10), far = m < 30 ? m : Math.round(m / 5) * 5; if (far !== p.far) { p.far = far; const g = p.cv.getContext("2d"), color = PINGS[p.k][1]; g.clearRect(0, 0, 512, 176); g.textAlign = "center"; g.lineJoin = "round"; g.strokeStyle = "#1d2340"; g.fillStyle = color; g.lineWidth = 8; g.beginPath(); g.moveTo(256, 170); g.lineTo(234, 130); g.lineTo(278, 130); g.closePath(); g.stroke(); g.fill(); const line = (t, y, size, c) => { do g.font = `900 ${size}px "M PLUS Rounded 1c", sans-serif`; while (g.measureText(t).width > 490 && size-- > 20); g.lineWidth = 13; g.strokeText(t, 256, y); g.fillStyle = c; g.fillText(t, 256, y); }; line(pingWords(p), 58, 54, color); line(`${p.k === 9 ? (p.wait > 0 ? `あと${p.wait}秒であく` : "もうあけられる！") : p.who === me.slot ? "あなた" : nameOf(p.who)}　${far}m`, 112, 38, "#ffffff"); p.mark.material.map.needsUpdate = true; }
+    const a = actors[me.slot >= 0 ? me.slot : 0], m = Math.round(Math.hypot(a.x - p.x, a.y - p.y) / 10), far = m < 30 ? m : Math.round(m / 5) * 5; if (far !== p.far) { p.far = far; const g = p.cv.getContext("2d"), color = PINGS[p.k][1]; g.clearRect(0, 0, 512, 176); g.textAlign = "center"; g.lineJoin = "round"; g.strokeStyle = "#1d2340"; g.fillStyle = color; g.lineWidth = 8; g.beginPath(); g.moveTo(256, 170); g.lineTo(234, 130); g.lineTo(278, 130); g.closePath(); g.stroke(); g.fill(); const line = (t, y, size, c) => { do g.font = `900 ${size}px "M PLUS Rounded 1c", sans-serif`; while (g.measureText(t).width > 490 && size-- > 20); g.lineWidth = 13; g.strokeText(t, 256, y); g.fillStyle = c; g.fillText(t, 256, y); }; line(pingWords(p), 58, 54, color); line(`${p.k === 9 ? (p.wait > 0 ? `あと${p.wait}秒であく` : "もうあけられる！") : p.k === 10 ? p.what : p.who === me.slot ? "あなた" : nameOf(p.who)}　${far}m`, 112, 38, "#ffffff"); p.mark.material.map.needsUpdate = true; }
     p.mark.scale.set(k * 512 / 176, k, 1); p.mark.material.opacity = Math.min(1, p.t * 2);
   }
 }
@@ -3471,7 +3472,8 @@ function soloMap(g, z, s, mine) {
     for (const [, x, y, , i, by] of v.charms || []) if (by < 0 && (i === me.slot || isMate(i))) spot(...edge(x, y, 6), big_ ? 2.4 : 4.5, "#ff9dcb");
     for (const [at, t] of rung) { const [x, y] = at.split(",").map(Number), k = (performance.now() - t) / 8000; if (k > 1) { rung.delete(at); continue; } g.strokeStyle = "#ffc62e"; g.lineWidth = 2 * u; g.beginPath(); g.arc(...edge(x, y, 6), (k * 24 % 8) + 3, 0, 7); g.stroke(); }
     if (v.top >= 0 && v.top !== me.slot && s.chars[v.top] && !s.chars[v.top][3]) { const [a, b] = edge(s.chars[v.top][0], s.chars[v.top][1], 8), q = big_ ? 0.55 : 1; g.fillStyle = "#ffc62e"; g.strokeStyle = "#1d2340"; g.lineWidth = 1.4 * u; g.beginPath(); for (const [p, w] of [[-6, 4], [-7, -4], [-3, -1], [0, -6], [3, -1], [7, -4], [6, 4]]) g.lineTo(a + p * q, b + w * q); g.closePath(); g.stroke(); g.fill(); }
-    for (const p of pings.values()) { const [a, b] = edge(p.x, p.y, 7), q = big_ ? 3 : 5.5; g.fillStyle = PINGS[p.k][1]; g.strokeStyle = "#1d2340"; g.lineWidth = 1.3 * u; g.beginPath(); g.moveTo(a, b + q); g.lineTo(a - q, b - q * 0.5); g.arc(a, b - q * 0.5, q, Math.PI, 0); g.closePath(); g.stroke(); g.fill(); }
+    for (const p of pings.values()) { const [a, b] = edge(p.x, p.y, 7), q = big_ ? 3 : 5.5; if (p.k === 10) { const r = q * 0.8; g.lineCap = "round"; for (const [w, color] of [[q * 0.95, "#1d2340"], [q * 0.5, PINGS[10][1]]]) { g.strokeStyle = color; g.lineWidth = w; g.beginPath(); g.moveTo(a - r, b - r); g.lineTo(a + r, b + r); g.moveTo(a + r, b - r); g.lineTo(a - r, b + r); g.stroke(); } g.lineCap = "butt"; continue; }
+      g.fillStyle = PINGS[p.k][1]; g.strokeStyle = "#1d2340"; g.lineWidth = 1.3 * u; g.beginPath(); g.moveTo(a, b + q); g.lineTo(a - q, b - q * 0.5); g.arc(a, b - q * 0.5, q, Math.PI, 0); g.closePath(); g.stroke(); g.fill(); }
     if (me_[28] === 2) for (const [x, y, got] of v.bags?.[me.slot]?.g?.[1] || []) if (!got) spot(...edge(x, y, 6), 5 * u, "#ff9dcb");
     for (const i of matesNo()) { const pal = s.chars[i]; if (i !== mine && pal && !pal[3]) spot(...edge(pal[0], pal[1], 6), 5 * u, pal[28] === 1 ? "#ff5f6d" : "#6fe08a"); }
   }
