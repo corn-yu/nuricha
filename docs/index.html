@@ -430,7 +430,7 @@ const $ = (id) => document.getElementById(id);
 
 // ---------- 舞台 ----------
 const renderer = new THREE.WebGLRenderer({ canvas: $("view"), antialias: devicePixelRatio < 2, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.debug.checkShaderErrors = false;   // 新しい絵の部品を使うたびに、待たされないように
 const scene = new THREE.Scene();
 scene.background = new THREE.Color();
 scene.fog = new THREE.Fog("#fff", 1700, 4200);
@@ -540,10 +540,20 @@ function touchAt(a) {
   }
   dirty.push(a);
 }
-function inkAll() { dirty.length = 0; inkTex.needsUpdate = true; }
+// 地図にうつすための、床の絵の小さい写し（4分の1）。床の絵は大きいので、地図へ直接うつすと、塗られるたびに画面がつっかえる
+const MINI = 4, mini = document.createElement("canvas"), miniCtx = mini.getContext("2d", { willReadFrequently: true }); let miniAll = true;
+function miniInk() {
+  if (!miniAll) return mini; miniAll = false; mini.width = Math.ceil(ink.width / MINI); mini.height = Math.ceil(ink.height / MINI); miniCtx.drawImage(ink, 0, 0, ink.width / MINI, ink.height / MINI); return mini;
+}
+// 塗られた四角の分だけ、小さい写しもなおす
+function miniFix(px, l, t, w, h) {
+  const x0 = Math.ceil((l - 2) / MINI), y0 = Math.ceil((t - 2) / MINI), x1 = Math.floor((l + w - 3) / MINI), y1 = Math.floor((t + h - 3) / MINI), a = x1 - x0 + 1, b = y1 - y0 + 1; if (miniAll || a < 1 || b < 1) return;
+  const out = miniCtx.createImageData(a, b), from = new Uint32Array(px), to = new Uint32Array(out.data.buffer); for (let y = 0; y < b; y++) for (let x = 0; x < a; x++) to[y * a + x] = from[((y0 + y) * MINI + 2 - t) * w + (x0 + x) * MINI + 2 - l]; miniCtx.putImageData(out, x0, y0);
+}
+function inkAll() { dirty.length = 0; inkTex.needsUpdate = true; miniAll = true; }
 function flushInk() {
   dirty.forEach(([l, t, rr, b], i) => {
-    const w = rr - l, h = b - t, bit = new THREE.DataTexture(new Uint8Array(ictx.getImageData(l, t, w, h).data.buffer), w, h);
+    const w = rr - l, h = b - t, px = ictx.getImageData(l, t, w, h).data.buffer, bit = new THREE.DataTexture(new Uint8Array(px), w, h); miniFix(px, l, t, w, h);
     inkTex.generateMipmaps = i === dirty.length - 1;             // 遠くを見る用の小さい絵は、最後に1回だけ作りなおす
     renderer.copyTextureToTexture(new THREE.Vector2(l, ink.height - b), bit, inkTex);
   });
@@ -3429,7 +3439,7 @@ function raze(p) { p.g.traverse((o) => { if (!o.isSprite) o.geometry?.dispose();
 // カメラの近くの区画だけを組み立てて、遠くなったらかたづける
 function keepPlots(eye, dt, time) {
   const far = skyK > 0.05 ? 2700 : 3450; let next = [], t0 = performance.now();
-  for (const [k, p] of lotMap) { const d = Math.hypot(p.x - eye.x, p.z - eye.z); if (p.g) { p.g.visible = d < far; if (d > far + 900) raze(p); else if (p.g.visible) for (const f of p.works) f(time, dt); } if (!p.g && d > far + 1500) lotMap.delete(k); }
+  for (const [k, p] of lotMap) { const d = Math.hypot(p.x - eye.x, p.z - eye.z); if (p.g) { p.g.visible = p.g.matrixWorldAutoUpdate = d < far; if (d > far + 900) raze(p); else if (p.g.visible) for (const f of p.works) f(time, dt); } if (!p.g && d > far + 1500) lotMap.delete(k); }
   for (const p of lotsNear(eye.x, eye.z, far)) if (!p.g && p.kind !== "sea") next.push([Math.hypot(p.x - eye.x, p.z - eye.z), p]);
   next.sort((a, b) => a[0] - b[0]); for (const [, p] of next) { raise(p); if (performance.now() - t0 > (next.length > 20 && skyK < 0.05 ? 30 : 5)) break; }   // 始まりのときはまとめて、走っている間は少しずつ
 }
@@ -3816,13 +3826,13 @@ function drawSolo(s, dt, time, mine, a) {
     box.hidden = !pals[n]; if (!pals[n]) return; const [i, q] = pals[n], gone = !!q[3], low = q[28] === 1 && !gone, [b, bar, t] = box.children; box.className = low ? "help" : gone ? "gone" : ""; b.textContent = nameOf(i); bar.firstChild.style.width = `${gone ? 0 : low ? q[30] * 100 : Math.min(100, q[11] / q[18] * 100)}%`; t.textContent = gone ? "やられた" : low ? `ダウン！ あと ${q[29]}秒` : `HP ${q[11]}${q[26] ? `＋${q[26]}` : ""}　${Math.round(away(q) / 10)}m`;
   });
   drawTurf(v.turf?.find((q) => q[0] === teamOf(me.slot)), dead || !!sky || !!haunt_);
-  $("peek").hidden = dead || !!sky || !!haunt_; if (!$("peek").hidden) { const safe = covered(mine, c), box = $("map").getBoundingClientRect(); $("peek").className = safe ? "safe" : ""; $("peek").textContent = (byTouch() ? "" : "敵の地図に") + (safe ? "映っていない" : "映っている"); $("peek").style.cssText = innerHeight <= 480 ? `top:${Math.round(box.top)}px;right:${Math.round(innerWidth - box.left + 6)}px` : `top:${Math.round(box.bottom + 5)}px;right:${Math.round(innerWidth - box.right)}px`; }
+  $("peek").hidden = dead || !!sky || !!haunt_; if (!$("peek").hidden) { const safe = covered(mine, c), box = mapBox(); const say_ = (byTouch() ? "" : "敵の地図に") + (safe ? "映っていない" : "映っている"), at_ = innerHeight <= 480 ? `top:${Math.round(box.top)}px;right:${Math.round(innerWidth - box.left + 6)}px` : `top:${Math.round(box.bottom + 5)}px;right:${Math.round(innerWidth - box.right)}px`; if (peekNow !== say_ + at_) { peekNow = say_ + at_; $("peek").className = safe ? "safe" : ""; $("peek").textContent = say_; $("peek").style.cssText = at_; } }
   if (!dead && !haunt_ && c[28] !== 1 && (mine_?.w.length || 0) >= 5) { let best = null, top = 38; for (const o of fallen.values()) { if (o[4] > 99) continue; const d = Math.hypot(o[1] - c[0], o[2] - c[1]); if (d < top && Math.abs(o[3] - c[14]) < 50) { top = d; best = o; } } if (best) { $("take").hidden = $("ttake").hidden = false; $("ttake").textContent = "拾う"; $("take").replaceChildren(make("kbd", "F"), ` 今の武器と取りかえる：${ARMS[best[4]].name}${ARMS[best[4]].nosub ? "" : `＋${SUBS[best[5]].name}`}`); } }
 }
 // なわばり：島の中の、自分の組の色の割合。多いほど、遠くの敵まで地図に映る
 let turfWas = 0, turfTop = 0;   // 今のLvと、この試合でお祝いしたいちばん上のLv
 function drawTurf(q, hide) {
-  const box = $("turf"), lv = q ? q[2] : 0; box.hidden = hide || me.slot < 0; if (box.hidden) { if (!q) turfWas = turfTop = 0; return; } const at = $("map").getBoundingClientRect(), low = !$("peek").hidden && $("peek").getBoundingClientRect().top > at.bottom - 4;
+  const box = $("turf"), lv = q ? q[2] : 0; box.hidden = hide || me.slot < 0; if (box.hidden) { if (!q) turfWas = turfTop = 0; return; } const at = mapBox(), low = !$("peek").hidden && innerHeight > 480;
   const tiny = innerHeight <= 480; box.style.right = `${Math.round(innerWidth - (tiny ? at.left - 6 : at.right))}px`; box.style.top = `${Math.round(tiny ? at.top + 27 : at.bottom + (low ? 30 : 6))}px`; box.style.setProperty("--k", `${q ? q[3] * 100 : 0}%`); box.style.setProperty("--turf", COLOR[teamOf(me.slot)]);
   const text = lv ? `なわばり Lv${lv}` + (innerHeight <= 480 ? ` ${Stage.TURF.see[lv] / 10}m` : `　敵が${Stage.TURF.see[lv] / 10}m先まで映る`) : innerHeight <= 480 ? "塗ると敵が映る" : "なわばり：塗るほど、遠くの敵が映る"; if (box.textContent !== text) box.textContent = text;
   if (lv > turfTop) { turfTop = lv; cheer(`なわばり Lv${lv}！`, teamOf(me.slot)); Sound.play("point"); box.classList.remove("up"); void box.offsetWidth; box.classList.add("up"); } turfWas = lv;
@@ -3839,7 +3849,7 @@ function soloMap(g, z, s, mine) {
   g.setTransform(z, 0, 0, z, 0, 0); g.fillStyle = Stage.current.sea; g.fillRect(0, 0, 240, MAPH);
   if (big_) g.drawImage(overview.cv, x_(0), y_(0), W * k, H * k);
   if (!big_ || 240 / k < 15000) {                              // 近くまで拡大したら、塗りや建物をくっきりかく
-    for (let j = Math.floor(oy / TILE); j * TILE < oy + MAPH / k; j++) for (let i = Math.floor(ox / TILE); i * TILE < ox + 240 / k; i++) if (inWorld(i, j) && held.get(slotOf(i, j)) === tileNo(i, j)) g.drawImage(ink, (i % TILES) * TPX, (j % TILES) * TPX, TPX, TPX, x_(i * TILE), y_(j * TILE), TILE * k + 0.4, TILE * k + 0.4);
+    for (let j = Math.floor(oy / TILE); j * TILE < oy + MAPH / k; j++) for (let i = Math.floor(ox / TILE); i * TILE < ox + 240 / k; i++) if (inWorld(i, j) && held.get(slotOf(i, j)) === tileNo(i, j)) g.drawImage(miniInk(), (i % TILES) * TPX / MINI, (j % TILES) * TPX / MINI, TPX / MINI, TPX / MINI, x_(i * TILE), y_(j * TILE), TILE * k + 0.4, TILE * k + 0.4);
     for (const p of (big_ ? lotsNear(X(ox + 120 / k), Z(oy + MAPH / 2 / k), 150 / k + Stage.PLOT) : lotsNear(X(me_[0]), Z(me_[1]), 3000))) { const h_ = p.bits.house; if (h_) { g.fillStyle = "#1d2340"; g.fillRect(x_(h_.x) - 1, y_(h_.y) - 1, h_.w * k + 2, h_.h * k + 2); g.fillStyle = "#fff3d6"; g.fillRect(x_(h_.x), y_(h_.y), h_.w * k, h_.h * k); } for (const q of p.bits.walls) { if (q[6] !== undefined) continue; if (q[5] === "tree" || q[5] === "pine") { g.fillStyle = "#3f7a4a"; g.beginPath(); g.arc(x_(q[0] + 25), y_(q[1] + 25), 62 * k, 0, 7); g.fill(); } else { g.fillStyle = q[5] === "rock" ? "#7f7b70" : q[5] === "barn" ? "#c24b3a" : "#8a5c38"; g.fillRect(x_(q[0]), y_(q[1]), q[2] * k, q[3] * k); } } g.fillStyle = Stage.current.pond; for (const [x, y, r] of p.bits.ponds) { g.beginPath(); g.arc(x_(x), y_(y), r * k, 0, 7); g.fill(); } }
   }
   const v = s.solo; if (v) {
@@ -4073,6 +4083,8 @@ function soloFinal(dt, result, time) {
 }
 
 // ---------- 毎フレーム ----------
+let peekNow = "", boxOfMap = null, boxAt = -1e9, boxKey = "";
+const mapBox = () => { const now = performance.now(), key = innerWidth + "x" + innerHeight; if (key !== boxKey || now - boxAt > 1000 || !boxOfMap?.width) { boxKey = key; boxAt = now; boxOfMap = $("map").getBoundingClientRect(); } return boxOfMap; };
 const mapCtx = $("map").getContext("2d", { willReadFrequently: true });
 const bigCtx = $("bigmap").querySelector("canvas").getContext("2d");
 let mapAt = 0;
@@ -4095,7 +4107,7 @@ const heights = (() => {
 function drawMap(g, z, s, mine) {
   if (Stage.solo) return soloMap(g, z, s, mine);
   const big_ = z > 1, many = big_ ? zoom.s : 1, k = MAP * many, u = big_ ? 0.6 : 1, left = big_ ? zoom.x * 240 * many : 0, top = big_ ? zoom.y * MAPH * many : 0;
-  g.setTransform(z, 0, 0, z, 0, 0); g.clearRect(0, 0, 240, MAPH); g.setTransform(z, 0, 0, z, -left * z, -top * z); g.drawImage(ink, 0, 0, 240 * many, MAPH * many);
+  g.setTransform(z, 0, 0, z, 0, 0); g.clearRect(0, 0, 240, MAPH); g.setTransform(z, 0, 0, z, -left * z, -top * z); g.drawImage(miniInk(), 0, 0, 240 * many, MAPH * many);
   if (big_) g.drawImage(heights(), 0, 0, 240 * many, MAPH * many);
   const spot = (x, y, rr, color) => { g.fillStyle = color; g.beginPath(); g.arc(x * k, y * k, rr * k, 0, 7); g.fill(); };
   for (const [x, y, rr] of Stage.current.ponds) spot(x, y, rr, Stage.current.pond);
@@ -4388,7 +4400,7 @@ function apply(dt, time) {
     const sit_ = Stage.solo ? seatedAt(i) : null; if (sit_) { [a.x, a.y, a.z] = sit_; a.first = false; }
     const moving = !seat_ && !sit_ && Math.hypot(x - a.x, y - a.y) > 1;
     a.root.visible = !dead && sky !== 1 && (!Stage.solo || (s.state !== "demo" && s.state !== "lobby" && Math.hypot(X(x) - camera.position.x, Z(y) - camera.position.z) < (sky ? 6000 : 2300)));
-    a.root.position.set(X(a.x), a.z, Z(a.y));
+    a.root.matrixWorldAutoUpdate = a.root.visible; a.root.position.set(X(a.x), a.z, Z(a.y));   // 見えない人の体は計算しない
     const face = i === me.slot ? yaw : aim;
     a.spin.rotation.y = -face; if (Stage.CAST[c.cast]?.kind === kindOf(a.team)) dress(a, c.cast);
     if (c.shine && !dead && !dive && !rolling && a.root.visible && (a.lux -= dt) <= 0) {   // 強化をたくさんつけた人は、体のまわりと通った跡がきらきらする
