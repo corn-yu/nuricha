@@ -90,7 +90,7 @@ function respawn(c) {
   c.cast = p ? Up.castFor(own, kindOf(c.team)) : Stage.CAST[c.mask]?.kind === kindOf(c.team) ? c.mask : kindOf(c.team) - 1;
   const { coin, grit, hops, ...up } = Stage.CAST[c.cast].up; times(up); Object.assign(c.b, { coin, grit, hops, sp: c.b.sp * (1 + 0.02 * (Up.levelOf(own, c.cast) - 1)) });
   if (p && !SOLO) times(Up.modOf(own, chosen(p)));              // サバイバルは武器をひろうので、改造はない
-  c.form = Up.formOf(own, c.cast); c.cards = Up.cardsOf(own); c.sets = {}; for (const k in Stage.SETS) if (Up.trio(own, k)) c.sets[k] = true; c.shine = Up.shine(own);
+  c.form = Up.formOf(own, c.cast); c.cards = Up.cardsOf(own); c.cardPow = c.cards.map((id) => Stage.CARD_POW[Up.cardLv(own, id)]); c.sets = {}; for (const k in Stage.SETS) if (Up.trio(own, k)) c.sets[k] = true; c.shine = Up.shine(own);
   if (c.sets.speed) c.b.leap = 1.14; if (c.sets.sp && !SOLO) c.gauge = Math.max(c.gauge, SP_NEED * 0.3);
   tower.bless(c);
   const home = tower.on ? { x: W / 2 + (c.team === 1 ? -1 : 1) * Stage.current.tower, y: H / 2 } : { x: c.team === 1 ? 105 : W - 105, y: H / 2 };
@@ -429,11 +429,11 @@ function mend(c, amount, who) {
 }
 // who は攻撃した人（いなければ巨大もち）
 // 技カードと、強化のおまけ
-const holds = (c, id) => !!c.cards?.includes(id);
+const holds = (c, id) => c.cardPow?.[c.cards.indexOf(id)] || 0;   // 技カードの効き目の倍率（つけていなければ0）
 function prey(who, c) {                                        // 敵をたおしたとき
-  if (holds(who, 0)) who.zoom = 4;
-  if (holds(who, 2)) who.hp = Math.max(who.hp, Math.min(fullHp(who), who.hp + 40));
-  if (holds(who, 3)) who.tea = 100;
+  if (holds(who, 0)) who.zoom = 4 * holds(who, 0);
+  if (holds(who, 2)) who.hp = Math.max(who.hp, Math.min(fullHp(who), who.hp + 40 * holds(who, 2)));
+  if (holds(who, 3)) { who.tea = 100; who.hp = Math.max(who.hp, Math.min(fullHp(who), who.hp + 40 * (holds(who, 3) - 1))); }
   if (who.sets?.attack) paint(c.x, c.y, 95, who.team, who);
 }
 function damage(c, amount, team, who) {
@@ -444,8 +444,8 @@ function damage(c, amount, team, who) {
   if (c.dead > 0 || c.safe > 0) return false;
   if (c.roll > 0) amount *= ROLL.guard;
   amount *= (c.b.guard || 1) * (c.back > 0 ? BACK.guard : 1) * (who ? who.b.attack * Math.max(awake(who, "attack"), who.back > 0 ? BACK.attack : 1) : 1);
-  if (who && who !== c) amount *= (who.b.close && Math.hypot(who.x - c.x, who.y - c.y) < 170 ? who.b.close : 1) * (holds(who, 6) && who.popped > 0 ? 1.2 : 1);
-  if (holds(c, 7) && c.start > 0) amount *= 0.7;
+  if (who && who !== c) amount *= (who.b.close && Math.hypot(who.x - c.x, who.y - c.y) < 170 ? who.b.close : 1) * (who.popped > 0 ? 1 + 0.2 * holds(who, 6) : 1);
+  if (c.start > 0) amount *= 1 - 0.3 * holds(c, 7);
   if (c.bubble > 0) amount *= 0.6;
   c.hp -= SOLO && team ? solo.shield(c, amount) : amount;     // アーマーがあれば、先にアーマーがへる（もやもやは防げない）
   spark(c, team, who); c.hurtBy = who; c.hurtAt = tick; if (who && team !== c.team && !c.player) tactics.hit(c, who);
@@ -459,7 +459,7 @@ function damage(c, amount, team, who) {
     c.dead = SOLO ? 9999 : tower.on ? 3 : DOWN; if (tower.on) tower.down(c); add(c, "down", 1); solo.down(c);
     if (who && !who.foe) { if (c.hold) add(who, "steal", c.hold); if (koshi.on && Math.hypot(c.x - koshi.x, c.y - koshi.y) < 190) add(who, "guard", 1); if (c.awake) add(who, "stop", 1); }
     dango.drop(c); c.charge = 0; c.gauge = Math.floor(c.gauge * 0.6);
-    if (holds(c, 5) && !SOLO) explode({ blast: 85, dab: 80, power: 0.5, team: c.team, by: c, who: c, z: c.z }, c.x, c.y);
+    if (holds(c, 5) && !SOLO) explode({ blast: 85 * holds(c, 5), dab: 80 * holds(c, 5), power: 0.5, team: c.team, by: c, who: c, z: c.z }, c.x, c.y);
     if (team) paint(c.x, c.y, 55, team); fx.push(["splash", c.x | 0, c.y | 0, 45, team || c.team]);   // team 0＝もやもやにやられた
     fx.push(["ko", slots.indexOf(c), who ? (who.foe ? -2 - who.kind : slots.indexOf(who)) : -1, c.x | 0, c.y | 0]);
     const level = c.awake ? c.streak : 0;
@@ -861,7 +861,7 @@ function move(c, dx, dy) {
   if (a.spin && c.held) sp *= 0.75;
   if (f && f !== c.team) sp = 85 * (c.b.mire || 1);
   if (push) sp += Math.max(0, swim - sp) * push;
-  sp *= c.b.speed * (c.zoom > 0 ? 1.25 : 1) * (holds(c, 4) && c.hp < fullHp(c) * 0.3 ? 1.3 : 1) * (c.onFloor ? 1 : c.b.air || 1);
+  sp *= c.b.speed * (c.zoom > 0 ? 1.25 : 1) * (c.hp < fullHp(c) * 0.3 ? 1 + 0.3 * holds(c, 4) : 1) * (c.onFloor ? 1 : c.b.air || 1);
   sp *= Math.max(awake(c, "speed"), c.back > 0 ? BACK.speed : 1, c.fizz > 0 ? 1.35 : 1) * dango.slow(c);                     // おだんごを持つほど、少し遅い
   if (c.fizz > 0 && (c.fizz -= DT) % 0.25 < DT && len > 0.01) fx.push(["fizz", c.x | 0, c.y | 0, c.z | 0, c.team]);   // ぴゅんぴゅんソーダをふんだ
   if (c.using) sp *= 0.5;
@@ -892,7 +892,7 @@ function move(c, dx, dy) {
   else {
     c.vz -= (Stage.current.low ? 330 : 800) * (c.vz < 0 ? c.b.float || 1 : 1) * DT; c.z += c.vz * DT; const fast = c.vz;
     c.onFloor = c.z <= base;
-    if (c.onFloor) { c.z = base; c.vz = 0; c.hopped = false; if (fast < -150 && holds(c, 1)) { paint(c.x, c.y, 46, c.team, c); fx.push(["splash", c.x | 0, c.y | 0, 46, c.team]); } }
+    if (c.onFloor) { c.z = base; c.vz = 0; c.hopped = false; if (fast < -150 && holds(c, 1)) { const wide = Math.round(46 * holds(c, 1)); paint(c.x, c.y, wide, c.team, c); fx.push(["splash", c.x | 0, c.y | 0, wide, c.team]); } }
   }
   if (c.onFloor && !riding) for (const [x, y, tx, ty] of Stage.current.pads)
     if (Math.hypot(c.x - x, c.y - y) < Stage.PAD) { c.air = { t: 0, x: c.x, y: c.y, z: c.z, tx, ty }; c.onFloor = false; fx.push(["splash", x, y, 30, c.team]); break; }
@@ -1587,7 +1587,7 @@ function connect(send) {
       } else if (m.type === "buy" || m.type === "merge" || m.type === "equip") {   // ショップ
         const p = client.profile;
         if (!p) return;
-        if (m.type === "buy" ? Up.buy(p, m.kind, m.n) : m.type === "merge" ? Up.merge(p, m.kind, m.lv) : Up.equip(p, m.list)) save(client);
+        if (m.type === "buy" ? Up.buy(p, m.kind, m.n) : m.type === "merge" ? Up.merge(p, m.kind, m.lv, m.n) : Up.equip(p, m.list)) save(client);
         for (const c of clients.values()) if (c.profile === p) tell(c);
       } else if (m.type === "own") {                               // キャラ・成長・技カード・改造
         const p = client.profile;

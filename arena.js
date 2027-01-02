@@ -93,7 +93,7 @@ function respawn(c) {
   c.cast = p ? Up.castFor(own, kindOf(c.team)) : Stage.CAST[c.mask]?.kind === kindOf(c.team) ? c.mask : kindOf(c.team) - 1;
   const { coin, grit, hops, ...up } = Stage.CAST[c.cast].up; times(up); Object.assign(c.b, { coin, grit, hops, sp: c.b.sp * (1 + 0.02 * (Up.levelOf(own, c.cast) - 1)) });
   if (p && !SOLO) times(Up.modOf(own, chosen(p)));              // サバイバルは武器をひろうので、改造はない
-  c.form = Up.formOf(own, c.cast); c.cards = Up.cardsOf(own); c.sets = {}; for (const k in Stage.SETS) if (Up.trio(own, k)) c.sets[k] = true; c.shine = Up.shine(own);
+  c.form = Up.formOf(own, c.cast); c.cards = Up.cardsOf(own); c.cardPow = c.cards.map((id) => Stage.CARD_POW[Up.cardLv(own, id)]); c.sets = {}; for (const k in Stage.SETS) if (Up.trio(own, k)) c.sets[k] = true; c.shine = Up.shine(own);
   if (c.sets.speed) c.b.leap = 1.14; if (c.sets.sp && !SOLO) c.gauge = Math.max(c.gauge, SP_NEED * 0.3);
   tower.bless(c);
   const home = tower.on ? { x: W / 2 + (c.team === 1 ? -1 : 1) * Stage.current.tower, y: H / 2 } : { x: c.team === 1 ? 105 : W - 105, y: H / 2 };
@@ -432,11 +432,11 @@ function mend(c, amount, who) {
 }
 // who は攻撃した人（いなければ巨大もち）
 // 技カードと、強化のおまけ
-const holds = (c, id) => !!c.cards?.includes(id);
+const holds = (c, id) => c.cardPow?.[c.cards.indexOf(id)] || 0;   // 技カードの効き目の倍率（つけていなければ0）
 function prey(who, c) {                                        // 敵をたおしたとき
-  if (holds(who, 0)) who.zoom = 4;
-  if (holds(who, 2)) who.hp = Math.max(who.hp, Math.min(fullHp(who), who.hp + 40));
-  if (holds(who, 3)) who.tea = 100;
+  if (holds(who, 0)) who.zoom = 4 * holds(who, 0);
+  if (holds(who, 2)) who.hp = Math.max(who.hp, Math.min(fullHp(who), who.hp + 40 * holds(who, 2)));
+  if (holds(who, 3)) { who.tea = 100; who.hp = Math.max(who.hp, Math.min(fullHp(who), who.hp + 40 * (holds(who, 3) - 1))); }
   if (who.sets?.attack) paint(c.x, c.y, 95, who.team, who);
 }
 function damage(c, amount, team, who) {
@@ -447,8 +447,8 @@ function damage(c, amount, team, who) {
   if (c.dead > 0 || c.safe > 0) return false;
   if (c.roll > 0) amount *= ROLL.guard;
   amount *= (c.b.guard || 1) * (c.back > 0 ? BACK.guard : 1) * (who ? who.b.attack * Math.max(awake(who, "attack"), who.back > 0 ? BACK.attack : 1) : 1);
-  if (who && who !== c) amount *= (who.b.close && Math.hypot(who.x - c.x, who.y - c.y) < 170 ? who.b.close : 1) * (holds(who, 6) && who.popped > 0 ? 1.2 : 1);
-  if (holds(c, 7) && c.start > 0) amount *= 0.7;
+  if (who && who !== c) amount *= (who.b.close && Math.hypot(who.x - c.x, who.y - c.y) < 170 ? who.b.close : 1) * (who.popped > 0 ? 1 + 0.2 * holds(who, 6) : 1);
+  if (c.start > 0) amount *= 1 - 0.3 * holds(c, 7);
   if (c.bubble > 0) amount *= 0.6;
   c.hp -= SOLO && team ? solo.shield(c, amount) : amount;     // アーマーがあれば、先にアーマーがへる（もやもやは防げない）
   spark(c, team, who); c.hurtBy = who; c.hurtAt = tick; if (who && team !== c.team && !c.player) tactics.hit(c, who);
@@ -462,7 +462,7 @@ function damage(c, amount, team, who) {
     c.dead = SOLO ? 9999 : tower.on ? 3 : DOWN; if (tower.on) tower.down(c); add(c, "down", 1); solo.down(c);
     if (who && !who.foe) { if (c.hold) add(who, "steal", c.hold); if (koshi.on && Math.hypot(c.x - koshi.x, c.y - koshi.y) < 190) add(who, "guard", 1); if (c.awake) add(who, "stop", 1); }
     dango.drop(c); c.charge = 0; c.gauge = Math.floor(c.gauge * 0.6);
-    if (holds(c, 5) && !SOLO) explode({ blast: 85, dab: 80, power: 0.5, team: c.team, by: c, who: c, z: c.z }, c.x, c.y);
+    if (holds(c, 5) && !SOLO) explode({ blast: 85 * holds(c, 5), dab: 80 * holds(c, 5), power: 0.5, team: c.team, by: c, who: c, z: c.z }, c.x, c.y);
     if (team) paint(c.x, c.y, 55, team); fx.push(["splash", c.x | 0, c.y | 0, 45, team || c.team]);   // team 0＝もやもやにやられた
     fx.push(["ko", slots.indexOf(c), who ? (who.foe ? -2 - who.kind : slots.indexOf(who)) : -1, c.x | 0, c.y | 0]);
     const level = c.awake ? c.streak : 0;
@@ -864,7 +864,7 @@ function move(c, dx, dy) {
   if (a.spin && c.held) sp *= 0.75;
   if (f && f !== c.team) sp = 85 * (c.b.mire || 1);
   if (push) sp += Math.max(0, swim - sp) * push;
-  sp *= c.b.speed * (c.zoom > 0 ? 1.25 : 1) * (holds(c, 4) && c.hp < fullHp(c) * 0.3 ? 1.3 : 1) * (c.onFloor ? 1 : c.b.air || 1);
+  sp *= c.b.speed * (c.zoom > 0 ? 1.25 : 1) * (c.hp < fullHp(c) * 0.3 ? 1 + 0.3 * holds(c, 4) : 1) * (c.onFloor ? 1 : c.b.air || 1);
   sp *= Math.max(awake(c, "speed"), c.back > 0 ? BACK.speed : 1, c.fizz > 0 ? 1.35 : 1) * dango.slow(c);                     // おだんごを持つほど、少し遅い
   if (c.fizz > 0 && (c.fizz -= DT) % 0.25 < DT && len > 0.01) fx.push(["fizz", c.x | 0, c.y | 0, c.z | 0, c.team]);   // ぴゅんぴゅんソーダをふんだ
   if (c.using) sp *= 0.5;
@@ -895,7 +895,7 @@ function move(c, dx, dy) {
   else {
     c.vz -= (Stage.current.low ? 330 : 800) * (c.vz < 0 ? c.b.float || 1 : 1) * DT; c.z += c.vz * DT; const fast = c.vz;
     c.onFloor = c.z <= base;
-    if (c.onFloor) { c.z = base; c.vz = 0; c.hopped = false; if (fast < -150 && holds(c, 1)) { paint(c.x, c.y, 46, c.team, c); fx.push(["splash", c.x | 0, c.y | 0, 46, c.team]); } }
+    if (c.onFloor) { c.z = base; c.vz = 0; c.hopped = false; if (fast < -150 && holds(c, 1)) { const wide = Math.round(46 * holds(c, 1)); paint(c.x, c.y, wide, c.team, c); fx.push(["splash", c.x | 0, c.y | 0, wide, c.team]); } }
   }
   if (c.onFloor && !riding) for (const [x, y, tx, ty] of Stage.current.pads)
     if (Math.hypot(c.x - x, c.y - y) < Stage.PAD) { c.air = { t: 0, x: c.x, y: c.y, z: c.z, tx, ty }; c.onFloor = false; fx.push(["splash", x, y, 30, c.team]); break; }
@@ -1590,7 +1590,7 @@ function connect(send) {
       } else if (m.type === "buy" || m.type === "merge" || m.type === "equip") {   // ショップ
         const p = client.profile;
         if (!p) return;
-        if (m.type === "buy" ? Up.buy(p, m.kind, m.n) : m.type === "merge" ? Up.merge(p, m.kind, m.lv) : Up.equip(p, m.list)) save(client);
+        if (m.type === "buy" ? Up.buy(p, m.kind, m.n) : m.type === "merge" ? Up.merge(p, m.kind, m.lv, m.n) : Up.equip(p, m.list)) save(client);
         for (const c of clients.values()) if (c.profile === p) tell(c);
       } else if (m.type === "own") {                               // キャラ・成長・技カード・改造
         const p = client.profile;
@@ -2910,7 +2910,7 @@ module.exports = ({ W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond
 },
 "./upgrades.js": function (module, require) {
 // 強化とポイント。買う・合体・つけるの計算と、強化の効き目
-const { ARMS, SUBS, today, questsOf, CAST, FORM_LV, levelFor, CARDS, HOLD, TRIO, MODS, MOD_PRICE } = require("./docs/stage.js");
+const { ARMS, SUBS, today, questsOf, CAST, FORM_LV, levelFor, CARDS, HOLD, FUSE, CARD_TOP, deckOf, cardLv, cardWorth, TRIO, MODS, MOD_PRICE } = require("./docs/stage.js");
 const QUEST = { one: 150, all: 150 };            // 今日のお題：1つできたとき、3つそろったときのポイント
 const NEED = 30, SLOTS = 5, PRICE = 100;          // NEED 個で1つ上へ、つけられる数、Lv1 の値段
 const STARS = 2, STAR = 1.5;                     // はじめの2わくは、効き目が1.5倍
@@ -2951,7 +2951,15 @@ const OWN = {
   cast: (p, m) => whole(m.id, 0, CAST.length - 1) && !hasCast(p, m.id) && pay(p, CAST[m.id].price, "cast", m.id) && OWN.face(p, m),
   face: (p, m) => whole(m.id, 0, CAST.length - 1) && hasCast(p, m.id) && !!((p.face ||= {})[CAST[m.id].kind] = m.id, 1),
   form: (p, m) => whole(m.id, 0, CAST.length - 1) && whole(m.n, 0, 2) && levelOf(p, m.id) >= FORM_LV && !!((p.form ||= {})[m.id] = m.n, 1),
-  card: (p, m) => { if (!whole(m.id, 0, CARDS.length - 1) || p.cards?.includes(m.id) || !pay(p, CARDS[m.id].price, "cards", m.id)) return false; if (cardsOf(p).length < HOLD) p.hold = [...cardsOf(p), m.id]; return true; },
+  card: (p, m) => {                                            // 同じ技も、いちばん上のLvになる分まで買える
+    if (!whole(m.id, 0, CARDS.length - 1) || cardWorth(p, m.id) >= FUSE ** (CARD_TOP - 1) || p.points < CARDS[m.id].price) return false;
+    const had = !!p.cards?.includes(m.id), d = [...deckOf(p, m.id)]; p.points -= CARDS[m.id].price; d[0]++; (p.deck ||= {})[m.id] = d;
+    if (!had) { (p.cards ||= []).push(m.id); if (cardsOf(p).length < HOLD) p.hold = [...cardsOf(p), m.id]; } return true;
+  },
+  fuse: (p, m) => {                                            // 同じ技カードの合体
+    if (!whole(m.id, 0, CARDS.length - 1) || !whole(m.lv, 1, CARD_TOP - 1) || deckOf(p, m.id)[m.lv - 1] < FUSE) return false;
+    const d = [...deckOf(p, m.id)]; d[m.lv - 1] -= FUSE; d[m.lv]++; (p.deck ||= {})[m.id] = d; return true;
+  },
   hold: (p, m) => { if (!Array.isArray(m.list) || m.list.length > HOLD || new Set(m.list).size !== m.list.length || !m.list.every((id) => whole(id, 0, CARDS.length - 1) && p.cards?.includes(id))) return false; p.hold = [...m.list]; return true; },
   tool: (p, m) => whole(m.id, 0, ARMS.length - 1) && canUse(p, m.id) && !p.tools?.includes(m.id) && pay(p, MOD_PRICE, "tools", m.id),
   mod: (p, m) => whole(m.id, 0, ARMS.length - 1) && whole(m.n, 0, MODS.length - 1) && !!p.tools?.includes(m.id) && !!((p.mods ||= {})[m.id] = m.n, 1),
@@ -2965,10 +2973,10 @@ function buy(p, kind, n) {
   (p.items[kind] ||= [0])[0] += n;
   return true;
 }
-function merge(p, kind, lv) {
-  if (!own(KINDS, kind) || !own(p.items, kind) || !whole(lv, 1, p.items[kind].length) || count(p, kind, lv) < NEED) return false;
-  p.items[kind][lv - 1] -= NEED;
-  p.items[kind][lv] = (p.items[kind][lv] || 0) + 1;
+function merge(p, kind, lv, n = 1) {                          // n＝何回分まとめて合体するか
+  if (!own(KINDS, kind) || !own(p.items, kind) || !whole(n, 1, 1e5) || !whole(lv, 1, p.items[kind].length) || count(p, kind, lv) < NEED * n) return false;
+  p.items[kind][lv - 1] -= NEED * n;
+  p.items[kind][lv] = (p.items[kind][lv] || 0) + n;
   while (!fits(p, p.equip)) p.equip[p.equip.findLastIndex((e) => e && e[0] === kind && e[1] === lv)] = null;   // 使った分は外れる
   return true;
 }
@@ -2996,7 +3004,7 @@ function tally(p, did, end, day = today()) {
   const done = []; let bonus = 0; questsOf(day).forEach(([k, need, text], i) => { if (!d.got.includes(i) && (d.n[k] || 0) >= need) { d.got.push(i); done.push(text); bonus += QUEST.one; if (d.got.length === 3) bonus += QUEST.all; } });
   p.points += bonus; return { done, bonus, left: 3 - d.got.length };
 }
-module.exports = { trade, castFor, levelOf, formOf, cardsOf, modOf, trio, shine, raise, tally, QUEST, canUse, buyArm, canSub, buySub, blank, boosts, buy, merge, equip, KINDS, NEED, SLOTS, PRICE };
+module.exports = { cardLv, trade, castFor, levelOf, formOf, cardsOf, modOf, trio, shine, raise, tally, QUEST, canUse, buyArm, canSub, buySub, blank, boosts, buy, merge, equip, KINDS, NEED, SLOTS, PRICE };
 
 },
 "./docs/stage.js": function (module, require) {
@@ -3485,16 +3493,17 @@ const build = (kind) => {
   const FORM_LV = 3, TOP_LV = 10, needFor = (lv) => 150 * lv * (lv - 1), levelFor = (xp) => { let n = 1; while (n < TOP_LV && xp >= needFor(n + 1)) n++; return n; };   // 経験は、試合でもらったポイントと同じだけふえる
   // 技カード。2まいまでつけられる
   const CARDS = [
-    { name: "いきおい", price: 800, about: "敵をたおすと、4秒間、足が25%速くなる" }, { name: "どすん着地", price: 800, about: "ジャンプから着地すると、まわりを塗る" },
-    { name: "ひとくち休み", price: 1000, about: "敵をたおすと、HPが40もどる" }, { name: "まんたん", price: 800, about: "敵をたおすと、エネルギーが満タンになる" },
-    { name: "火事場のもち力", price: 800, about: "HPが30%より少ない間、足が30%速くなる" }, { name: "おきみやげ", price: 1000, about: "やられると、その場で爆発して大きく塗る" },
-    { name: "とびだし", price: 1000, about: "もぐった所から出て1秒間、ダメージが20%多い" }, { name: "出だし好調", price: 800, about: "出てきてから8秒間、受けるダメージが30%少ない" },
-  ], HOLD = 2;
+    { name: "いきおい", ups: ["敵をたおすと、5.2秒間、足が25%速くなる", "敵をたおすと、6.4秒間、足が25%速くなる"], price: 800, about: "敵をたおすと、4秒間、足が25%速くなる" }, { name: "どすん着地", ups: ["ジャンプから着地すると、まわりを塗る（広さ1.3倍）", "ジャンプから着地すると、まわりを塗る（広さ1.6倍）"], price: 800, about: "ジャンプから着地すると、まわりを塗る" },
+    { name: "ひとくち休み", ups: ["敵をたおすと、HPが52もどる", "敵をたおすと、HPが64もどる"], price: 1000, about: "敵をたおすと、HPが40もどる" }, { name: "まんたん", ups: ["敵をたおすと、エネルギーが満タンになって、HPも12もどる", "敵をたおすと、エネルギーが満タンになって、HPも24もどる"], price: 800, about: "敵をたおすと、エネルギーが満タンになる" },
+    { name: "火事場のもち力", ups: ["HPが30%より少ない間、足が39%速くなる", "HPが30%より少ない間、足が48%速くなる"], price: 800, about: "HPが30%より少ない間、足が30%速くなる" }, { name: "おきみやげ", ups: ["やられると、その場で爆発して大きく塗る（広さ1.3倍）", "やられると、その場で爆発して大きく塗る（広さ1.6倍）"], price: 1000, about: "やられると、その場で爆発して大きく塗る" },
+    { name: "とびだし", ups: ["もぐった所から出て1秒間、ダメージが26%多い", "もぐった所から出て1秒間、ダメージが32%多い"], price: 1000, about: "もぐった所から出て1秒間、ダメージが20%多い" }, { name: "出だし好調", ups: ["出てきてから8秒間、受けるダメージが39%少ない", "出てきてから8秒間、受けるダメージが48%少ない"], price: 800, about: "出てきてから8秒間、受けるダメージが30%少ない" },
+  ], HOLD = 2, FUSE = 2, CARD_TOP = 3, CARD_POW = [0, 1, 1.3, 1.6];   // 同じ技カード FUSE まいで1つ上へ。CARD_POW＝Lvごとの効き目の倍率（ups＝Lv2・Lv3 の説明）
+  const deckOf = (p, id) => p?.deck?.[id] || [p?.cards?.includes(id) ? 1 : 0, 0, 0], cardLv = (p, id) => deckOf(p, id).findLastIndex((n) => n > 0) + 1, cardWorth = (p, id) => deckOf(p, id).reduce((a, n, i) => a + n * FUSE ** i, 0);   // 持っている枚数（Lv1〜3）・いちばん上のLv・Lv1で数えた枚数
   // 同じ種類の強化を3つつけると出るおまけ
   const SETS = { attack: "敵をたおすと、そこに色がどばっと広がる", hp: "敵の色の上でも、HPがへらない", heal: "もぐっている間、近くのなかまも回復する", sp: "出てくるとき、SPが30%たまっている", speed: "ジャンプが3割高くなる", rate: "うち続けると、連射がだんだん速くなる（最大20%）", tea: "もぐったときの、エネルギーのもどりが1.6倍", paint: "歩いた所も、少しずつ塗れる" }, TRIO = 3;
   // 武器の改造。武器ごとに、いちど道具を買えば、えらび直しは自由
   const MODS = [["改造なし", "もとのまま", {}], ["はやうち", "連射＋12%・ダメージ−10%", { rate: 1.12, attack: 0.9 }], ["ずっしり", "ダメージ＋12%・連射−10%", { attack: 1.12, rate: 0.9 }], ["ひろぬり", "塗り＋12%・ダメージ−8%", { paint: 1.12, attack: 0.92 }], ["しょうエネ", "エネルギー＋25%・連射−5%", { tea: 1.25, rate: 0.95 }]], MOD_PRICE = 600;
-  const Stage = { QUESTS, today, questsOf, CAST, FORMS, FORM_LV, TOP_LV, needFor, levelFor, CARDS, HOLD, SETS, TRIO, MODS, MOD_PRICE,
+  const Stage = { QUESTS, today, questsOf, CAST, FORMS, FORM_LV, TOP_LV, needFor, levelFor, CARDS, HOLD, FUSE, CARD_TOP, CARD_POW, deckOf, cardLv, cardWorth, SETS, TRIO, MODS, MOD_PRICE,
     Big, EXTRAS, USES, itemOf, itemName, fits,
     FOLKS, mega, solo, PLOT, AREAS, coastOf: (off, n) => coastOf(Stage.current.coast, off, n), shore: (x, y) => shoreOf(Stage.current.coast, x, y), SUBS, LOB: { v: 500, g: 1125 }, lobOf: (k) => SUBS[k]?.ball || Stage.LOB,               // LOB＝サブを投げる速さと重力
     W, H, PAD, list, battle: list.filter((s) => !s.tower).length,   // battle＝対戦で使うステージの数（はじめの方にならんでいる）

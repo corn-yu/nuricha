@@ -126,10 +126,19 @@
   #beam span { text-align: center; line-height: 1.2; } #beam svg { display: block; height: 64px; margin: auto; }
   #pivot { width: 0; margin: 0 auto; border: 24px solid transparent; border-top: 0; border-bottom: 34px solid var(--ink); }
   #ups { display: contents; }
-  #worn button { min-height: 64px; font-size: 14px; border-radius: 16px; padding: 6px; } #worn .empty { border-style: dashed; opacity: .55; cursor: default; }
-  #worn .star { border-color: #e8a400; background: #fff6c9; box-shadow: 0 0 0 3px #ffd84d; } #worn small { display: block; color: #a86f00; }
-  #worn .over { outline: 5px solid var(--mochi); outline-offset: 3px; } .chip { touch-action: none; cursor: grab; border: 2px solid var(--ink); border-radius: 99px; padding: 3px 8px; background: #fff; }
-  .chip.off { opacity: .4; cursor: default; } #ghost { position: fixed; z-index: 9; pointer-events: none; transform: translate(-50%, -60%) rotate(-4deg); background: var(--hi); border: 3px solid var(--ink); border-radius: 99px; padding: 8px 16px; box-shadow: 0 6px 14px #0005; }
+  #gear { display: grid; gap: 12px; } #trios { justify-self: center; text-align: center; background: #ffffffe0; border-radius: 16px; padding: 2px 16px; font-size: 13px; line-height: 1.6; } #gear[hidden] { display: none; }
+  #worn { display: grid; grid-template-columns: repeat(5, 1fr) 8px repeat(2, 1fr); gap: 8px; } #worn .nook { position: relative; display: grid; justify-items: center; align-content: start; gap: 2px; padding: 6px 2px 5px; border: 3px dashed var(--ink); border-radius: 18px; background: #ffffffd8; font-size: 12px; line-height: 1.35; text-align: center; min-height: 112px; }
+  #worn .nook.star { border-style: solid; border-color: #e8a400; background: #fff6c9; box-shadow: 0 0 0 3px #ffd84d; } #worn .nook.skill { border-color: #6a4fc4; background: #ece6ff; } #worn .nook small { font-weight: 800; color: #6a6d84; } #worn .nook.star small { color: #8a5b00; } #worn .nook.skill small { color: #4d36a0; } #worn .hole { width: 66px; height: 66px; display: grid; place-items: center; color: #6a6d84; font-size: 13px; }
+  #gear .over { outline: 5px solid var(--mochi); outline-offset: 2px; }
+  #chestrow { display: grid; grid-template-columns: 1fr 132px; gap: 12px; } #chest { height: 246px; overflow-y: auto; overscroll-behavior: auto; border: 4px solid var(--ink); border-radius: 18px; background: #d9c6a2; box-shadow: inset 0 5px 0 #0002; padding: 10px; display: grid; grid-template-columns: repeat(auto-fill, 70px); grid-auto-rows: 70px; gap: 9px; justify-content: center; align-content: start; scrollbar-width: auto; scrollbar-color: #7a5a2c #0000; } #chest .none { grid-column: 1 / -1; align-self: center; text-align: center; font-size: 14px; color: #4d3a1a; padding-top: 18px; } #chest .pit { border-radius: 14px; background: #0000001a; }
+  #fuse { border: 4px dashed var(--ink); border-radius: 18px; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; padding: 8px; font-size: 13px; line-height: 1.5; } #fuse b { font-size: 19px; } #fuse.ok { background: #d8f7c8; border-style: solid; border-color: #2f8f57; } #fuse.flash { animation: fuse .5s cubic-bezier(.2,1.8,.5,1); } @keyframes fuse { from { transform: scale(1.25); background: var(--hi); } }
+  .tile { position: relative; width: 66px; height: 66px; min-width: 0; padding: 0; border: 3px solid var(--ink); border-radius: 14px; background: var(--c); box-shadow: 0 3px 0 var(--ink); cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; display: grid; place-items: center; } .tile svg { width: 40px; height: 40px; pointer-events: none; } .tile.skill { border-radius: 50%; } .tile.pick { outline: 4px solid #fff; box-shadow: 0 3px 0 var(--ink), 0 0 0 7px var(--mochi); } .tile.ready::after { content: ""; position: absolute; inset: -6px; border: 3px solid #2f8f57; border-radius: 18px; } .tile.skill.ready::after { border-radius: 50%; }
+  .tile i { position: absolute; font: 800 12px/1.35 inherit; font-family: inherit; font-style: normal; background: var(--ink); color: #fff; border-radius: 99px; padding: 0 6px; pointer-events: none; z-index: 1; } .tile .lv { left: -5px; top: -6px; } .tile .many { right: -5px; bottom: -6px; background: #fff; color: var(--ink); border: 2px solid var(--ink); } .tile.pop { animation: fuse2 .45s cubic-bezier(.2,1.8,.5,1); } @keyframes fuse2 { from { transform: scale(.3); } } .tile.held { opacity: .35; }
+  #told { background: #fff; border: 3px solid var(--ink); border-radius: 16px; padding: 9px 14px; font-size: 14px; line-height: 1.6; min-height: 62px; display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; } #told p { margin: 0; flex: 1 1 240px; } #told p b { font-size: 16px; } #told button { font-size: 14px; padding: 4px 14px; }
+  .tile:hover:not(:disabled) { background: var(--c); } .tile svg { margin-top: 5px; } #worn .tile { margin: 5px 0 4px; } #worn .hole { margin: 5px 0 4px; }
+  @media (max-width: 620px) { #worn { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; } #worn .nook { grid-column: span 2; min-height: 0; font-size: 11px; padding: 3px 0; } #worn .gapper { display: none; } #worn .nook.skill { grid-column: span 5; grid-template-columns: auto auto; align-items: center; justify-content: center; gap: 0 10px; } #worn .nook.skill small { display: none; } #chestrow { grid-template-columns: 1fr; gap: 8px; } #chest { height: 184px; grid-template-columns: repeat(auto-fill, 60px); grid-auto-rows: 60px; } #chest .tile { width: 56px; height: 56px; } #fuse { min-height: 62px; gap: 0; } #worn .nook .tile, #worn .hole { width: 48px; height: 48px; } .tile svg { width: 32px; height: 32px; } }
+  @media (max-height: 480px) { #chest { height: 164px; } #fuse { font-size: 12px; } }
+  #ghost { position: fixed; z-index: 9; pointer-events: none; transform: translate(-50%, -60%) rotate(-4deg); filter: drop-shadow(0 8px 8px #0006); }
   #roomcode { font-size: 40px; letter-spacing: 6px; margin: 0 10px; } #joincode { text-transform: uppercase; }
   #away { position: fixed; left: 50%; top: 32%; transform: translate(-50%, -50%); z-index: 7; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 4px; background: #fff27af2; border: 4px solid var(--ink); border-radius: 20px; padding: 14px 30px; } #away b { font-size: 30px; } #away[hidden] { display: none; }
   button, input { font: inherit; color: inherit; }
@@ -175,15 +184,15 @@
   .room { display: flex; align-items: center; gap: 12px; background: #fff; border: 3px solid var(--ink); border-radius: 18px; padding: 12px 18px; flex-wrap: wrap; } .room div { flex: 1 1 240px; } .room b { font-size: 18px; } .room small { display: block; font-size: 13px; line-height: 1.6; color: #4a4e69; } .room input { width: 130px; } .room button { flex: none; }
   /* ショップ */
   #tabs { display: flex; gap: 10px; justify-content: center; } #tabs button { min-width: 92px; } #casts { margin: 8px 0 4px; } #casts .note { margin-bottom: 6px; } #tech .grid { margin-top: 12px; } .kin { grid-column: 1 / -1; justify-self: start; font-weight: 800; font-size: 17px; margin-top: 4px; background: #fff; border: 3px solid var(--ink); border-radius: 99px; padding: 2px 16px; } .lvbar { height: 9px; border: 2px solid var(--ink); border-radius: 9px; background: #fff; overflow: hidden; margin: 3px 0 8px; } .lvbar i { display: block; height: 100%; background: #4fc95a; } .card .row.pickone button.on { background: var(--hi); } .card .tune { border-top: 2px dashed #d9d3c2; margin-top: 10px; padding-top: 6px; } .card.soon .pic { opacity: 0.9; } #trios { text-align: center; font-size: 14px; line-height: 1.7; } #trios b { background: #ffe27a; border-radius: 8px; padding: 1px 8px; } #note { text-align: center; font-size: 14px; } #ups { display: grid; gap: 14px; } #ups > .say { text-wrap: balance; text-align: center; font-size: 14px; line-height: 1.6; }
-  #cast[hidden], #tech[hidden] { display: none; } #cast, #tech .grid, #cards, #arms, #subs { display: grid; grid-template-columns: repeat(auto-fill, minmax(222px, 1fr)); gap: 12px; } #worn { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  #cast[hidden], #tech[hidden] { display: none; } #cast, #tech .grid, #cards, #arms, #subs { display: grid; grid-template-columns: repeat(auto-fill, minmax(222px, 1fr)); gap: 12px; }
   .card { background: #fff; border: 3px solid var(--ink); border-radius: 18px; padding: 12px 14px; font-size: 13px; line-height: 1.55; display: flex; flex-direction: column; } .card.mine { background: #fff6c9; }
-  .card b { font-size: 18px; } .card .kind { color: #6a6d84; } .card .own { margin-top: auto; padding-top: 10px; color: #7a5200; } .card > button { margin-top: auto; width: 100%; } .card > button:not(:first-child) { margin-top: auto; } .card .gap { height: 10px; flex: none; }
+  .card .face { display: flex; align-items: center; gap: 12px; margin: 2px 0 8px; } .card .face .tile { width: 46px; height: 46px; flex: none; cursor: default; box-shadow: none; } .card .face .tile svg { width: 28px; height: 28px; } .card .face .tile i { display: none; } .card b { font-size: 18px; } .card .kind { color: #6a6d84; } .card .own { margin-top: auto; padding-top: 10px; color: #7a5200; } .card > button { margin-top: auto; width: 100%; } .card > button:not(:first-child) { margin-top: auto; } .card .gap { height: 10px; flex: none; }
   .card .pic { width: 100%; height: 96px; object-fit: contain; margin: 0 0 4px; } .choices button:has(.pic) { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 128px; padding: 8px 6px; border-radius: 16px; font-size: 13px; line-height: 1.25; } .choices .pic { width: 100%; height: 58px; object-fit: contain; }
   .card button { font-size: 13px; padding: 4px 8px; white-space: pre-line; } .card .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 8px; } .card .row.buy { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: auto; padding-top: 10px; } .card .row.buy button { border-radius: 12px; line-height: 1.35; padding: 4px 2px; } .card .row span { flex: 1 0 100%; }
   /* 右上の小さいボタン。試合中だけ、地図とぶつからないように右下へ */
   #corner { position: fixed; right: 14px; top: 15px; z-index: 8; display: flex; gap: 8px; } #corner button { font-size: 13px; padding: 6px 14px; white-space: nowrap; } .page:not([hidden]) ~ #corner #install, .page:not([hidden]) ~ #corner #full { display: none; } #install, #corner #update { background: var(--hi); } body.fighting #corner { top: auto; bottom: 14px; } body.fighting #update { display: none; }
   #final:not([hidden]) ~ #corner #install, #final:not([hidden]) ~ #corner #full, #pick:not([hidden]) ~ #corner #install, #pick:not([hidden]) ~ #corner #full { display: none; }
-  @media (max-width: 760px) { #menu .in { grid-template-columns: 1fr; } #corner { top: 10px; right: 10px; } .head { min-height: 58px; padding: 8px 10px; } .head h1, .head h2 { font-size: 18px; } .head .back { font-size: 13px; padding: 6px 12px; } #worn { grid-template-columns: repeat(3, 1fr); } .logo { gap: 6px; } .logo svg { height: 54px; } }
+  @media (max-width: 760px) { #menu .in { grid-template-columns: 1fr; } #corner { top: 10px; right: 10px; } .head { min-height: 58px; padding: 8px 10px; } .head h1, .head h2 { font-size: 18px; } .head .back { font-size: 13px; padding: 6px 12px; } .logo { gap: 6px; } .logo svg { height: 54px; } }
   @media (max-height: 560px) { #home { padding-top: 14px; } .logo { margin-bottom: 8px; } .logo svg { height: 76px; } .logo h1 { font-size: clamp(24px, 5vw, 40px); } #homes { grid-template-columns: 1fr 1fr; width: min(560px, 100%); gap: 10px; margin: 10px 0; } #homes .big { font-size: 19px; padding: 9px; } .head { min-height: 54px; padding: 6px 14px; } #corner { top: 9px; } .body { padding: 14px; } .foot { padding: 8px; } #go { font-size: 18px; padding: 7px; } #home:not([hidden]) ~ #corner { top: auto; bottom: 10px; } }
   @media (max-height: 560px) { #scale { padding: 16px 16px 6px; width: 360px; } #beam { font-size: 20px; border-bottom-width: 7px; } #beam svg { height: 40px; } #pivot { border-width: 14px; border-top: 0; border-bottom-width: 20px; } #final { padding: 6px 0 8px; } #final.done #win { font-size: 46px; } #mvp { padding: 0 14px; margin-bottom: 4px; font-size: 14px; border-width: 3px; } #verdict { font-size: 17px; padding: 1px 18px; } #ititle { top: 1%; } #ititle b { font-size: 40px; line-height: 1.2; } .iside { top: 27%; padding-top: 8px; padding-bottom: 10px; } #ivs { top: 40%; } .iside svg { height: 26%; } #map { width: 150px; height: 100px; } #bars { width: 220px; padding: 7px 10px; left: 8px; bottom: 8px; } #wname { display: none; } #sname { font-size: 12px; margin-bottom: 4px; } #bars .bar { margin-bottom: 4px; height: 21px; } #bars span { top: 1px; font-size: 12px; } #awake.on { font-size: 15px; } #top { font-size: 24px; } #dscore { top: 46px; } #tower { top: 46px; } #event { top: 46px; } #dscore:not([hidden]) ~ #event { top: 92px; } }
   .touch { font-size: 11px; padding: 0; position: fixed; display: none; width: 68px; height: 68px; border-radius: 50%; right: 14px; }
@@ -344,13 +353,15 @@
     <div id="cast"></div>
     <div id="arms"></div>
     <div id="subs"></div>
+    <div id="gear" hidden>
+      <div id="worn"></div>
+      <div id="trios"></div>
+      <div id="chestrow"><div id="chest"></div><div id="fuse" data-fuse><b></b><span></span></div></div>
+      <div id="told"></div>
+    </div>
     <div id="tech" hidden></div>
     <div id="day" hidden></div>
     <div id="ups">
-      <div class="say">持っている強化をつかんで、わくに入れよう。★のわくは効果が1.5倍。押すとはずれます</div>
-      <div id="worn"></div>
-      <div id="trios"></div>
-      <div class="say">同じ強化を30個あつめると、1つ上のレベルに合体できます（上限なし）</div>
       <div id="cards"></div>
     </div>
   </div></div>
@@ -1876,7 +1887,7 @@ function trade(type, data) {
   if (place === "solo") asked.push({ type, ...data });
   post(type, data);
 }
-const same = (a, b) => ["points", "items", "equip", "arms", "subs", "cast", "face", "form", "cards", "hold", "tools", "mods"].every((k) => JSON.stringify(a?.[k]) === JSON.stringify(b?.[k]));
+const same = (a, b) => ["points", "items", "equip", "arms", "subs", "cast", "face", "form", "cards", "deck", "hold", "tools", "mods"].every((k) => JSON.stringify(a?.[k]) === JSON.stringify(b?.[k]));
 function gotBag(m) {
   const old = bag; bag = m;
   try {
@@ -2032,7 +2043,7 @@ function heard(name, x, y, v = 1, gap) {
 const muteText = () => { $("mute").textContent = Sound.on ? "♪ 音あり" : "♪ 音なし"; };
 muteText(); $("mute").onclick = () => { Sound.toggle(); muteText(); $("mute").blur(); };
 addEventListener("keydown", (e) => { if (e.code === "KeyM" && e.target.tagName !== "INPUT" && !(Stage.solo && fighting())) { Sound.toggle(); muteText(); } });
-document.addEventListener("click", (e) => { if (e.target.closest("button:not(#mute):not(.touch):not(#worn button):not(.card button)")) Sound.play("click"); });
+document.addEventListener("click", (e) => { if (e.target.closest("button:not(#mute):not(.touch):not(.tile):not(.card button)")) Sound.play("click"); });
 // ポイントの引きつぎ：このブラウザの秘密のカギを、ほかの場所へ持っていく
 const KEY = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 $("tomove").onclick = () => { $("movenote").textContent = ""; $("newkey").value = ""; go("move"); };
@@ -3060,35 +3071,91 @@ function make(tag, text, click, off) {
   if (click) { e.onclick = click; e.disabled = !!off; }
   return e;
 }
-// from のわく（-1 なら持ちもの）から to のわくへ。入っていれば入れかえ。to が -1 ならはずす
-function wear(item, from, to) {
-  const list = Array.from({ length: SLOTS }, (_, i) => bag.equip[i] || null);
-  if (to >= 0) { if (from >= 0) list[from] = list[to]; list[to] = item; } else list[from] = null;
-  Sound.play(to >= 0 ? "drop" : "off"); trade("equip", { list });
+// ---- もちもの箱：買った強化と技が四角で入る。つかんで、わくへ＝つける、合体わくへ＝合体、わくの外へ＝はずす
+// もの＝[種類, Lv]（強化）か ["card", 番号, Lv]（技）
+const isCard = (t) => t[0] === "card", sameTile = (a, b) => !!a && !!b && a.join() === b.join();
+const TILE_BG = { attack: "#ff8f7f", hp: "#ff9fc0", heal: "#8fe0a0", sp: "#c9a5f5", speed: "#7fcdf5", rate: "#ffc46b", tea: "#ffe56b", paint: "#7fe3d6", card: "#b9a6ff" };
+const TILE_ART = { attack: '<path d="M5 19 15 9l-2-4 7-1-1 7-4-2L5 19Zm0 0-2 2m1-6 5 5"/>', hp: '<path d="M12 20S4 15 4 9a4 4 0 0 1 8-1.500A4 4 0 0 1 20 9c0 6-8 11-8 11Z"/>', heal: '<path d="M9 4h6v5h5v6h-5v5H9v-5H4V9h5Z"/>', sp: '<path d="m12 3 2.700 5.700 6.300.800-4.600 4.300 1.200 6.200L12 17l-5.600 3 1.200-6.200L3 9.500l6.300-.800Z"/>', speed: '<path d="m5 5 7 7-7 7m7-14 7 7-7 7" fill="none"/>', rate: '<path d="M4 7h9M4 12h9M4 17h9" fill="none"/><path d="m14 4 6 3-6 3Zm0 5 6 3-6 3Zm0 5 6 3-6 3Z"/>', tea: '<path d="M13 2 5 13h6l-1 9 9-12h-6Z"/>', paint: '<path d="M4 4h14v6H4Zm14 3h3v6h-9v3m-2 0h4v5h-4Z"/>' };
+const CARD_ART = ['<path d="M3 8h7M2 12h6M3 16h7" fill="none"/><path d="m12 5 9 7-9 7Z"/>', '<path d="M12 3v10m-4-4 4 4 4-4" fill="none"/><path d="M3 18c3-4 15-4 18 0-3 3-15 3-18 0Z"/>', '<path d="M4 15c0-7 3-10 8-10s8 3 8 10Z"/><path d="M8 11v4h8v-4M3 19h18" fill="none"/>', '<path d="M8 6h8v15H8Zm2-3h4v3h-4Z"/><path d="m13 9-3 5h4l-3 5" fill="none"/>', '<path d="M12 2c1 5 7 7 6 13a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 3 4 2-3 2-6 1-10Z"/>', '<path d="M4 10h16v11H4Zm-1-4h18v4H3Zm9 0v15M12 6C8 6 7 2 9 2s3 4 3 4 1-4 3-4 1 4-3 4Z"/>', '<path d="M12 3v11m-5-6 5-5 5 5" fill="none"/><path d="M3 17c4-4 5 2 9-1s5-2 9 1v4H3Z"/>', '<path d="M12 3 4 6v6c0 5 4 8 8 9 4-1 8-4 8-9V6Z"/><path d="m8 12 3 3 5-6" fill="none"/>'];
+const tileName = (t) => isCard(t) ? `${Stage.CARDS[t[1]].name} Lv${t[2]}` : `${UPS[t[0]][0]} Lv${t[1]}`;
+function tileOf(t, n = 1) {
+  const e = document.createElement("button"), lv = t.at(-1); e.type = "button"; e.className = "tile" + (isCard(t) ? " skill" : ""); e.style.setProperty("--c", TILE_BG[t[0]]); e.setAttribute("aria-label", tileName(t) + (n > 1 ? ` ${n}個` : ""));
+  e.innerHTML = `<svg viewBox="0 0 24 24" fill="#fff" stroke="#1d2340" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${isCard(t) ? CARD_ART[t[1]] : TILE_ART[t[0]]}</svg>`;
+  e.append(Object.assign(make("i", `Lv${lv}`), { className: "lv" })); if (n > 1) e.append(Object.assign(make("i", n > 9999 ? "9999+" : `×${n}`), { className: "many" })); return e;
 }
-// つかんで動かす（マウスも指も）。動かさずにはなしたら、わくの強化ははずれる
+const wornCards = () => (bag?.hold || []).filter((id) => bag.cards?.includes(id)).slice(0, Stage.HOLD);
+// つけている分をのぞいた、箱の中の数
+function loose(t) {
+  if (!bag) return 0; if (isCard(t)) return Stage.deckOf(bag, t[1])[t[2] - 1] - (wornCards().includes(t[1]) && Stage.cardLv(bag, t[1]) === t[2] ? 1 : 0);
+  return (bag.items[t[0]]?.[t[1] - 1] || 0) - bag.equip.filter((e) => sameTile(e, t)).length;
+}
+// 合体に使える数・いる数。技は、つけている分も使える（つけたままLvが上がる）
+const fuel = (t) => isCard(t) ? [Stage.deckOf(bag, t[1])[t[2] - 1], Stage.FUSE, t[2] < Stage.CARD_TOP] : [loose(t), NEED, true];
+const canFuse = (t) => { const [n, need, more] = fuel(t); return more && n >= need; };
+const fuseNote = (t) => { const [n, need, more] = fuel(t); return !more ? "いちばん上のLv" : n >= need ? `はなすと Lv${t.at(-1) + 1}！` : `あと${need - n}${isCard(t) ? "まい" : "個"}で合体`; };
+let chosenTile = null, hint = "", chestHad = null;
+function fuseUp(t, times = 1) {
+  if (!canFuse(t)) { hint = `${tileName(t)}：${fuseNote(t)}`; Sound.play("off"); return drawChest(); }
+  Sound.play("merge"); $("fuse").classList.remove("flash"); void $("fuse").offsetWidth; $("fuse").classList.add("flash"); chosenTile = [...t.slice(0, -1), t.at(-1) + 1]; hint = "";
+  isCard(t) ? trade("own", { what: "fuse", id: t[1], lv: t[2] }) : trade("merge", { kind: t[0], lv: t[1], n: times });
+}
+// from のわく（-1 なら箱）から to のわくへ。入っていれば入れかえ。to が -1 ならはずす
+function wear(t, from, to) {
+  hint = ""; chosenTile = t; Sound.play(to >= 0 ? "drop" : "off"); const list = Array.from({ length: isCard(t) ? Stage.HOLD : SLOTS }, (_, i) => (isCard(t) ? wornCards()[i] : bag.equip[i]) ?? null), put = isCard(t) ? t[1] : t;
+  if (isCard(t) && from < 0 && to >= 0 && list.includes(put)) from = list.indexOf(put);
+  if (to >= 0) { if (from >= 0) list[from] = list[to]; list[to] = put; } else list[from] = null;
+  isCard(t) ? trade("own", { what: "hold", list: list.filter((x) => x !== null) }) : trade("equip", { list });
+}
+// つかんで動かす。マウスはすぐ、指は少し押し続けてから（すぐ動かすと、箱のスクロール）
 let drag = null;
 function grab(el, item, from) {
-  el.onpointerdown = (e) => { if (e.button) return; e.preventDefault(); drag = { item, from, x: e.clientX, y: e.clientY, moved: false, id: e.pointerId }; };
+  el.onpointerdown = (e) => { if (e.button || drag) return; if (e.pointerType === "mouse") e.preventDefault(); drag = { el, item, from, x: e.clientX, y: e.clientY, atX: e.clientX, atY: e.clientY, moved: false, id: e.pointerId, touch: e.pointerType !== "mouse" }; if (drag.touch) { const d = drag; d.wait = setTimeout(() => { if (drag === d) { lift(); navigator.vibrate?.(12); } }, 170); } };
+  el.oncontextmenu = (e) => e.preventDefault(); el.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); chosenTile = item; hint = ""; drawChest(); } };
 }
-const slotAt = (e) => document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-slot]");
+function dropDrag() { if (!drag) return; clearTimeout(drag.wait); drag.el.classList.remove("held"); drag = null; $("ghost").hidden = true; for (const b of $("gear").querySelectorAll(".over")) b.classList.remove("over"); fuseSpot(null); }
+function fuseSpot(t) { const ok = !!t && canFuse(t); $("fuse").classList.toggle("ok", ok); $("fuse").firstChild.textContent = "合体"; $("fuse").lastChild.textContent = t ? fuseNote(t) : `ここへ入れる（強化は${NEED}個、技は${Stage.FUSE}まいで1つ上へ）`; }
+const spotAt = (x, y) => { const e = document.elementFromPoint(x, y)?.closest("[data-slot],[data-fuse],#chest"); return e && (!e.dataset.slot || (e.dataset.card === "1") === isCard(drag.item)) ? e : null; };
+function lift() {
+  drag.moved = true; Sound.play("grab"); $("ghost").replaceChildren(tileOf(drag.item)); $("ghost").hidden = false; drag.el.classList.add("held"); fuseSpot(drag.item); trail();
+  const d = drag, roll = () => { if (drag !== d) return; const box = $("shop").querySelector(".body"), r = box.getBoundingClientRect(); if (d.atY < r.top + 44) box.scrollTop -= 9; else if (d.atY > r.bottom - 44) box.scrollTop += 9; trail(); requestAnimationFrame(roll); }; requestAnimationFrame(roll);   // はしへ持っていくと、ページが動く
+}
+function trail() {
+  $("ghost").style.left = drag.atX + "px"; $("ghost").style.top = drag.atY + "px"; const over = spotAt(drag.atX, drag.atY);
+  for (const b of $("gear").querySelectorAll("[data-slot],[data-fuse],#chest")) b.classList.toggle("over", b === over && !(b.id === "chest" && drag.from < 0));
+}
 addEventListener("pointermove", (e) => {
-  if (!drag || e.pointerId !== drag.id) return;
-  if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
-  if (!drag.moved) { drag.moved = true; Sound.play("grab"); $("ghost").textContent = `${UPS[drag.item[0]][0]} Lv${drag.item[1]}`; $("ghost").hidden = false; }
-  $("ghost").style.left = e.clientX + "px"; $("ghost").style.top = e.clientY + "px";
-  const over = slotAt(e); for (const b of $("worn").children) b.classList.toggle("over", b === over);
-  if (e.clientY < 70) $("shop").scrollTop -= 12;                // 上のほうへ持っていくと、わくが見える所まで動く
+  if (!drag || e.pointerId !== drag.id) return; drag.atX = e.clientX; drag.atY = e.clientY;
+  if (!drag.moved) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < (drag.touch ? 9 : 5)) return; if (drag.touch) return dropDrag(); lift(); }
 });
+$("gear").addEventListener("touchmove", (e) => { if (drag?.moved) e.preventDefault(); }, { passive: false });
 function letGo(e, cancel) {
-  if (!drag || e.pointerId !== drag.id) return;
-  const { item, from, moved } = drag, to = moved ? slotAt(e) : null; drag = null; $("ghost").hidden = true;
-  for (const b of $("worn").children) b.classList.remove("over");
-  if (cancel || !bag) return;
-  if (to) { if (+to.dataset.slot !== from) wear(item, from, +to.dataset.slot); }
-  else if (from >= 0) wear(item, from, -1);
+  if (!drag || e.pointerId !== drag.id) return; const { item, from, moved } = drag, to = moved && !cancel ? spotAt(e.clientX, e.clientY) : null; dropDrag();
+  if (cancel || !bag) return; if (!moved) { chosenTile = item; hint = ""; Sound.play("click"); return drawChest(); }
+  if (to?.dataset.fuse !== undefined) return fuseUp(item);
+  if (to?.dataset.slot !== undefined) { const n = +to.dataset.slot; if (n === from) return; if (from < 0 && isCard(item) && wornCards()[n] === item[1]) return canFuse(item) ? fuseUp(item) : undefined; return wear(item, from, n); }   // 同じ技の上に重ねたら、合体
+  if (from >= 0) wear(item, from, -1);
 }
 addEventListener("pointerup", (e) => letGo(e, false)); addEventListener("pointercancel", (e) => letGo(e, true));
+function drawChest() {
+  $("gear").hidden = tab !== "ups" && tab !== "tech"; if ($("gear").hidden) return; if (!drag) fuseSpot(null);
+  const nook = (t, i, card) => { const box = make("div", ""), star = !card && i < 2; box.className = "nook" + (star ? " star" : card ? " skill" : ""); box.dataset.slot = i; if (card) box.dataset.card = "1"; box.append(make("small", card ? "技" : star ? "★ 1.5倍" : "強化"));
+    if (t) { const e = tileOf(t); if (sameTile(t, chosenTile)) e.classList.add("pick"); grab(e, t, i); box.append(e, make("div", card ? Stage.CARDS[t[1]].name : `${UPS[t[0]][0]} ${effectOf(...t, star ? 1.5 : 1)}`)); } else box.append(Object.assign(make("div", "あき"), { className: "hole" })); return box; };
+  const cards = wornCards(); $("worn").replaceChildren(...Array.from({ length: SLOTS }, (_, i) => nook(bag?.equip[i], i)), Object.assign(make("div", ""), { className: "gapper" }), ...Array.from({ length: Stage.HOLD }, (_, i) => nook(cards[i] === undefined ? null : ["card", cards[i], Stage.cardLv(bag, cards[i])], i, true)));
+  const n = {}; for (const e of bag?.equip || []) if (e) n[e[0]] = (n[e[0]] || 0) + 1; const on = Object.keys(n).filter((k) => n[k] >= Stage.TRIO); $("trios").replaceChildren(...(on.length ? [make("b", "セットのおまけ！"), `　${UPS[on[0]][0]}3つ：${Stage.SETS[on[0]]}`] : [`同じ種類の強化を${Stage.TRIO}つつけると、特別なおまけがつく`]));
+  // 箱：技が先、そのあと強化。Lvの高い順
+  const all = []; if (bag) { Stage.CARDS.forEach((_, id) => { for (let lv = Stage.CARD_TOP; lv > 0; lv--) all.push(["card", id, lv]); }); for (const k in UPS) for (let lv = (bag.items[k] || []).length; lv > 0; lv--) all.push([k, lv]); }
+  const list = all.map((t) => [t, loose(t)]).filter(([, q]) => q > 0), now = new Map(list.map(([t, q]) => [t.join(), q])), at = $("chest").scrollTop; let fresh = null;
+  const tiles = list.map(([t, q]) => { const e = tileOf(t, q); if (sameTile(t, chosenTile)) e.classList.add("pick"); if (canFuse(t)) e.classList.add("ready"); if (chestHad && q > (chestHad.get(t.join()) || 0)) { e.classList.add("pop"); fresh = e; } grab(e, t, -1); return e; });
+  const step = innerWidth <= 620 ? 69 : 79, cols = Math.max(1, Math.floor(($("chest").clientWidth - 11) / step)), rows = Math.floor(($("chest").clientHeight - 11) / step);   // 空きのくぼみで、列をそろえる
+  $("chest").replaceChildren(...(tiles.length ? tiles : [Object.assign(make("div", bag ? "箱はからっぽ。下で買うと、ここに入る" : "つないでいます…"), { className: "none" })]), ...Array.from({ length: tiles.length ? Math.max(rows, Math.ceil(tiles.length / cols)) * cols - tiles.length : 0 }, () => Object.assign(make("div", ""), { className: "pit" })));
+  $("chest").scrollTop = at; if (fresh) { const top = fresh.offsetTop - $("chest").offsetTop; if (top < at || top > at + $("chest").clientHeight - 80) $("chest").scrollTop = top - 80; } if (bag) chestHad = now;
+  // 下の説明と、押すだけで使えるボタン（つかむのがむずかしいときのため）
+  const t = chosenTile, lv = t?.at(-1), slot = t ? isCard(t) ? cards.indexOf(t[1]) : (bag?.equip || []).findIndex((e) => sameTile(e, t)) : -1, left = t ? loose(t) : 0, worn = slot >= 0 && (!isCard(t) || Stage.cardLv(bag, t[1]) === lv);
+  if (!t || !bag || (left <= 0 && !worn)) { chosenTile = null; $("told").replaceChildren(make("p", hint || (matchMedia("(pointer: coarse)").matches ? "四角を長押しでつかんで、わくへ＝つける。合体わくへ＝合体。わくの外へ＝はずす。押すと説明が出る" : "四角をつかんで、わくへ＝つける。合体わくへ＝合体。わくの外へ＝はずす。押すと説明が出る"))); return; }
+  const text = make("p", ""); text.append(make("b", tileName(t)), make("br", ""), hint || (isCard(t) ? lv > 1 ? Stage.CARDS[t[1]].ups[lv - 2] : Stage.CARDS[t[1]].about : `${UPS[t[0]][1]} ${effectOf(...t)}　${canFuse(t) ? "合体できる！" : fuseNote(t)}`));
+  const free = isCard(t) ? cards.length < Stage.HOLD && slot < 0 ? cards.length : -1 : Array.from({ length: SLOTS }, (_, q) => q).findIndex((q) => !bag.equip[q]), times = isCard(t) ? 1 : Math.floor(left / NEED);
+  $("told").replaceChildren(text, ...(left > 0 && !(isCard(t) && slot >= 0) ? [make("button", free < 0 ? "わくがいっぱい" : "つける", () => wear(t, -1, free), free < 0)] : []), ...(worn ? [make("button", "はずす", () => wear(t, slot, -1))] : []), ...(canFuse(t) ? [make("button", "合体", () => fuseUp(t))] : []), ...(times > 1 ? [make("button", `まとめて合体（${times}回）`, () => fuseUp(t, times))] : []));
+}
 
 let tab = "cast";
 const TABS = ["cast", "arms", "subs", "ups", "tech", "day"];
@@ -3125,13 +3192,13 @@ function drawCast() {
   })); }
   $("cast").replaceChildren(...cards);
 }
-// 技カード
+// 技カードを買う所。買った物は、上の箱に入る
 function drawTech() {
-  const hold = (bag?.hold || []).filter((id) => bag.cards?.includes(id)), grid = make("div", ""); grid.className = "grid";
-  grid.append(...Stage.CARDS.map((c, id) => { const own = !!bag?.cards?.includes(id), on = hold.includes(id), card = make("div", ""); card.className = own ? "card mine" : "card";
-    card.append(make("b", c.name), make("div", c.about), Object.assign(make("div", ""), { className: "gap" }), !own ? make("button", `${c.price.toLocaleString()}P で買う`, () => { Sound.play("merge"); trade("own", { what: "card", id }); }, !bag || bag.points < c.price)
-      : make("button", on ? "★ つけている（押すとはずす）" : hold.length >= Stage.HOLD ? `つける（今は${Stage.HOLD}まいでいっぱい）` : "つける", () => { Sound.play(on ? "off" : "drop"); trade("own", { what: "hold", list: on ? hold.filter((x) => x !== id) : [...hold, id] }); }, !on && hold.length >= Stage.HOLD)); return card; }));
-  $("tech").replaceChildren(Object.assign(make("div", `技カードは、動きが変わる強化。${Stage.HOLD}まいまでつけられる（今 ${hold.length}まい）`), { className: "say", style: "text-align:center;font-size:14px" }), grid);
+  const grid = make("div", ""); grid.className = "grid";
+  grid.append(...Stage.CARDS.map((c, id) => { const lv = Stage.cardLv(bag, id), full = Stage.cardWorth(bag, id) >= Stage.FUSE ** (Stage.CARD_TOP - 1), card = make("div", ""), head = make("div", ""); card.className = lv ? "card mine" : "card"; head.className = "face"; head.append(tileOf(["card", id, Math.max(1, lv)]), make("b", c.name));
+    card.append(head, make("div", lv > 1 ? c.ups[lv - 2] : c.about), Object.assign(make("div", lv >= Stage.CARD_TOP ? "いちばん上のLv" : `Lv${Math.max(1, lv) + 1}：${c.ups[Math.max(1, lv) - 1]}`), { className: "kind" }), Object.assign(make("div", ""), { className: "gap" }),
+      full ? Object.assign(make("div", lv >= Stage.CARD_TOP ? "★ いちばん上" : "★ 合体すれば、いちばん上になる"), { className: "own" }) : make("button", `${c.price.toLocaleString()}P で${lv ? "もう1まい" : ""}買う`, () => { Sound.play("merge"); trade("own", { what: "card", id }); }, !bag || bag.points < c.price)); return card; }));
+  $("tech").replaceChildren(Object.assign(make("div", `技カードは、動きが変わる強化。同じ技を${Stage.FUSE}まい合体すると、1つ上のLvになる（Lv${Stage.CARD_TOP}まで）`), { className: "say", style: "text-align:center;font-size:14px" }), grid);
 }
 // 武器の改造
 function tuneRow(id) {
@@ -3143,35 +3210,14 @@ function drawShop() {
   drawWeapons(); drawCasts();
   if (place !== "online") drawPlace(); else for (const e of document.querySelectorAll(".points")) e.textContent = bag ? `${bag.points.toLocaleString()} ポイント` : "つないでいます…";
   if (screen !== "shop") return;
-  if (drag) { drag = null; $("ghost").hidden = true; }
+  dropDrag();
   drawDay(); drawCast(); drawTech(); for (const t of TABS) { $("tab-" + t).className = t === tab ? "on" : ""; $(t).hidden = t !== tab; }
-  drawArms();
-  $("worn").replaceChildren(...Array.from({ length: SLOTS }, (_, i) => {
-    const e = bag?.equip[i], star = i < 2, b = make("button", e ? `${UPS[e[0]][0]} Lv${e[1]}（${effectOf(...e, star ? 1.5 : 1)}）` : "あき");
-    if (star) b.prepend(make("small", "★ 1.5倍"));
-    b.className = (star ? "star " : "") + (e ? "chip" : "empty"); b.dataset.slot = i;
-    if (e) grab(b, e, i);
-    return b;
-  }));
-  $("trios").replaceChildren(); { const n = {}; for (const e of bag?.equip || []) if (e) n[e[0]] = (n[e[0]] || 0) + 1; const on = Object.keys(n).filter((k) => n[k] >= Stage.TRIO);
-    if (on.length) $("trios").append(make("b", "セットのおまけ！"), `　${UPS[on[0]][0]}3つ：${Stage.SETS[on[0]]}`); else $("trios").append(`同じ種類を${Stage.TRIO}つつけると、特別なおまけがつく`); }
+  drawArms(); drawChest();
   $("cards").replaceChildren(...Object.entries(UPS).map(([k, [name, about]]) => {
-    const card = document.createElement("div"), have = bag?.items[k] || []; card.className = "card";
-    const buy = document.createElement("div"); buy.className = "row buy";
+    const card = make("div", ""), head = make("div", ""), have = (bag?.items[k] || []).map((n, i) => n ? `Lv${i + 1}×${n}` : "").filter(Boolean).reverse().slice(0, 3); card.className = "card"; head.className = "face"; head.append(tileOf([k, 1]), make("b", name));
+    const buy = make("div", ""); buy.className = "row buy";
     for (const n of [1, 10, 30]) buy.append(make("button", `${n}個\n${(PRICE * n).toLocaleString()}P`, () => { Sound.play("buy"); trade("buy", { kind: k, n }); }, !bag || bag.points < PRICE * n));
-    card.append(make("b", name), Object.assign(make("div", `${about}　Lv1で ${effectOf(k, 1)}`), { className: "kind" }), Object.assign(make("div", `3つで：${Stage.SETS[k]}`), { className: "kind" }));
-    have.forEach((n, i) => {
-      const lv = i + 1, worn = bag.equip.filter((e) => e && e[0] === k && e[1] === lv).length;
-      if (!n) return;
-      const row = document.createElement("div"); row.className = "row";
-      const chip = make("span", `Lv${lv} ×${n} ${effectOf(k, lv)}`); chip.className = worn < n ? "chip" : "chip off";
-      if (worn < n) grab(chip, [k, lv], -1);
-      const room = Array.from({ length: SLOTS }, (_, q) => q).find((q) => !bag.equip[q]);
-      row.append(chip, make("button", "つける", () => wear([k, lv], -1, room), worn >= n || room === undefined),
-        make("button", n >= NEED ? `Lv${lv + 1}に合体` : `合体 ${n}/${NEED}`, () => { Sound.play("merge"); trade("merge", { kind: k, lv }); }, n < NEED));
-      card.append(row);
-    });
-    card.append(buy);
+    card.append(head, Object.assign(make("div", `${about}　Lv1で ${effectOf(k, 1)}`), { className: "kind" }), Object.assign(make("div", `3つつけると：${Stage.SETS[k]}`), { className: "kind" }), make("div", have.length ? `持っている：${have.join("・")}` : "まだ持っていない"), buy);
     return card;
   }));
 }

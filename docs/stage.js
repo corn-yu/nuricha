@@ -483,16 +483,17 @@ const build = (kind) => {
   const FORM_LV = 3, TOP_LV = 10, needFor = (lv) => 150 * lv * (lv - 1), levelFor = (xp) => { let n = 1; while (n < TOP_LV && xp >= needFor(n + 1)) n++; return n; };   // 経験は、試合でもらったポイントと同じだけふえる
   // 技カード。2まいまでつけられる
   const CARDS = [
-    { name: "いきおい", price: 800, about: "敵をたおすと、4秒間、足が25%速くなる" }, { name: "どすん着地", price: 800, about: "ジャンプから着地すると、まわりを塗る" },
-    { name: "ひとくち休み", price: 1000, about: "敵をたおすと、HPが40もどる" }, { name: "まんたん", price: 800, about: "敵をたおすと、エネルギーが満タンになる" },
-    { name: "火事場のもち力", price: 800, about: "HPが30%より少ない間、足が30%速くなる" }, { name: "おきみやげ", price: 1000, about: "やられると、その場で爆発して大きく塗る" },
-    { name: "とびだし", price: 1000, about: "もぐった所から出て1秒間、ダメージが20%多い" }, { name: "出だし好調", price: 800, about: "出てきてから8秒間、受けるダメージが30%少ない" },
-  ], HOLD = 2;
+    { name: "いきおい", ups: ["敵をたおすと、5.2秒間、足が25%速くなる", "敵をたおすと、6.4秒間、足が25%速くなる"], price: 800, about: "敵をたおすと、4秒間、足が25%速くなる" }, { name: "どすん着地", ups: ["ジャンプから着地すると、まわりを塗る（広さ1.3倍）", "ジャンプから着地すると、まわりを塗る（広さ1.6倍）"], price: 800, about: "ジャンプから着地すると、まわりを塗る" },
+    { name: "ひとくち休み", ups: ["敵をたおすと、HPが52もどる", "敵をたおすと、HPが64もどる"], price: 1000, about: "敵をたおすと、HPが40もどる" }, { name: "まんたん", ups: ["敵をたおすと、エネルギーが満タンになって、HPも12もどる", "敵をたおすと、エネルギーが満タンになって、HPも24もどる"], price: 800, about: "敵をたおすと、エネルギーが満タンになる" },
+    { name: "火事場のもち力", ups: ["HPが30%より少ない間、足が39%速くなる", "HPが30%より少ない間、足が48%速くなる"], price: 800, about: "HPが30%より少ない間、足が30%速くなる" }, { name: "おきみやげ", ups: ["やられると、その場で爆発して大きく塗る（広さ1.3倍）", "やられると、その場で爆発して大きく塗る（広さ1.6倍）"], price: 1000, about: "やられると、その場で爆発して大きく塗る" },
+    { name: "とびだし", ups: ["もぐった所から出て1秒間、ダメージが26%多い", "もぐった所から出て1秒間、ダメージが32%多い"], price: 1000, about: "もぐった所から出て1秒間、ダメージが20%多い" }, { name: "出だし好調", ups: ["出てきてから8秒間、受けるダメージが39%少ない", "出てきてから8秒間、受けるダメージが48%少ない"], price: 800, about: "出てきてから8秒間、受けるダメージが30%少ない" },
+  ], HOLD = 2, FUSE = 2, CARD_TOP = 3, CARD_POW = [0, 1, 1.3, 1.6];   // 同じ技カード FUSE まいで1つ上へ。CARD_POW＝Lvごとの効き目の倍率（ups＝Lv2・Lv3 の説明）
+  const deckOf = (p, id) => p?.deck?.[id] || [p?.cards?.includes(id) ? 1 : 0, 0, 0], cardLv = (p, id) => deckOf(p, id).findLastIndex((n) => n > 0) + 1, cardWorth = (p, id) => deckOf(p, id).reduce((a, n, i) => a + n * FUSE ** i, 0);   // 持っている枚数（Lv1〜3）・いちばん上のLv・Lv1で数えた枚数
   // 同じ種類の強化を3つつけると出るおまけ
   const SETS = { attack: "敵をたおすと、そこに色がどばっと広がる", hp: "敵の色の上でも、HPがへらない", heal: "もぐっている間、近くのなかまも回復する", sp: "出てくるとき、SPが30%たまっている", speed: "ジャンプが3割高くなる", rate: "うち続けると、連射がだんだん速くなる（最大20%）", tea: "もぐったときの、エネルギーのもどりが1.6倍", paint: "歩いた所も、少しずつ塗れる" }, TRIO = 3;
   // 武器の改造。武器ごとに、いちど道具を買えば、えらび直しは自由
   const MODS = [["改造なし", "もとのまま", {}], ["はやうち", "連射＋12%・ダメージ−10%", { rate: 1.12, attack: 0.9 }], ["ずっしり", "ダメージ＋12%・連射−10%", { attack: 1.12, rate: 0.9 }], ["ひろぬり", "塗り＋12%・ダメージ−8%", { paint: 1.12, attack: 0.92 }], ["しょうエネ", "エネルギー＋25%・連射−5%", { tea: 1.25, rate: 0.95 }]], MOD_PRICE = 600;
-  const Stage = { QUESTS, today, questsOf, CAST, FORMS, FORM_LV, TOP_LV, needFor, levelFor, CARDS, HOLD, SETS, TRIO, MODS, MOD_PRICE,
+  const Stage = { QUESTS, today, questsOf, CAST, FORMS, FORM_LV, TOP_LV, needFor, levelFor, CARDS, HOLD, FUSE, CARD_TOP, CARD_POW, deckOf, cardLv, cardWorth, SETS, TRIO, MODS, MOD_PRICE,
     Big, EXTRAS, USES, itemOf, itemName, fits,
     FOLKS, mega, solo, PLOT, AREAS, coastOf: (off, n) => coastOf(Stage.current.coast, off, n), shore: (x, y) => shoreOf(Stage.current.coast, x, y), SUBS, LOB: { v: 500, g: 1125 }, lobOf: (k) => SUBS[k]?.ball || Stage.LOB,               // LOB＝サブを投げる速さと重力
     W, H, PAD, list, battle: list.filter((s) => !s.tower).length,   // battle＝対戦で使うステージの数（はじめの方にならんでいる）

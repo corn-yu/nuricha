@@ -1,5 +1,5 @@
 // 強化とポイント。買う・合体・つけるの計算と、強化の効き目
-const { ARMS, SUBS, today, questsOf, CAST, FORM_LV, levelFor, CARDS, HOLD, TRIO, MODS, MOD_PRICE } = require("./docs/stage.js");
+const { ARMS, SUBS, today, questsOf, CAST, FORM_LV, levelFor, CARDS, HOLD, FUSE, CARD_TOP, deckOf, cardLv, cardWorth, TRIO, MODS, MOD_PRICE } = require("./docs/stage.js");
 const QUEST = { one: 150, all: 150 };            // 今日のお題：1つできたとき、3つそろったときのポイント
 const NEED = 30, SLOTS = 5, PRICE = 100;          // NEED 個で1つ上へ、つけられる数、Lv1 の値段
 const STARS = 2, STAR = 1.5;                     // はじめの2わくは、効き目が1.5倍
@@ -40,7 +40,15 @@ const OWN = {
   cast: (p, m) => whole(m.id, 0, CAST.length - 1) && !hasCast(p, m.id) && pay(p, CAST[m.id].price, "cast", m.id) && OWN.face(p, m),
   face: (p, m) => whole(m.id, 0, CAST.length - 1) && hasCast(p, m.id) && !!((p.face ||= {})[CAST[m.id].kind] = m.id, 1),
   form: (p, m) => whole(m.id, 0, CAST.length - 1) && whole(m.n, 0, 2) && levelOf(p, m.id) >= FORM_LV && !!((p.form ||= {})[m.id] = m.n, 1),
-  card: (p, m) => { if (!whole(m.id, 0, CARDS.length - 1) || p.cards?.includes(m.id) || !pay(p, CARDS[m.id].price, "cards", m.id)) return false; if (cardsOf(p).length < HOLD) p.hold = [...cardsOf(p), m.id]; return true; },
+  card: (p, m) => {                                            // 同じ技も、いちばん上のLvになる分まで買える
+    if (!whole(m.id, 0, CARDS.length - 1) || cardWorth(p, m.id) >= FUSE ** (CARD_TOP - 1) || p.points < CARDS[m.id].price) return false;
+    const had = !!p.cards?.includes(m.id), d = [...deckOf(p, m.id)]; p.points -= CARDS[m.id].price; d[0]++; (p.deck ||= {})[m.id] = d;
+    if (!had) { (p.cards ||= []).push(m.id); if (cardsOf(p).length < HOLD) p.hold = [...cardsOf(p), m.id]; } return true;
+  },
+  fuse: (p, m) => {                                            // 同じ技カードの合体
+    if (!whole(m.id, 0, CARDS.length - 1) || !whole(m.lv, 1, CARD_TOP - 1) || deckOf(p, m.id)[m.lv - 1] < FUSE) return false;
+    const d = [...deckOf(p, m.id)]; d[m.lv - 1] -= FUSE; d[m.lv]++; (p.deck ||= {})[m.id] = d; return true;
+  },
   hold: (p, m) => { if (!Array.isArray(m.list) || m.list.length > HOLD || new Set(m.list).size !== m.list.length || !m.list.every((id) => whole(id, 0, CARDS.length - 1) && p.cards?.includes(id))) return false; p.hold = [...m.list]; return true; },
   tool: (p, m) => whole(m.id, 0, ARMS.length - 1) && canUse(p, m.id) && !p.tools?.includes(m.id) && pay(p, MOD_PRICE, "tools", m.id),
   mod: (p, m) => whole(m.id, 0, ARMS.length - 1) && whole(m.n, 0, MODS.length - 1) && !!p.tools?.includes(m.id) && !!((p.mods ||= {})[m.id] = m.n, 1),
@@ -54,10 +62,10 @@ function buy(p, kind, n) {
   (p.items[kind] ||= [0])[0] += n;
   return true;
 }
-function merge(p, kind, lv) {
-  if (!own(KINDS, kind) || !own(p.items, kind) || !whole(lv, 1, p.items[kind].length) || count(p, kind, lv) < NEED) return false;
-  p.items[kind][lv - 1] -= NEED;
-  p.items[kind][lv] = (p.items[kind][lv] || 0) + 1;
+function merge(p, kind, lv, n = 1) {                          // n＝何回分まとめて合体するか
+  if (!own(KINDS, kind) || !own(p.items, kind) || !whole(n, 1, 1e5) || !whole(lv, 1, p.items[kind].length) || count(p, kind, lv) < NEED * n) return false;
+  p.items[kind][lv - 1] -= NEED * n;
+  p.items[kind][lv] = (p.items[kind][lv] || 0) + n;
   while (!fits(p, p.equip)) p.equip[p.equip.findLastIndex((e) => e && e[0] === kind && e[1] === lv)] = null;   // 使った分は外れる
   return true;
 }
@@ -85,4 +93,4 @@ function tally(p, did, end, day = today()) {
   const done = []; let bonus = 0; questsOf(day).forEach(([k, need, text], i) => { if (!d.got.includes(i) && (d.n[k] || 0) >= need) { d.got.push(i); done.push(text); bonus += QUEST.one; if (d.got.length === 3) bonus += QUEST.all; } });
   p.points += bonus; return { done, bonus, left: 3 - d.got.length };
 }
-module.exports = { trade, castFor, levelOf, formOf, cardsOf, modOf, trio, shine, raise, tally, QUEST, canUse, buyArm, canSub, buySub, blank, boosts, buy, merge, equip, KINDS, NEED, SLOTS, PRICE };
+module.exports = { cardLv, trade, castFor, levelOf, formOf, cardsOf, modOf, trio, shine, raise, tally, QUEST, canUse, buyArm, canSub, buySub, blank, boosts, buy, merge, equip, KINDS, NEED, SLOTS, PRICE };
