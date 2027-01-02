@@ -1,5 +1,5 @@
 // 強化とポイント。買う・合体・つけるの計算と、強化の効き目
-const { ARMS, SUBS, today, questsOf, CAST, FORM_LV, levelFor, CARDS, HOLD, FUSE, CARD_TOP, deckOf, cardLv, cardWorth, TRIO, MODS, MOD_PRICE } = require("./docs/stage.js");
+const { ARMS, SUBS, today, questsOf, CAST, FORM_LV, levelFor, CARDS, HOLD, FUSE, CARD_TOP, deckOf, cardLv, cardWorth, cardCost, TRIO, MODS, MOD_PRICE } = require("./docs/stage.js");
 const QUEST = { one: 150, all: 150 };            // 今日のお題：1つできたとき、3つそろったときのポイント
 const NEED = 10, SLOTS = 5, PRICE = 100;          // NEED 個で1つ上へ、つけられる数、Lv1 の値段
 const STARS = 2, STAR = 1.5;                     // はじめの2わくは、効き目が1.5倍
@@ -41,8 +41,8 @@ const OWN = {
   face: (p, m) => whole(m.id, 0, CAST.length - 1) && hasCast(p, m.id) && !!((p.face ||= {})[CAST[m.id].kind] = m.id, 1),
   form: (p, m) => whole(m.id, 0, CAST.length - 1) && whole(m.n, 0, 2) && levelOf(p, m.id) >= FORM_LV && !!((p.form ||= {})[m.id] = m.n, 1),
   card: (p, m) => {                                            // 同じ技も、いちばん上のLvになる分まで買える
-    const n = m.n ?? 1; if (!whole(m.id, 0, CARDS.length - 1) || !whole(n, 1, FUSE) || cardWorth(p, m.id) + n > FUSE ** (CARD_TOP - 1) || p.points < CARDS[m.id].price * n) return false;
-    const had = !!p.cards?.includes(m.id), d = [...deckOf(p, m.id)]; p.points -= CARDS[m.id].price * n; d[0] += n; (p.deck ||= {})[m.id] = d;
+    const n = m.n ?? 1; if (!whole(m.id, 0, CARDS.length - 1) || !whole(n, 1, FUSE) || cardWorth(p, m.id) + n > FUSE ** (CARD_TOP - 1) || p.points < cardCost(p, m.id, n)) return false;
+    const had = !!p.cards?.includes(m.id), d = [...deckOf(p, m.id)]; p.points -= cardCost(p, m.id, n); d[0] += n; (p.deck ||= {})[m.id] = d;
     if (!had) { (p.cards ||= []).push(m.id); if (cardsOf(p).length < HOLD) p.hold = [...cardsOf(p), m.id]; } return true;
   },
   fuse: (p, m) => {                                            // 同じ技カードの合体
@@ -76,9 +76,9 @@ function equip(p, list) {
   return true;
 }
 // 新武器。前からいる人のデータには arms がない
-const have = (list, box) => (p, id) => !!list[id] && (!list[id].price || !!p?.[box]?.includes(id));
+const have = (list, box) => (p, id) => !!list[id] && !list[id].legend && (!list[id].price || !!p?.[box]?.includes(id));
 const buyFrom = (list, box) => (p, id) => {
-  if (!whole(id, 0, list.length - 1) || have(list, box)(p, id) || p.points < list[id].price) return false;
+  if (!whole(id, 0, list.length - 1) || !list[id].price || have(list, box)(p, id) || p.points < list[id].price) return false;
   p.points -= list[id].price;
   (p[box] ||= []).push(id);
   return true;

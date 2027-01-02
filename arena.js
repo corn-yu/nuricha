@@ -330,7 +330,7 @@ const koshi = makeKoshi({ Stage, slots, ratio, ground, fx: (e) => fx.push(e), sh
 } });
 // ---- サバイバル。中身は survive.js ----
 // 宝箱から出る武器：人には、その人がショップで買ったもの（1つも買っていなければ初期武器）。CPU には、ショップの武器か初期武器
-const START_ARMS = ARMS.map((_, i) => i).filter((i) => !ARMS[i].price), START_SUBS = SUBS.map((_, i) => i).filter((i) => !SUBS[i].price);
+const START_ARMS = ARMS.map((_, i) => i).filter((i) => !ARMS[i].price && !ARMS[i].legend), START_SUBS = SUBS.map((_, i) => i).filter((i) => !SUBS[i].price);
 function loot(c) {
   const p = c.player && clients.get(c.player), one = (l) => l[Math.random() * l.length | 0], pool = (goods, first, can) => { const mine = p ? goods.filter((i) => can(p.profile, i)) : Math.random() < 0.5 ? goods : []; return mine.length ? mine : first; };
   const fresh = (l) => l.filter((w) => !c.bag?.some((o) => o.w === w)), arms = pool(SHOP_ARMS, START_ARMS, Up.canUse), left = fresh(arms).length ? fresh(arms) : fresh(START_ARMS);   // まだ持っていない武器から出す。買った武器が全部そろったら、初期武器
@@ -563,8 +563,8 @@ function fling(s, c) {
   s.vx = Math.cos(a) * sp; s.vy = Math.sin(a) * sp; s.vz = to ? clamp((to.z + 15 - s.z) / t + s.g * t / 2, -500, 700) : 80;
   Object.assign(s, { team: c.team, by: c, who: c, aim: a, hold: 0, home: 0, healed: null, struck: null }); rang(c, s.x, s.y, s.z);
 }
-function brush(c) {                                            // 計算ふで：広い扇をなぎはらう。壁の向こうには届かない
-  const { reach, half, dmg, wide = 0, parry = 0 } = armOf(c); c.parry = parry;
+function brush(c, a = armOf(c)) {                                            // 計算ふで：広い扇をなぎはらう。壁の向こうには届かない
+  const { reach, half, dmg, wide = 0, parry = 0 } = a; c.parry = parry;
   for (let k = -half; k <= half + 0.01; k += 0.18)
     for (let r = 25; r <= reach; r += 16) {
       const x = c.x + Math.cos(c.aim + k) * r, y = c.y + Math.sin(c.aim + k) * r;
@@ -583,6 +583,30 @@ function brush(c) {                                            // 計算ふで�
   for (const o of gear) if (frail(o, c.team) && inFan(o)) hurtGear(o, dmg, c.team, c);
   for (const t of turrets) if (t.team !== c.team && inFan(t)) hurtTurret(t, dmg, c.team, c);
   fx.push(["sweep", c.x | 0, c.y | 0, +c.aim.toFixed(2), c.team, c.weapon]);
+}
+
+// 伝説の武器。銃剣の左クリック：切る
+function cut(c, a) {
+  const k = a.slash, free = eventIs("rain"), cost = k.cost / tank(c);
+  if (c.throwAt > 0 || c.bare || c.using || c.dive || c.roll > 0 || c.air || (!free && c.tea < cost)) return false;
+  if (!free) c.tea -= cost;
+  c.throwAt = k.cool; c.cool = Math.max(c.cool, 0.18); c.tosses = ((c.tosses || 0) + 1) % 10; brush(c, k); return true;
+}
+// 大餅：自分のいる所の、上から落とす。家の中では、天井の下から
+function slam(c, a) {
+  const { blast, power, high, v } = a.drop;
+  shots.push({ id: shotId++, x: c.x, y: c.y, z: c.z + (SOLO && Stage.indoors(c.x, c.y) ? 60 : high), vx: 0, vy: 0, vz: -v, g: 0, hold: 0, dmg: 0, paint: 0, trail: 0, t: 0, blast, power, size: 26, skin: 92, team: c.team, by: c, who: c });
+}
+// 刀：切って、斬撃を飛ばして、ふみこむ
+function draw(c, a) { brush(c, a); shoot(c, a.fly, c); c.lunge = { left: a.lunge, x: Math.cos(c.aim), y: Math.sin(c.aim) }; }
+function lunge(c) {
+  const k = c.lunge; if (c.air || c.ride || c.sky || c.roll > 0 || c.climb) { c.lunge = null; return; }
+  for (let d = 0; d < 12 && k.left > 0; d += 4, k.left -= 4) {
+    const x = c.x + k.x * 4, y = c.y + k.y * 4;
+    if (stuck(c, x, y) || inPond(x, y) || !Stage.onFloor(x, y) || ground(x, y) - c.z > 6 || all().some((o) => o.team !== c.team && o.dead <= 0 && Math.abs(o.z - c.z) < 40 && Math.hypot(o.x - x, o.y - y) < 30 + (o.big || 0))) { k.left = 0; break; }   // 敵の前で止まる
+    c.x = x; c.y = y;
+  }
+  if (k.left <= 0) c.lunge = null;
 }
 
 function pound(c, a) {                                         // もちつききね：目の前の丸い所をたたく
@@ -667,13 +691,14 @@ function weapon(c, held, moving) {
     }
   } else if (held && can(a.cost)) {                            // 専用：もちたぴは爆発する弾、こーんはふで
     use(a.cost, a.cool);
-    if (a.pound) pound(c, a); else if (a.reach) brush(c); else if (a.wave) surge(c, a); else shoot(c, { spread: 0.01, ...a.ball, split: a.split, rain: a.rain, skin: a.rain && 90, dmg: 0, paint: 0, size: 17 }, c);
+    if (a.pound) pound(c, a); else if (a.drop) slam(c, a); else if (a.fly) draw(c, a); else if (a.reach) brush(c); else if (a.wave) surge(c, a); else shoot(c, { spread: 0.01, ...a.ball, split: a.split, rain: a.rain, skin: a.rain && 90, dmg: 0, paint: 0, size: 17 }, c);
   }
 }
 
 // ---- サブ武器 --------------------------------------------------------------
 // 投げる。落ちた所で land() が、置きもの(gear)にするかワープする
 function toss(c, pitch) {
+  const arm = armOf(c); if (arm.nosub) return arm.slash ? cut(c, arm) : false;
   const k = SUBS[c.kit], cost = k.cost / tank(c), free = eventIs("rain");
   if (c.throwAt > 0 || c.bare || c.dive || c.roll > 0 || c.air || (!free && c.tea < cost)) return false;
   if (!free) c.tea -= cost;
@@ -1088,7 +1113,7 @@ function findWall(c) {                                          // 登れそう�
   for (const f of SOLO ? Stage.facesAround(c.x, c.y) : Stage.faces()) {
     const tall = f.top - f.low, u = clamp((c.x - f.x) * f.dx + (c.y - f.y) * f.dy, 24, f.long - 24); if (f.edge || f.long < 60 || tall < 45 || tall > 230) continue;
     const bx = f.x + f.dx * u, by = f.y + f.dy * u, d = Math.hypot(bx - c.x, by - c.y); if (d > top || (c.x - bx) * f.nx + (c.y - by) * f.ny < 15 || Math.abs(c.z - f.low) > 30) continue;
-    const far = armOf(c).reach || armOf(c).wave || armOf(c).kind === 1 ? 34 : 80; let ok = Math.abs(support(bx - f.nx * 20, by - f.ny * 20, f.top) - f.top) < 12;
+    const far = armOf(c).reach || armOf(c).wave || armOf(c).drop || armOf(c).kind === 1 ? 34 : 80; let ok = Math.abs(support(bx - f.nx * 20, by - f.ny * 20, f.top) - f.top) < 12;
     for (let k = 16; ok && k <= far; k += 16) if (stuck(c, bx + f.nx * k, by + f.ny * k)) ok = false;
     for (let k = far; ok && k < d; k += 20) { const q = k / d; if (stuck(c, bx + f.nx * far + (c.x - bx - f.nx * far) * q, by + f.ny * far + (c.y - by - f.ny * far) * q)) ok = false; }
     if (ok) { top = d; best = { f, u, d: far, t: 9 }; }
@@ -1107,7 +1132,7 @@ function cpu(c) {
   }
   c.exit = undefined;
   c.cool -= DT * Math.max(0, s - 0.7) * 2;
-  const a = armOf(c), range = a.range, ball = a.ball, near = a.kind === 1 || a.kind === 5 || !!a.reach || !!a.wave;
+  const a = armOf(c), range = a.range, ball = a.ball, near = a.kind === 1 || a.kind === 5 || !!a.reach || !!a.wave || !!a.drop;
   m.n++; if (m.n % 4 === 0) look(c, m, f, s, range);
   if (m.foe && (m.foe.dead > 0 || m.foe.hp <= 0 || c.bare)) m.foe = null;                // 武器がないうちは、戦わずにさがす
   if (SOLO && solo.on && solo.risky(c) && !m.ran) { m.ran = true; c.think = 0; m.foe = null; c.wall = null; } else if (SOLO && solo.on && !solo.risky(c)) m.ran = false;
@@ -1262,12 +1287,14 @@ function cpu(c) {
   if (held || (foe && foeD < range && m.react <= 0 && !back && !(m.hide > 0))) c.dive = c.dive && back;
   const moving = move(c, dx, dy);
   if (c.roll > 0) return rolling(c);
+  if (a.slash && foe && lined && foeD < a.slash.reach && m.react <= 0) toss(c, 0);   // 銃剣：近い敵は切る
   if (c.kit === 3 ? c.tea > 56 : !back && c.tea > 70 && m.react <= 0) if (!foe || lined) cpuSub(c, foe, foeD, { fire: mix(0.5, 1.1, s) * f.sub });
   if (a.kind === 2) held = held && c.charge < (foe ? mix(0.6, 0.95, clamp(foeD / range, 0, 1)) : 0.9);   // たまったら撃つ
   if (a.kind === 1 && foe && c.cool <= 0 && foeD < 100) c.held = false;
   weapon(c, held, moving);
 }
 function cpuSub(c, foe, foeD, lv) {
+  if (armOf(c).nosub) return;
   const k = c.kit, now = (n) => Math.random() < DT * n * lv.fire, near = (d) => toss(c, solve(d, -18, Stage.lobOf(k)));
   if (k === 3) { if (c.hp < fullHp(c) * 0.7 && now(0.8)) near(30); }
   else if (k === 7) { if (foe && foeD > 70 && now(0.4)) near(45); }
@@ -1318,7 +1345,7 @@ function update() {
     if (!c.fresh) c.back = Math.max(0, c.back - DT);
     c.fill = Math.min(SP_NEED * 0.2, Math.max(0, c.fill) + SP_NEED / SP_WAIT * c.b.sp * (SOLO ? c.b.spfill || 0 : 1) * DT);
     c.zoom -= DT; c.bubble -= DT; c.start -= DT; c.popped -= DT; if (c.sets.rate) { const on = c.player ? !!clients.get(c.player)?.input.shoot : false; c.heat = clamp((c.heat || 0) + (on && !c.dive ? DT / 2.5 : -DT), 0, 1); }
-    c.cool -= DT * awake(c, "rate") * c.b.rate * (1 + 0.2 * (c.heat || 0)); c.throwAt -= DT; c.safe -= DT; c.parry -= DT; c.ran -= DT; c.lit -= DT; c.soft -= DT;
+    c.cool -= DT * awake(c, "rate") * c.b.rate * (1 + 0.2 * (c.heat || 0)); c.throwAt -= DT; if (c.lunge) lunge(c); c.safe -= DT; c.parry -= DT; c.ran -= DT; c.lit -= DT; c.soft -= DT;
     const p = state === "play" && c.player && clients.get(c.player);
     if (c.sky) { solo.fly(c, p ? p.input : null); if (p) p.input.sub = p.input.take = p.input.sp = false; continue; }   // 飛行船に乗っているか、空から落ちている
     if (c.knock) {                                               // ダウン中：ゆっくりはうだけ
@@ -1462,7 +1489,7 @@ function snapshot() {
         +(c.gauge / SP_NEED).toFixed(2), c.roll > 0 ? dashing(c) ? 2 : 1 : 0, Math.round(c.z), +c.pitch.toFixed(2),
         c.streak, p && p.ready ? 1 + p.mode : 0, Math.round(fullHp(c)), c.kit, Math.round(c.tea * tank(c)), Math.ceil(calmLeft(c)), Math.ceil(c.back), Math.round(100 * tank(c)), c.folk + 100 * (c.cast || 0) + 10000 * (c.shine || 0), (c.tosses || 0) * 10 + (c.acts || 0), ...(SOLO ? [Math.round(solo.armor(c)), c.sky || 0, c.knock ? 1 : c.ghost ? 2 : 0, c.knock ? Math.ceil(c.knock.t) : c.ghost ? Math.ceil(c.ghost.t) : 0, c.knock ? +c.knock.help.toFixed(2) : 0, solo.on ? solo.seatNo(c) : 0] : [])];
     }),
-    shots: shots.map((s) => [s.id, Math.round(s.x), Math.round(s.y), Math.round(s.z), s.size, s.team, ...(s.back !== undefined ? [1] : s.trail ? [] : s.sub !== undefined ? [0, 1, s.sub] : s.skin ? [0, 1, s.skin] : [0, 1])]).concat(tower.on ? tower.orbs() : []),
+    shots: shots.map((s) => [s.id, Math.round(s.x), Math.round(s.y), Math.round(s.z), s.size, s.team, ...(s.back !== undefined ? [1] : s.skin && s.trail ? [0, 0, s.skin] : s.trail ? [] : s.sub !== undefined ? [0, 1, s.sub] : s.skin ? [0, 1, s.skin] : [0, 1])]).concat(tower.on ? tower.orbs() : []),
     turrets: turrets.map((t) => [Math.round(t.x), Math.round(t.y), +t.aim.toFixed(2), Math.round(t.z), +Math.max(0, t.hp / MACHINE).toFixed(2), ...(SOLO ? [t.team] : [])]),
     gear: gear.map((o) => [o.kit, Math.round(o.x), Math.round(o.y), Math.round(o.z), o.team, +o.t.toFixed(1), ...(o.kit === 7 || o.kit === 10 ? [+o.aim.toFixed(2)] : []), ...(o.kit === 7 ? [+(o.hp / SUBS[7].hp).toFixed(2)] : o.hp > 0 && o.hp < SUBS[o.kit].hp ? [...(o.kit === 10 ? [] : [0]), +(o.hp / SUBS[o.kit].hp).toFixed(2)] : [])]),
     ...(solo.on ? { solo: { ...solo.view(), turf: turfView() } } : {}), tower: tower.view(), dango: dango.view(), koshi: koshi.view(),
@@ -2310,7 +2337,7 @@ module.exports = ({ turf, W, H, DT, Stage, slots, rand, clamp, ground, blocked, 
   // ---- 空
   const shipAt = (k = T.ship.k) => [T.ship.x0 + (T.ship.x1 - T.ship.x0) * k, T.ship.y0 + (T.ship.y1 - T.ship.y0) * k];
   // ---- おたのしみ（合図・呼びもどし・賞金首・ぬし・車）は surprise.js
-  let clock = 0; const fun = require("./surprise.js")({ lure: () => lure(), W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond, support, kill, human, paint, damage, EXTRAS, s, fx, who, dist, mates: matesOf, up: up_, clear, toss: (c, o) => toss(c, o), prize: (up) => prize(up), comeBack: (c) => comeBack(c), now: () => clock });
+  let clock = 0; const fun = require("./surprise.js")({ lure: () => lure(), W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond, support, kill, human, paint, damage, EXTRAS, s, fx, who, dist, mates: matesOf, up: up_, clear, toss: (c, o) => toss(c, o), prize: (up) => prize(up), legend: (...a) => legend(...a), comeBack: (c) => comeBack(c), now: () => clock });
   s.crowd = () => fun.crowd; s.strike = fun.strike; s.sit = fun.sit; s.seatNo = fun.seatNo; s.marks = () => fun.marks; s.notes = () => { const q = fun.notes; if (q?.length) fun.notes = []; return q || []; }; const bump = (c, k) => { if (c?.did) c.did[k] = (c.did[k] || 0) + 1; };   // お題と記録のために数える
  
   // ---- ジャンプマスター：組の1人が飛びおりる所を決めて、まだ船にいるなかまは、いっしょに飛ぶ
@@ -2411,6 +2438,10 @@ module.exports = ({ turf, W, H, DT, Stage, slots, rand, clamp, ground, blocked, 
       if (Stage.shore(x, y) < 300 || !clear(x, y, 50) || Stage.indoors(x, y)) continue; const z = ground(x, y); T.drops.push({ id: id++, x, y, z, to: z, open: 0, top: true, wait: TOPBOX.wait }); fx(["topbox", x, y, Math.round(z), TOPBOX.wait]); if (host) fx(["lured", host.team, 1]); return;
     }
   }
+  // 伝説の武器：chance の割合で、足もとに1つ出る。みんなに知らせる
+  function legend(at, chance, kit = 0) {
+    if (Math.random() >= chance) return; const w = Stage.LEGENDS[Math.random() * Stage.LEGENDS.length | 0]; toss(at, { w, kit: Stage.ARMS[w].nosub ? 0 : kit, at: [] }); fx(["legend", Math.round(at.x), Math.round(at.y), w, Math.round(at.z)]);
+  }
   // 敵をたおしたごほうび：HPとアーマーがもどり、たおした所に強いアイテムが落ちる
   function spoils(c, by) {
     toss(c, { w: 100 + (Math.random() * 10 | 0) * 4 + (Math.random() < SPOIL.best ? 3 : 2), n: 1 }); if (!(by.hp > 0) || by.dead > 0 || by.knock) return;
@@ -2421,7 +2452,7 @@ module.exports = ({ turf, W, H, DT, Stage, slots, rand, clamp, ground, blocked, 
       if (o.top && o.wait > 0) { if ((o.wait -= DT) <= 0) fx(["topready", o.x, o.y, Math.round(o.z)]); continue; }
       if (o.open) { o.open += DT; continue; } if (o.z > o.to) { o.z = Math.max(o.to, o.z - GIFT.high / GIFT.fall * DT); if (o.z === o.to) fx(["giftland", o.x, o.y, Math.round(o.z)]); continue; }
       const c = slots.find((q) => up_(q) && !q.sky && Math.abs(q.z - o.z) < 50 && dist(q, o) < 52); if (!c) continue;
-      o.open = DT; bump(c, "gift"); fx([o.top ? "topopen" : "giftopen", o.x, o.y, who(c), Math.round(o.z)]); const at = { x: o.x, y: o.y, z: o.z }, any = [Math.random() * 6 | 0, 6 + (Math.random() * 4 | 0)];
+      o.open = DT; bump(c, "gift"); fx([o.top ? "topopen" : "giftopen", o.x, o.y, who(c), Math.round(o.z)]); const at = { x: o.x, y: o.y, z: o.z }, any = [Math.random() * 6 | 0, 6 + (Math.random() * 4 | 0)]; legend(at, Stage.LEGEND.prize, loot(c)[1]);
       if (o.top) { const n = Math.random() * 6 | 0, [w, kit] = loot(c); for (const q of [{ w, kit, at: [] }, { w: 100 + n * 4 + 3, n: 1 }, { w: 100 + (n + 1 + (Math.random() * 5 | 0)) % 6 * 4 + 3, n: 1 }, { w: 100 + any[1] * 4 + 3, n: 1 }, { w: 143, n: 1, hp: EXTRAS[10].armor[3] }, { w: 151, n: 2 }]) toss(at, q); continue; }   // 武器・最強3つ・最強アーマー・医療キット2こ
       const [w, kit] = loot(c); for (const q of [{ w, kit, at: [] }, { w: 100 + any[Math.random() * 2 | 0] * 4 + 3, n: 1 }, { w: 100 + any[0] * 4 + 2, n: 1 }, { w: 100 + any[1] * 4 + 2, n: 1 }, { w: 142, n: 1, hp: EXTRAS[10].armor[2] }, { w: 151, n: 1 }]) toss(at, q);   // 武器・最強1つ・Lv3 2つ・Lv3アーマー・医療キット
     }
@@ -2431,8 +2462,8 @@ module.exports = ({ turf, W, H, DT, Stage, slots, rand, clamp, ground, blocked, 
   // ---- 落ちている物。w が 100 からは、武器ではないアイテム（100＋番号）。n＝こ数、at＝武器についている物、hp＝アーマーののこり
   // 画面には、変わった分だけを送る（news）。とちゅうから入った人には、全部を送る（all）
   const spotOf = (x, y) => Math.floor(y / 128) * 4096 + Math.floor(x / 128);   // 落ちている物を、128四方のますに分けておく（拾うとき、近くだけ見ればよい）
-  function put(x, y, z, o) { const q = { id: id++, x, y, z: support(x, y, z + 6), ...o }; T.items.push(q); T.fresh.set(q.id, q); const k = spotOf(x, y); T.spots.has(k) ? T.spots.get(k).push(q) : T.spots.set(k, [q]); }
-  function gone(o) { const i = T.items.indexOf(o); if (i < 0) return; T.items.splice(i, 1); const k = spotOf(o.x, o.y), l = T.spots.get(k); l.splice(l.indexOf(o), 1); if (!l.length) T.spots.delete(k); T.fresh.delete(o.id); T.gone.push(o.id); }
+  function put(x, y, z, o) { const q = { id: id++, x, y, z: support(x, y, z + 6), ...o }; T.items.push(q); if (o.w < 100 && Stage.ARMS[o.w].legend) (T.rare ||= []).push(q); T.fresh.set(q.id, q); const k = spotOf(x, y); T.spots.has(k) ? T.spots.get(k).push(q) : T.spots.set(k, [q]); }
+  function gone(o) { const i = T.items.indexOf(o); if (i < 0) return; T.items.splice(i, 1); if (T.rare?.includes(o)) T.rare.splice(T.rare.indexOf(o), 1); const k = spotOf(o.x, o.y), l = T.spots.get(k); l.splice(l.indexOf(o), 1); if (!l.length) T.spots.delete(k); T.fresh.delete(o.id); T.gone.push(o.id); }
   const row = (o) => [o.id, Math.round(o.x), Math.round(o.y), Math.round(o.z), o.w, o.w < 100 ? o.kit : o.n || 1];
   s.news = () => { if (!s.on || !(T.fresh.size || T.gone.length || T.opened.length)) return null; const m = { items: [...T.fresh.values()].map(row), gone: T.gone, open: T.opened }; T.fresh = new Map(); T.gone = []; T.opened = []; return m; };
   s.all = () => s.on ? { all: 1, items: T.items.map(row), gone: [], open: [...T.got] } : null;
@@ -2565,7 +2596,7 @@ module.exports = ({ turf, W, H, DT, Stage, slots, rand, clamp, ground, blocked, 
         if (Math.abs(b.z - c.z) > 45) continue; T.opened.push(b.no); T.got.add(b.no); c.hp = Math.max(c.hp, Math.min(top(c), c.hp + CURE)); bump(c, "box"); fx(["chest", Math.round(b.x), Math.round(b.y), who(c), Math.round(b.z)]);
         let [w, kit] = loot(c); for (let k = 0; k < 8 && c.bag.some((q) => q.w === w); k++) [w, kit] = loot(c);
         if (c.bag.length < BAG) gain(c, w, kit); else toss(c, { w, kit, at: [] });
-        const star = Stage.areaOf(b.x, b.y).star, up = (b.house && b.n ? 0.05 + b.n * 0.05 : 0) + Stage.UPS_[star]; for (let n = (b.house && b.n === b.house.floors ? 3 : Math.random() < 0.6 ? 2 : 1) + (star === 3 ? 1 : 0); n > 0; n--) toss(c, prize(up));   // 建物の上の階ほど、いい物が出やすい。屋上は3つ
+        legend(c, Stage.LEGEND.box, loot(c)[1]); const star = Stage.areaOf(b.x, b.y).star, up = (b.house && b.n ? 0.05 + b.n * 0.05 : 0) + Stage.UPS_[star]; for (let n = (b.house && b.n === b.house.floors ? 3 : Math.random() < 0.6 ? 2 : 1) + (star === 3 ? 1 : 0); n > 0; n--) toss(c, prize(up));   // 建物の上の階ほど、いい物が出やすい。屋上は3つ
       }
       for (const o of nearby(c)) { if (o.w < 100) { if (c.bag.length < BAG && !has(c, o.w, o.kit)) take(c, o); } else if (room(c, o)) { const left = stow(c, o); if (left <= 0) gone(o); else if (left !== o.n) { o.n = left; T.fresh.set(o.id, o); } } }
       if (c.using) working(c);
@@ -2603,6 +2634,7 @@ module.exports = ({ turf, W, H, DT, Stage, slots, rand, clamp, ground, blocked, 
       }
     }
     if (!safe(c)) { for (let k = 0; k < 20; k++) { const a = Math.atan2(c.y - to.y, c.x - to.x) + rand(-0.7, 0.7), r = to.r * rand(0.2, 0.8), x = to.x + Math.cos(a) * r, y = to.y + Math.sin(a) * r; if (clear(x, y)) return [x, y]; } }
+    const rare = c.hp > 45 && c.bag.length < BAG && T.rare?.find((o) => safe(o) && dist(c, o) < 3500 && ((who(c) + o.id) % 3 || dist(c, o) < 900)); if (rare) return [rare.x, rare.y];   // 伝説の武器が落ちていたら、3人に2人は取りに行く
     const big = c.hp > 45 && T.drops.find((o) => o.top && !o.open && safe(o) && dist(c, o) < 5000); if (big && ((who(c) + big.id) % 4 || dist(c, big) < 900)) { if (big.wait > 5 && dist(c, big) < 500) { const a = who(c) * 2.4; for (let k = 0; k < 6; k++) { const x = big.x + Math.cos(a + k) * 260, y = big.y + Math.sin(a + k) * 260; if (clear(x, y)) return [x, y]; } } return [big.x, big.y]; }   // 最強の宝箱：あくまで、まわりで待つ
     const box = T.drops.find((o) => !o.top && !o.open && safe(o) && dist(c, o) < 3200 && o.z - o.to < 1500 && (who(c) + o.id) % 2); if (box) return [box.x, box.y];   // 空からの箱をねらう人は、半分
     const m = pals.find((o) => human(o) && !o.sky) || pals.find((o) => who(o) < who(c) && !o.sky); if (m && dist(c, m) > 260 && Math.random() < 0.85) return [m.x + rand(-90, 90), m.y + rand(-90, 90)];   // なかまについて行く
@@ -2767,7 +2799,7 @@ const PILOT = { rest: 40, far: 2600, time: 60, ram: 450, weak: 80 };   // CPUの
 const CALL = 14;                                                // CPUが、なかまに合図を出す間かくの秒
 const SEATS = [[20, 0], [-16, -20], [-16, 20]];                 // 大福カーの席（前へ, 横へ）。はじめが運転席
 
-module.exports = ({ lure, W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond, support, kill, human, paint, damage, EXTRAS, s, fx, who, dist, mates, up, clear, toss, prize, comeBack, now }) => {
+module.exports = ({ lure, W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond, support, kill, human, paint, damage, EXTRAS, s, fx, who, dist, mates, up, clear, toss, prize, legend, comeBack, now }) => {
   let T = null, id = 1, crownT = 0, callT = 0, told = new Map(); const bump = (c, k, n = 1) => { if (c.did) c.did[k] = (c.did[k] || 0) + n; };   // お題と記録のために数える
   const x = { cars: [], lord: null, marks: [], charms: [], top: -1, crowd: slots };
   const alive = (c) => c.dead <= 0, safeAt = (o, k = 0.95) => Math.hypot(o.x - T.to.x, o.y - T.to.y) < T.to.r * k;
@@ -2846,7 +2878,7 @@ module.exports = ({ lure, W, H, DT, Stage, slots, rand, clamp, ground, blocked, 
     if (o.thing === "car") wreck(o);
     else {
       o.dead = 1; x.lord = null; x.marks = []; const at = { x: o.x, y: o.y, z: o.z }, a = Math.random() * 6 | 0, b = 6 + (Math.random() * 4 | 0);   // ごほうび：最強3つと回復
-      for (const q of [{ w: 100 + a * 4 + 3, n: 1 }, { w: 100 + b * 4 + 3, n: 1 }, { w: 143, n: 1, hp: EXTRAS[10].armor[3] }, { w: 151, n: 1 }, { w: 151, n: 1 }]) toss(at, q); fx(["lorddown", Math.round(o.x), Math.round(o.y), by ? who(by) : -1]); crowd();
+      for (const q of [{ w: 100 + a * 4 + 3, n: 1 }, { w: 100 + b * 4 + 3, n: 1 }, { w: 143, n: 1, hp: EXTRAS[10].armor[3] }, { w: 151, n: 1 }, { w: 151, n: 1 }]) toss(at, q); legend(at, Stage.LEGEND.prize, Math.random() * Stage.SUBS.length | 0); fx(["lorddown", Math.round(o.x), Math.round(o.y), by ? who(by) : -1]); crowd();
     }
     return true;
   };
@@ -2886,7 +2918,7 @@ module.exports = ({ lure, W, H, DT, Stage, slots, rand, clamp, ground, blocked, 
   const teamUp = (c) => mates(c).some(alive), ringable = () => T.step <= BELL.until;
   x.down = (c, by) => {
     if (c.ride) getOff(c, false); c.order = null; if (x.top === who(c)) {
-      x.top = -1; crownT = CROWN.every; fx(["crowndown", who(c), by && !by.foe ? who(by) : -1]); toss(c, { w: 100 + (Math.random() * 10 | 0) * 4 + 3, n: 1 }); toss(c, { w: 151, n: 1 });   // ごほうび：最強1つと医療キット
+      x.top = -1; crownT = CROWN.every; fx(["crowndown", who(c), by && !by.foe ? who(by) : -1]); toss(c, { w: 100 + (Math.random() * 10 | 0) * 4 + 3, n: 1 }); toss(c, { w: 151, n: 1 }); legend(c, Stage.LEGEND.prize, c.kit);   // ごほうび：最強1つと医療キット。60%で伝説の武器
     }
     for (const q of x.charms) if (q.by === c) Object.assign(q, { by: null, x: c.x, y: c.y, z: c.z });
     x.charms = x.charms.filter((q) => q.who !== c); if (ringable() && teamUp(c)) { x.charms.push({ id: id++, who: c, x: c.x, y: c.y, z: c.z, by: null }); fx(["charm", who(c)]); }
@@ -2947,7 +2979,7 @@ module.exports = ({ lure, W, H, DT, Stage, slots, rand, clamp, ground, blocked, 
 },
 "./upgrades.js": function (module, require) {
 // 強化とポイント。買う・合体・つけるの計算と、強化の効き目
-const { ARMS, SUBS, today, questsOf, CAST, FORM_LV, levelFor, CARDS, HOLD, FUSE, CARD_TOP, deckOf, cardLv, cardWorth, TRIO, MODS, MOD_PRICE } = require("./docs/stage.js");
+const { ARMS, SUBS, today, questsOf, CAST, FORM_LV, levelFor, CARDS, HOLD, FUSE, CARD_TOP, deckOf, cardLv, cardWorth, cardCost, TRIO, MODS, MOD_PRICE } = require("./docs/stage.js");
 const QUEST = { one: 150, all: 150 };            // 今日のお題：1つできたとき、3つそろったときのポイント
 const NEED = 10, SLOTS = 5, PRICE = 100;          // NEED 個で1つ上へ、つけられる数、Lv1 の値段
 const STARS = 2, STAR = 1.5;                     // はじめの2わくは、効き目が1.5倍
@@ -2989,8 +3021,8 @@ const OWN = {
   face: (p, m) => whole(m.id, 0, CAST.length - 1) && hasCast(p, m.id) && !!((p.face ||= {})[CAST[m.id].kind] = m.id, 1),
   form: (p, m) => whole(m.id, 0, CAST.length - 1) && whole(m.n, 0, 2) && levelOf(p, m.id) >= FORM_LV && !!((p.form ||= {})[m.id] = m.n, 1),
   card: (p, m) => {                                            // 同じ技も、いちばん上のLvになる分まで買える
-    const n = m.n ?? 1; if (!whole(m.id, 0, CARDS.length - 1) || !whole(n, 1, FUSE) || cardWorth(p, m.id) + n > FUSE ** (CARD_TOP - 1) || p.points < CARDS[m.id].price * n) return false;
-    const had = !!p.cards?.includes(m.id), d = [...deckOf(p, m.id)]; p.points -= CARDS[m.id].price * n; d[0] += n; (p.deck ||= {})[m.id] = d;
+    const n = m.n ?? 1; if (!whole(m.id, 0, CARDS.length - 1) || !whole(n, 1, FUSE) || cardWorth(p, m.id) + n > FUSE ** (CARD_TOP - 1) || p.points < cardCost(p, m.id, n)) return false;
+    const had = !!p.cards?.includes(m.id), d = [...deckOf(p, m.id)]; p.points -= cardCost(p, m.id, n); d[0] += n; (p.deck ||= {})[m.id] = d;
     if (!had) { (p.cards ||= []).push(m.id); if (cardsOf(p).length < HOLD) p.hold = [...cardsOf(p), m.id]; } return true;
   },
   fuse: (p, m) => {                                            // 同じ技カードの合体
@@ -3024,9 +3056,9 @@ function equip(p, list) {
   return true;
 }
 // 新武器。前からいる人のデータには arms がない
-const have = (list, box) => (p, id) => !!list[id] && (!list[id].price || !!p?.[box]?.includes(id));
+const have = (list, box) => (p, id) => !!list[id] && !list[id].legend && (!list[id].price || !!p?.[box]?.includes(id));
 const buyFrom = (list, box) => (p, id) => {
-  if (!whole(id, 0, list.length - 1) || have(list, box)(p, id) || p.points < list[id].price) return false;
+  if (!whole(id, 0, list.length - 1) || !list[id].price || have(list, box)(p, id) || p.points < list[id].price) return false;
   p.points -= list[id].price;
   (p[box] ||= []).push(id);
   return true;
@@ -3438,7 +3470,11 @@ const build = (kind) => {
     { kind: 3, price: 2500, name: "ポップコーンポン", about: "ポップコーンを3つぶ飛ばす。床ではねまわって、塗りながら進む", ball: fast(1.35, { v: 330, g: 620, high: false }), cost: 12, cool: 0.62, spread: 0.04, dmg: 32, paint: 23, size: 7, fan: [-0.22, 0, 0.22], bounce: true, range: 150 },
     { kind: 0, price: 3000, name: "すいせいペン", about: "ほうき星がまっすぐ飛んで、通った所に太い線をひく", ball: fast(1.5, { v: 700, g: 900, hold: 0.55 }), cost: 11, cool: 0.55, spread: 0.01, dmg: 48, paint: 27, trail: 22, size: 9, fan: [0], range: 240 },
     { kind: 0, price: 2500, name: "しゃぼんガン", about: "大きなあわが、ふわふわゆっくり飛ぶ。道をふさぐのが得意", ball: { v: 250, g: 70, hold: 0.45 }, cost: 6, cool: 0.3, spread: 0.06, dmg: 36, paint: 36, trail: 9, size: 12, fan: [0], range: 150 },
-  ];
+    // 伝説の武器（legend）：サバイバルの箱からだけ出る。nosub＝サブ武器を持てない / slash＝左クリックで切る / drop＝自分の上から落ちる / fly＝飛ぶ斬撃 / lunge＝ふみこむ長さ
+    { kind: 0, legend: true, name: "銃剣", about: "右クリックで弾、左クリックで切る。サブ武器は持てない", ball: fast(1.5, { v: 700, g: 900, hold: 0.45 }), cost: 3.5, cool: 0.13, spread: 0.03, dmg: 32, paint: 22, trail: 9, size: 7, fan: [0], range: 220, nosub: true, slash: { reach: 88, half: 0.75, dmg: 70, cost: 6, cool: 0.5 } },
+    { kind: 5, legend: true, name: "大餅", about: "右クリックで、自分のいる所に大きな餅を落とす。サブ武器は持てない", ball: null, drop: { blast: 130, power: 1.3, high: 300, v: 620 }, cost: 30, cool: 1.3, range: 95, nosub: true },
+    { kind: 5, legend: true, name: "刀", about: "右クリックで、ふみこんで切る。床を塗りながら斬撃が飛ぶ", ball: null, reach: 92, half: 0.9, dmg: 55, lunge: 48, fly: { ...fast(1.5, { v: 560, g: 900, hold: 0.45 }), spread: 0.01, dmg: 45, paint: 30, trail: 20, size: 14, skin: 93 }, cost: 10, cool: 0.55, range: 130 },
+  ], LEGENDS = ARMS.map((_, i) => i).filter((i) => ARMS[i].legend), LEGEND = { box: 0.02, prize: 0.6 };   // 伝説の武器が出る割合：ふつうの宝箱 / 特別な箱と大物のごほうび
   // サブ武器の表。0 はみんなが最初から持っている。cost＝エネルギー、life＝床に出ている秒、max＝1人が同時に置ける数、near＝効く広さ
   // サブ武器の表。hp＝敵にこわされるまでの強さ（ないものは、こわせない）
   const SUBS = [
@@ -3537,11 +3573,12 @@ const build = (kind) => {
     { name: "とびだし", ups: ["もぐった所から出て1秒間、ダメージが26%多い", "もぐった所から出て1秒間、ダメージが32%多い"], price: 1000, about: "もぐった所から出て1秒間、ダメージが20%多い" }, { name: "出だし好調", ups: ["出てきてから8秒間、受けるダメージが39%少ない", "出てきてから8秒間、受けるダメージが48%少ない"], price: 800, about: "出てきてから8秒間、受けるダメージが30%少ない" },
   ], HOLD = 2, FUSE = 10, CARD_TOP = 3, CARD_POW = [0, 1, 1.3, 1.6];   // 同じ技カード FUSE まいで1つ上へ。CARD_POW＝Lvごとの効き目の倍率（ups＝Lv2・Lv3 の説明）
   const deckOf = (p, id) => p?.deck?.[id] || [p?.cards?.includes(id) ? 1 : 0, 0, 0], cardLv = (p, id) => deckOf(p, id).findLastIndex((n) => n > 0) + 1, cardWorth = (p, id) => deckOf(p, id).reduce((a, n, i) => a + n * FUSE ** i, 0);   // 持っている枚数（Lv1〜3）・いちばん上のLv・Lv1で数えた枚数
+  const CARD_MORE = 0.5, cardCost = (p, id, n = 1) => Math.round(CARDS[id].price * (cardWorth(p, id) ? n * CARD_MORE : 1 + (n - 1) * CARD_MORE));   // n枚買うねだん。同じ技は、2まい目から CARD_MORE 倍
   // 同じ種類の強化を3つつけると出るおまけ
   const SETS = { attack: "敵をたおすと、そこに色がどばっと広がる", hp: "敵の色の上でも、HPがへらない", heal: "もぐっている間、近くのなかまも回復する", sp: "出てくるとき、SPが30%たまっている", speed: "ジャンプが3割高くなる", rate: "うち続けると、連射がだんだん速くなる（最大20%）", tea: "もぐったときの、エネルギーのもどりが1.6倍", paint: "歩いた所も、少しずつ塗れる" }, TRIO = 3;
   // 武器の改造。武器ごとに、いちど道具を買えば、えらび直しは自由
   const MODS = [["改造なし", "もとのまま", {}], ["はやうち", "連射＋12%・ダメージ−10%", { rate: 1.12, attack: 0.9 }], ["ずっしり", "ダメージ＋12%・連射−10%", { attack: 1.12, rate: 0.9 }], ["ひろぬり", "塗り＋12%・ダメージ−8%", { paint: 1.12, attack: 0.92 }], ["しょうエネ", "エネルギー＋25%・連射−5%", { tea: 1.25, rate: 0.95 }]], MOD_PRICE = 600;
-  const Stage = { QUESTS, today, questsOf, CAST, FORMS, FORM_LV, TOP_LV, needFor, levelFor, CARDS, HOLD, FUSE, CARD_TOP, CARD_POW, deckOf, cardLv, cardWorth, SETS, TRIO, MODS, MOD_PRICE,
+  const Stage = { QUESTS, today, questsOf, CAST, FORMS, FORM_LV, TOP_LV, needFor, levelFor, CARDS, HOLD, FUSE, CARD_TOP, CARD_POW, deckOf, cardLv, cardWorth, CARD_MORE, cardCost, SETS, TRIO, MODS, MOD_PRICE,
     Big, EXTRAS, USES, itemOf, itemName, fits,
     FOLKS, mega, solo, PLOT, AREAS, coastOf: (off, n) => coastOf(Stage.current.coast, off, n), shore: (x, y) => shoreOf(Stage.current.coast, x, y), SUBS, LOB: { v: 500, g: 1125 }, lobOf: (k) => SUBS[k]?.ball || Stage.LOB,               // LOB＝サブを投げる速さと重力
     W, H, PAD, list, battle: list.filter((s) => !s.tower).length,   // battle＝対戦で使うステージの数（はじめの方にならんでいる）
@@ -3723,7 +3760,7 @@ const build = (kind) => {
     DRIP: 700,                                   // 軌道から落ちるしぶきの重力。塗られるのは、しぶきが床に着いたとき
     // 武器ごとの弾の速さ v と重力 g。hold はまっすぐ飛ぶ秒数、rise と ahead はふりおろす弾が出る高さと前へのずれ（far より遠くへは飛ばない）、high は山なり。null はずっとまっすぐ
     BALL: { tip: { v: 420, g: 600 } },            // tip＝ストローの先から落ちる弾
-    ARMS,
+    ARMS, LEGENDS, LEGEND,
     // 専用武器はチームでちがう（by の番号＝キャラの種類）
     sides, kindOf,
     arm: (id, team) => ARMS[id].by ? { ...ARMS[id], ...ARMS[id].by[kindOf(team)] } : ARMS[id],

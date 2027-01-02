@@ -41,7 +41,7 @@ module.exports = ({ turf, W, H, DT, Stage, slots, rand, clamp, ground, blocked, 
   // ---- 空
   const shipAt = (k = T.ship.k) => [T.ship.x0 + (T.ship.x1 - T.ship.x0) * k, T.ship.y0 + (T.ship.y1 - T.ship.y0) * k];
   // ---- おたのしみ（合図・呼びもどし・賞金首・ぬし・車）は surprise.js
-  let clock = 0; const fun = require("./surprise.js")({ lure: () => lure(), W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond, support, kill, human, paint, damage, EXTRAS, s, fx, who, dist, mates: matesOf, up: up_, clear, toss: (c, o) => toss(c, o), prize: (up) => prize(up), comeBack: (c) => comeBack(c), now: () => clock });
+  let clock = 0; const fun = require("./surprise.js")({ lure: () => lure(), W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond, support, kill, human, paint, damage, EXTRAS, s, fx, who, dist, mates: matesOf, up: up_, clear, toss: (c, o) => toss(c, o), prize: (up) => prize(up), legend: (...a) => legend(...a), comeBack: (c) => comeBack(c), now: () => clock });
   s.crowd = () => fun.crowd; s.strike = fun.strike; s.sit = fun.sit; s.seatNo = fun.seatNo; s.marks = () => fun.marks; s.notes = () => { const q = fun.notes; if (q?.length) fun.notes = []; return q || []; }; const bump = (c, k) => { if (c?.did) c.did[k] = (c.did[k] || 0) + 1; };   // お題と記録のために数える
  
   // ---- ジャンプマスター：組の1人が飛びおりる所を決めて、まだ船にいるなかまは、いっしょに飛ぶ
@@ -142,6 +142,10 @@ module.exports = ({ turf, W, H, DT, Stage, slots, rand, clamp, ground, blocked, 
       if (Stage.shore(x, y) < 300 || !clear(x, y, 50) || Stage.indoors(x, y)) continue; const z = ground(x, y); T.drops.push({ id: id++, x, y, z, to: z, open: 0, top: true, wait: TOPBOX.wait }); fx(["topbox", x, y, Math.round(z), TOPBOX.wait]); if (host) fx(["lured", host.team, 1]); return;
     }
   }
+  // 伝説の武器：chance の割合で、足もとに1つ出る。みんなに知らせる
+  function legend(at, chance, kit = 0) {
+    if (Math.random() >= chance) return; const w = Stage.LEGENDS[Math.random() * Stage.LEGENDS.length | 0]; toss(at, { w, kit: Stage.ARMS[w].nosub ? 0 : kit, at: [] }); fx(["legend", Math.round(at.x), Math.round(at.y), w, Math.round(at.z)]);
+  }
   // 敵をたおしたごほうび：HPとアーマーがもどり、たおした所に強いアイテムが落ちる
   function spoils(c, by) {
     toss(c, { w: 100 + (Math.random() * 10 | 0) * 4 + (Math.random() < SPOIL.best ? 3 : 2), n: 1 }); if (!(by.hp > 0) || by.dead > 0 || by.knock) return;
@@ -152,7 +156,7 @@ module.exports = ({ turf, W, H, DT, Stage, slots, rand, clamp, ground, blocked, 
       if (o.top && o.wait > 0) { if ((o.wait -= DT) <= 0) fx(["topready", o.x, o.y, Math.round(o.z)]); continue; }
       if (o.open) { o.open += DT; continue; } if (o.z > o.to) { o.z = Math.max(o.to, o.z - GIFT.high / GIFT.fall * DT); if (o.z === o.to) fx(["giftland", o.x, o.y, Math.round(o.z)]); continue; }
       const c = slots.find((q) => up_(q) && !q.sky && Math.abs(q.z - o.z) < 50 && dist(q, o) < 52); if (!c) continue;
-      o.open = DT; bump(c, "gift"); fx([o.top ? "topopen" : "giftopen", o.x, o.y, who(c), Math.round(o.z)]); const at = { x: o.x, y: o.y, z: o.z }, any = [Math.random() * 6 | 0, 6 + (Math.random() * 4 | 0)];
+      o.open = DT; bump(c, "gift"); fx([o.top ? "topopen" : "giftopen", o.x, o.y, who(c), Math.round(o.z)]); const at = { x: o.x, y: o.y, z: o.z }, any = [Math.random() * 6 | 0, 6 + (Math.random() * 4 | 0)]; legend(at, Stage.LEGEND.prize, loot(c)[1]);
       if (o.top) { const n = Math.random() * 6 | 0, [w, kit] = loot(c); for (const q of [{ w, kit, at: [] }, { w: 100 + n * 4 + 3, n: 1 }, { w: 100 + (n + 1 + (Math.random() * 5 | 0)) % 6 * 4 + 3, n: 1 }, { w: 100 + any[1] * 4 + 3, n: 1 }, { w: 143, n: 1, hp: EXTRAS[10].armor[3] }, { w: 151, n: 2 }]) toss(at, q); continue; }   // 武器・最強3つ・最強アーマー・医療キット2こ
       const [w, kit] = loot(c); for (const q of [{ w, kit, at: [] }, { w: 100 + any[Math.random() * 2 | 0] * 4 + 3, n: 1 }, { w: 100 + any[0] * 4 + 2, n: 1 }, { w: 100 + any[1] * 4 + 2, n: 1 }, { w: 142, n: 1, hp: EXTRAS[10].armor[2] }, { w: 151, n: 1 }]) toss(at, q);   // 武器・最強1つ・Lv3 2つ・Lv3アーマー・医療キット
     }
@@ -162,8 +166,8 @@ module.exports = ({ turf, W, H, DT, Stage, slots, rand, clamp, ground, blocked, 
   // ---- 落ちている物。w が 100 からは、武器ではないアイテム（100＋番号）。n＝こ数、at＝武器についている物、hp＝アーマーののこり
   // 画面には、変わった分だけを送る（news）。とちゅうから入った人には、全部を送る（all）
   const spotOf = (x, y) => Math.floor(y / 128) * 4096 + Math.floor(x / 128);   // 落ちている物を、128四方のますに分けておく（拾うとき、近くだけ見ればよい）
-  function put(x, y, z, o) { const q = { id: id++, x, y, z: support(x, y, z + 6), ...o }; T.items.push(q); T.fresh.set(q.id, q); const k = spotOf(x, y); T.spots.has(k) ? T.spots.get(k).push(q) : T.spots.set(k, [q]); }
-  function gone(o) { const i = T.items.indexOf(o); if (i < 0) return; T.items.splice(i, 1); const k = spotOf(o.x, o.y), l = T.spots.get(k); l.splice(l.indexOf(o), 1); if (!l.length) T.spots.delete(k); T.fresh.delete(o.id); T.gone.push(o.id); }
+  function put(x, y, z, o) { const q = { id: id++, x, y, z: support(x, y, z + 6), ...o }; T.items.push(q); if (o.w < 100 && Stage.ARMS[o.w].legend) (T.rare ||= []).push(q); T.fresh.set(q.id, q); const k = spotOf(x, y); T.spots.has(k) ? T.spots.get(k).push(q) : T.spots.set(k, [q]); }
+  function gone(o) { const i = T.items.indexOf(o); if (i < 0) return; T.items.splice(i, 1); if (T.rare?.includes(o)) T.rare.splice(T.rare.indexOf(o), 1); const k = spotOf(o.x, o.y), l = T.spots.get(k); l.splice(l.indexOf(o), 1); if (!l.length) T.spots.delete(k); T.fresh.delete(o.id); T.gone.push(o.id); }
   const row = (o) => [o.id, Math.round(o.x), Math.round(o.y), Math.round(o.z), o.w, o.w < 100 ? o.kit : o.n || 1];
   s.news = () => { if (!s.on || !(T.fresh.size || T.gone.length || T.opened.length)) return null; const m = { items: [...T.fresh.values()].map(row), gone: T.gone, open: T.opened }; T.fresh = new Map(); T.gone = []; T.opened = []; return m; };
   s.all = () => s.on ? { all: 1, items: T.items.map(row), gone: [], open: [...T.got] } : null;
@@ -296,7 +300,7 @@ module.exports = ({ turf, W, H, DT, Stage, slots, rand, clamp, ground, blocked, 
         if (Math.abs(b.z - c.z) > 45) continue; T.opened.push(b.no); T.got.add(b.no); c.hp = Math.max(c.hp, Math.min(top(c), c.hp + CURE)); bump(c, "box"); fx(["chest", Math.round(b.x), Math.round(b.y), who(c), Math.round(b.z)]);
         let [w, kit] = loot(c); for (let k = 0; k < 8 && c.bag.some((q) => q.w === w); k++) [w, kit] = loot(c);
         if (c.bag.length < BAG) gain(c, w, kit); else toss(c, { w, kit, at: [] });
-        const star = Stage.areaOf(b.x, b.y).star, up = (b.house && b.n ? 0.05 + b.n * 0.05 : 0) + Stage.UPS_[star]; for (let n = (b.house && b.n === b.house.floors ? 3 : Math.random() < 0.6 ? 2 : 1) + (star === 3 ? 1 : 0); n > 0; n--) toss(c, prize(up));   // 建物の上の階ほど、いい物が出やすい。屋上は3つ
+        legend(c, Stage.LEGEND.box, loot(c)[1]); const star = Stage.areaOf(b.x, b.y).star, up = (b.house && b.n ? 0.05 + b.n * 0.05 : 0) + Stage.UPS_[star]; for (let n = (b.house && b.n === b.house.floors ? 3 : Math.random() < 0.6 ? 2 : 1) + (star === 3 ? 1 : 0); n > 0; n--) toss(c, prize(up));   // 建物の上の階ほど、いい物が出やすい。屋上は3つ
       }
       for (const o of nearby(c)) { if (o.w < 100) { if (c.bag.length < BAG && !has(c, o.w, o.kit)) take(c, o); } else if (room(c, o)) { const left = stow(c, o); if (left <= 0) gone(o); else if (left !== o.n) { o.n = left; T.fresh.set(o.id, o); } } }
       if (c.using) working(c);
@@ -334,6 +338,7 @@ module.exports = ({ turf, W, H, DT, Stage, slots, rand, clamp, ground, blocked, 
       }
     }
     if (!safe(c)) { for (let k = 0; k < 20; k++) { const a = Math.atan2(c.y - to.y, c.x - to.x) + rand(-0.7, 0.7), r = to.r * rand(0.2, 0.8), x = to.x + Math.cos(a) * r, y = to.y + Math.sin(a) * r; if (clear(x, y)) return [x, y]; } }
+    const rare = c.hp > 45 && c.bag.length < BAG && T.rare?.find((o) => safe(o) && dist(c, o) < 3500 && ((who(c) + o.id) % 3 || dist(c, o) < 900)); if (rare) return [rare.x, rare.y];   // 伝説の武器が落ちていたら、3人に2人は取りに行く
     const big = c.hp > 45 && T.drops.find((o) => o.top && !o.open && safe(o) && dist(c, o) < 5000); if (big && ((who(c) + big.id) % 4 || dist(c, big) < 900)) { if (big.wait > 5 && dist(c, big) < 500) { const a = who(c) * 2.4; for (let k = 0; k < 6; k++) { const x = big.x + Math.cos(a + k) * 260, y = big.y + Math.sin(a + k) * 260; if (clear(x, y)) return [x, y]; } } return [big.x, big.y]; }   // 最強の宝箱：あくまで、まわりで待つ
     const box = T.drops.find((o) => !o.top && !o.open && safe(o) && dist(c, o) < 3200 && o.z - o.to < 1500 && (who(c) + o.id) % 2); if (box) return [box.x, box.y];   // 空からの箱をねらう人は、半分
     const m = pals.find((o) => human(o) && !o.sky) || pals.find((o) => who(o) < who(c) && !o.sky); if (m && dist(c, m) > 260 && Math.random() < 0.85) return [m.x + rand(-90, 90), m.y + rand(-90, 90)];   // なかまについて行く

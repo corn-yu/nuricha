@@ -391,7 +391,11 @@ const build = (kind) => {
     { kind: 3, price: 2500, name: "ポップコーンポン", about: "ポップコーンを3つぶ飛ばす。床ではねまわって、塗りながら進む", ball: fast(1.35, { v: 330, g: 620, high: false }), cost: 12, cool: 0.62, spread: 0.04, dmg: 32, paint: 23, size: 7, fan: [-0.22, 0, 0.22], bounce: true, range: 150 },
     { kind: 0, price: 3000, name: "すいせいペン", about: "ほうき星がまっすぐ飛んで、通った所に太い線をひく", ball: fast(1.5, { v: 700, g: 900, hold: 0.55 }), cost: 11, cool: 0.55, spread: 0.01, dmg: 48, paint: 27, trail: 22, size: 9, fan: [0], range: 240 },
     { kind: 0, price: 2500, name: "しゃぼんガン", about: "大きなあわが、ふわふわゆっくり飛ぶ。道をふさぐのが得意", ball: { v: 250, g: 70, hold: 0.45 }, cost: 6, cool: 0.3, spread: 0.06, dmg: 36, paint: 36, trail: 9, size: 12, fan: [0], range: 150 },
-  ];
+    // 伝説の武器（legend）：サバイバルの箱からだけ出る。nosub＝サブ武器を持てない / slash＝左クリックで切る / drop＝自分の上から落ちる / fly＝飛ぶ斬撃 / lunge＝ふみこむ長さ
+    { kind: 0, legend: true, name: "銃剣", about: "右クリックで弾、左クリックで切る。サブ武器は持てない", ball: fast(1.5, { v: 700, g: 900, hold: 0.45 }), cost: 3.5, cool: 0.13, spread: 0.03, dmg: 32, paint: 22, trail: 9, size: 7, fan: [0], range: 220, nosub: true, slash: { reach: 88, half: 0.75, dmg: 70, cost: 6, cool: 0.5 } },
+    { kind: 5, legend: true, name: "大餅", about: "右クリックで、自分のいる所に大きな餅を落とす。サブ武器は持てない", ball: null, drop: { blast: 130, power: 1.3, high: 300, v: 620 }, cost: 30, cool: 1.3, range: 95, nosub: true },
+    { kind: 5, legend: true, name: "刀", about: "右クリックで、ふみこんで切る。床を塗りながら斬撃が飛ぶ", ball: null, reach: 92, half: 0.9, dmg: 55, lunge: 48, fly: { ...fast(1.5, { v: 560, g: 900, hold: 0.45 }), spread: 0.01, dmg: 45, paint: 30, trail: 20, size: 14, skin: 93 }, cost: 10, cool: 0.55, range: 130 },
+  ], LEGENDS = ARMS.map((_, i) => i).filter((i) => ARMS[i].legend), LEGEND = { box: 0.02, prize: 0.6 };   // 伝説の武器が出る割合：ふつうの宝箱 / 特別な箱と大物のごほうび
   // サブ武器の表。0 はみんなが最初から持っている。cost＝エネルギー、life＝床に出ている秒、max＝1人が同時に置ける数、near＝効く広さ
   // サブ武器の表。hp＝敵にこわされるまでの強さ（ないものは、こわせない）
   const SUBS = [
@@ -490,11 +494,12 @@ const build = (kind) => {
     { name: "とびだし", ups: ["もぐった所から出て1秒間、ダメージが26%多い", "もぐった所から出て1秒間、ダメージが32%多い"], price: 1000, about: "もぐった所から出て1秒間、ダメージが20%多い" }, { name: "出だし好調", ups: ["出てきてから8秒間、受けるダメージが39%少ない", "出てきてから8秒間、受けるダメージが48%少ない"], price: 800, about: "出てきてから8秒間、受けるダメージが30%少ない" },
   ], HOLD = 2, FUSE = 10, CARD_TOP = 3, CARD_POW = [0, 1, 1.3, 1.6];   // 同じ技カード FUSE まいで1つ上へ。CARD_POW＝Lvごとの効き目の倍率（ups＝Lv2・Lv3 の説明）
   const deckOf = (p, id) => p?.deck?.[id] || [p?.cards?.includes(id) ? 1 : 0, 0, 0], cardLv = (p, id) => deckOf(p, id).findLastIndex((n) => n > 0) + 1, cardWorth = (p, id) => deckOf(p, id).reduce((a, n, i) => a + n * FUSE ** i, 0);   // 持っている枚数（Lv1〜3）・いちばん上のLv・Lv1で数えた枚数
+  const CARD_MORE = 0.5, cardCost = (p, id, n = 1) => Math.round(CARDS[id].price * (cardWorth(p, id) ? n * CARD_MORE : 1 + (n - 1) * CARD_MORE));   // n枚買うねだん。同じ技は、2まい目から CARD_MORE 倍
   // 同じ種類の強化を3つつけると出るおまけ
   const SETS = { attack: "敵をたおすと、そこに色がどばっと広がる", hp: "敵の色の上でも、HPがへらない", heal: "もぐっている間、近くのなかまも回復する", sp: "出てくるとき、SPが30%たまっている", speed: "ジャンプが3割高くなる", rate: "うち続けると、連射がだんだん速くなる（最大20%）", tea: "もぐったときの、エネルギーのもどりが1.6倍", paint: "歩いた所も、少しずつ塗れる" }, TRIO = 3;
   // 武器の改造。武器ごとに、いちど道具を買えば、えらび直しは自由
   const MODS = [["改造なし", "もとのまま", {}], ["はやうち", "連射＋12%・ダメージ−10%", { rate: 1.12, attack: 0.9 }], ["ずっしり", "ダメージ＋12%・連射−10%", { attack: 1.12, rate: 0.9 }], ["ひろぬり", "塗り＋12%・ダメージ−8%", { paint: 1.12, attack: 0.92 }], ["しょうエネ", "エネルギー＋25%・連射−5%", { tea: 1.25, rate: 0.95 }]], MOD_PRICE = 600;
-  const Stage = { QUESTS, today, questsOf, CAST, FORMS, FORM_LV, TOP_LV, needFor, levelFor, CARDS, HOLD, FUSE, CARD_TOP, CARD_POW, deckOf, cardLv, cardWorth, SETS, TRIO, MODS, MOD_PRICE,
+  const Stage = { QUESTS, today, questsOf, CAST, FORMS, FORM_LV, TOP_LV, needFor, levelFor, CARDS, HOLD, FUSE, CARD_TOP, CARD_POW, deckOf, cardLv, cardWorth, CARD_MORE, cardCost, SETS, TRIO, MODS, MOD_PRICE,
     Big, EXTRAS, USES, itemOf, itemName, fits,
     FOLKS, mega, solo, PLOT, AREAS, coastOf: (off, n) => coastOf(Stage.current.coast, off, n), shore: (x, y) => shoreOf(Stage.current.coast, x, y), SUBS, LOB: { v: 500, g: 1125 }, lobOf: (k) => SUBS[k]?.ball || Stage.LOB,               // LOB＝サブを投げる速さと重力
     W, H, PAD, list, battle: list.filter((s) => !s.tower).length,   // battle＝対戦で使うステージの数（はじめの方にならんでいる）
@@ -676,7 +681,7 @@ const build = (kind) => {
     DRIP: 700,                                   // 軌道から落ちるしぶきの重力。塗られるのは、しぶきが床に着いたとき
     // 武器ごとの弾の速さ v と重力 g。hold はまっすぐ飛ぶ秒数、rise と ahead はふりおろす弾が出る高さと前へのずれ（far より遠くへは飛ばない）、high は山なり。null はずっとまっすぐ
     BALL: { tip: { v: 420, g: 600 } },            // tip＝ストローの先から落ちる弾
-    ARMS,
+    ARMS, LEGENDS, LEGEND,
     // 専用武器はチームでちがう（by の番号＝キャラの種類）
     sides, kindOf,
     arm: (id, team) => ARMS[id].by ? { ...ARMS[id], ...ARMS[id].by[kindOf(team)] } : ARMS[id],

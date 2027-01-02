@@ -8,7 +8,7 @@ const PILOT = { rest: 40, far: 2600, time: 60, ram: 450, weak: 80 };   // CPUの
 const CALL = 14;                                                // CPUが、なかまに合図を出す間かくの秒
 const SEATS = [[20, 0], [-16, -20], [-16, 20]];                 // 大福カーの席（前へ, 横へ）。はじめが運転席
 
-module.exports = ({ lure, W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond, support, kill, human, paint, damage, EXTRAS, s, fx, who, dist, mates, up, clear, toss, prize, comeBack, now }) => {
+module.exports = ({ lure, W, H, DT, Stage, slots, rand, clamp, ground, blocked, inPond, support, kill, human, paint, damage, EXTRAS, s, fx, who, dist, mates, up, clear, toss, prize, legend, comeBack, now }) => {
   let T = null, id = 1, crownT = 0, callT = 0, told = new Map(); const bump = (c, k, n = 1) => { if (c.did) c.did[k] = (c.did[k] || 0) + n; };   // お題と記録のために数える
   const x = { cars: [], lord: null, marks: [], charms: [], top: -1, crowd: slots };
   const alive = (c) => c.dead <= 0, safeAt = (o, k = 0.95) => Math.hypot(o.x - T.to.x, o.y - T.to.y) < T.to.r * k;
@@ -87,7 +87,7 @@ module.exports = ({ lure, W, H, DT, Stage, slots, rand, clamp, ground, blocked, 
     if (o.thing === "car") wreck(o);
     else {
       o.dead = 1; x.lord = null; x.marks = []; const at = { x: o.x, y: o.y, z: o.z }, a = Math.random() * 6 | 0, b = 6 + (Math.random() * 4 | 0);   // ごほうび：最強3つと回復
-      for (const q of [{ w: 100 + a * 4 + 3, n: 1 }, { w: 100 + b * 4 + 3, n: 1 }, { w: 143, n: 1, hp: EXTRAS[10].armor[3] }, { w: 151, n: 1 }, { w: 151, n: 1 }]) toss(at, q); fx(["lorddown", Math.round(o.x), Math.round(o.y), by ? who(by) : -1]); crowd();
+      for (const q of [{ w: 100 + a * 4 + 3, n: 1 }, { w: 100 + b * 4 + 3, n: 1 }, { w: 143, n: 1, hp: EXTRAS[10].armor[3] }, { w: 151, n: 1 }, { w: 151, n: 1 }]) toss(at, q); legend(at, Stage.LEGEND.prize, Math.random() * Stage.SUBS.length | 0); fx(["lorddown", Math.round(o.x), Math.round(o.y), by ? who(by) : -1]); crowd();
     }
     return true;
   };
@@ -127,7 +127,7 @@ module.exports = ({ lure, W, H, DT, Stage, slots, rand, clamp, ground, blocked, 
   const teamUp = (c) => mates(c).some(alive), ringable = () => T.step <= BELL.until;
   x.down = (c, by) => {
     if (c.ride) getOff(c, false); c.order = null; if (x.top === who(c)) {
-      x.top = -1; crownT = CROWN.every; fx(["crowndown", who(c), by && !by.foe ? who(by) : -1]); toss(c, { w: 100 + (Math.random() * 10 | 0) * 4 + 3, n: 1 }); toss(c, { w: 151, n: 1 });   // ごほうび：最強1つと医療キット
+      x.top = -1; crownT = CROWN.every; fx(["crowndown", who(c), by && !by.foe ? who(by) : -1]); toss(c, { w: 100 + (Math.random() * 10 | 0) * 4 + 3, n: 1 }); toss(c, { w: 151, n: 1 }); legend(c, Stage.LEGEND.prize, c.kit);   // ごほうび：最強1つと医療キット。60%で伝説の武器
     }
     for (const q of x.charms) if (q.by === c) Object.assign(q, { by: null, x: c.x, y: c.y, z: c.z });
     x.charms = x.charms.filter((q) => q.who !== c); if (ringable() && teamUp(c)) { x.charms.push({ id: id++, who: c, x: c.x, y: c.y, z: c.z, by: null }); fx(["charm", who(c)]); }
