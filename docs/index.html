@@ -1153,23 +1153,34 @@ function starGeo(R, deep, inner = 0.56) {
   return new THREE.ExtrudeGeometry(s, { depth: deep, bevelEnabled: true, bevelThickness: deep * 0.45, bevelSize: R * 0.1, bevelSegments: 4, curveSegments: 5 }).translate(0, 0, -deep / 2).rotateY(Math.PI / 2);
 }
 const starBody = starGeo(15.5, 7), starEdge = starGeo(17, 9.4);
-function hoshiModel() {                      // ぷっくりした星。むらさきの線、きらきらの目、にっこり口
-  const g = new THREE.Group(), c = HUE[3], mid = new THREE.Group(); mid.position.y = 21; g.add(mid);
-  mid.add(new THREE.Mesh(starBody, lambert("#ffffff")), new THREE.Mesh(starEdge, new THREE.MeshBasicMaterial({ color: c, side: THREE.BackSide })));
-  for (const z of [-4.6, 4.6]) { ball(g, c, 1.5, 2.5, 1.9, 7.1, 23, z); ball(g, "#ffffff", 0.7, 0.9, 0.8, 8.3, 24, z + 0.5); ball(g, "#ffb3d1", 0.6, 1.2, 1.9, 7, 18.6, z * 1.75); ball(g, c, 3.6, 3.4, 3.4, 0, 3, z * 1.35); }
-  line(g, c, [[7.4, 19.6, -2.6], [7.8, 17.8, 0], [7.4, 19.6, 2.6]], 0.8);
+// ゆるいほし用の、とても角のまるい星
+function softStar(R, deep) {
+  const n = 80, s = new THREE.Shape(); for (let i = 0; i <= n; i++) { const a = Math.PI / 2 + i / n * Math.PI * 2, r = R * (0.83 + 0.17 * Math.cos((a - Math.PI / 2) * 5)); i ? s.lineTo(Math.cos(a) * r, Math.sin(a) * r) : s.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+  return new THREE.ExtrudeGeometry(s, { depth: deep * 0.3, bevelEnabled: true, bevelThickness: deep * 0.5, bevelSize: R * 0.16, bevelSegments: 8 }).translate(0, 0, -deep * 0.15).rotateY(Math.PI / 2);
+}
+const softBody = softStar(13.6, 11), softEdge = softStar(14.6, 12.8);
+function hoshiModel() {                      // ちいさくてゆるい、まるっこい黄色の星。下のとんがりで立つ
+  const g = new THREE.Group(), c = HUE[3], mid = new THREE.Group(); mid.position.y = 15; g.add(mid);   // 下の2つのとんがりが足になる
+  mid.add(new THREE.Mesh(softBody, lambert("#ffe25c")), new THREE.Mesh(softEdge, new THREE.MeshBasicMaterial({ color: c, side: THREE.BackSide })));
+  for (const z of [-4.2, 4.2]) ball(g, c, 1.3, 1.6, 1.6, 7.1, 17, z);   // もちたぴと同じ、まるい点の目と一文字の口
+  line(g, c, [[7.6, 12.8, -2.6], [7.7, 12.8, 2.6]], 0.8);
   return g;
 }
-function wooperModel() {                     // まるい頭に、左右3本ずつのふさふさ。はなれた目と、大きくわらう口、しっぽ
-  const g = new THREE.Group(), c = HUE[4];
-  body(g, c, 13.5, 12, 15, 18);
-  for (const s of [-1, 1]) for (const [y, z, up] of [[27, 11, 8], [20, 15.5, 2], [13, 14, -4]]) {   // ふさふさのえら
-    const tip = [-3, y + up, s * (z + 11)]; line(g, c, [[0, y, s * z], [-1.5, y + up * 0.7, s * (z + 6)], tip], 1.9);
-    for (const [k, o] of [[0.45, 3], [0.75, 3.4], [1, 2.6]]) ball(g, "#ff9cc2", o * 0.62, o, o * 0.9, -3 * k, y + up * k + 0.4, s * (z + 11 * k));
-  }
-  for (const z of [-8, 8]) { ball(g, "#3b2a4a", 1.5, 2, 1.7, 11.6, 20, z); ball(g, "#ffffff", 0.5, 0.7, 0.6, 13, 20.8, z + 0.5); ball(g, "#ffb3d1", 0.7, 1.3, 2, 11.9, 16.2, z * 1.12); ball(g, c, 4, 4, 4, 1, 4, z * 0.8); }
-  line(g, c, [[13.2, 17.4, -5], [14.2, 15.4, 0], [13.2, 17.4, 5]], 0.9);
-  ball(g, "#ffffff", 8, 4.6, 3, -14, 11, 0); ball(g, c, 9, 5.6, 3.6, -14.2, 11, 0, new THREE.MeshBasicMaterial({ color: c, side: THREE.BackSide }));
+// 角を少しだけまるくした箱。大きさは [前後, 高さ, 横]
+function blockGeo(x, y, z, r = 1.2) {
+  const a = z / 2 - r, b = y / 2 - r, s = new THREE.Shape(); s.moveTo(-a, -b); s.lineTo(a, -b); s.lineTo(a, b); s.lineTo(-a, b); s.closePath();
+  return new THREE.ExtrudeGeometry(s, { depth: x - r * 2, bevelEnabled: true, bevelThickness: r, bevelSize: r, bevelSegments: 3 }).translate(0, 0, -(x - r * 2) / 2).rotateY(Math.PI / 2);
+}
+function wooperModel() {                     // カクカクした横長の顔。左右と上に平たいひらひら、うしろに胴とひれのしっぽ
+  const g = new THREE.Group(), c = HUE[4], edge = new THREE.MeshBasicMaterial({ color: c, side: THREE.BackSide }), frill = lambert("#ff7fb0"), skin = lambert("#ffd3e2"); g.userData.frill = frill;
+  const box = (x, y, z, at, mat, rim = 0.9) => { const m = new THREE.Mesh(blockGeo(x, y, z, Math.min(1.2, x * 0.3, y * 0.3, z * 0.3)), mat); m.position.set(...at); if (rim) m.add(new THREE.Mesh(blockGeo(x + rim * 2, y + rim * 2, z + rim * 2, 0.6), edge)); m.userData.skin = mat === skin; g.add(m); return m; };
+  box(15, 15, 24, [2, 18, 0], skin); box(16, 11, 13, [-10, 12, 0], skin);
+  for (const [x, z] of [[2, 7], [2, -7], [-13, 5], [-13, -5]]) box(4.5, 7, 4.5, [x, 4, z], skin, 0.7);
+  box(13, 11, 1.6, [-22, 14, 0], frill, 0.7);                   // しっぽのひれ
+  const comb = (at, turn) => { const o = new THREE.Group(); [[-5, 6], [0, 8], [5, 6]].forEach(([p, long]) => { const m = new THREE.Mesh(blockGeo(1.8, 3.4, long, 0.5), frill); m.position.set(0, p, long / 2); m.add(new THREE.Mesh(blockGeo(3.2, 4.8, long + 1.4, 0.5), edge)); o.add(m); }); const root = new THREE.Mesh(blockGeo(1.8, 14, 3, 0.5), frill); root.position.z = 1; o.add(root); o.position.set(...at); o.rotation.set(...turn); g.add(o); };
+  comb([-1, 19, 12], [0, -0.25, 0]); comb([-1, 19, -12], [0, Math.PI + 0.25, 0]); comb([-1, 25, 0], [-Math.PI / 2, 0, 0]);
+  for (const z of [-8.6, 8.6]) { box(1, 3.4, 2.6, [9.5, 19.4, z], lambert("#33233f"), 0); box(0.6, 1.2, 1, [10.1, 20.3, z + 0.5], lambert("#ffffff"), 0); box(0.7, 1.8, 3, [9.5, 15.6, z], lambert("#ff9fc4"), 0); }
+  box(0.8, 1, 5.4, [9.6, 15.4, 0], lambert("#c9507f"), 0); for (const z of [-3, 3]) box(0.8, 1.6, 1, [9.6, 16, z], lambert("#c9507f"), 0);
   return g;
 }
 function mochiModel() {                      // まるくて横に広い。青い線、点の目、一文字の口
@@ -1193,14 +1204,15 @@ function cornModel() {                       // 粒の形の頭に紺の台と�
   for (const s of [-1, 1]) line(g, c, [[11, 22, s * 8], [12, 21, s * 3], [11.8, 19, s * 2], [11.5, 17, s * 3.5], [10.5, 17, s * 8]]);
   return g;
 }
-const MODEL = [null, mochiModel, cornModel, hoshiModel, wooperModel], GIRTH = [null, [15.5, 13, 15.5, 16], [12.5, 15.5, 14, 24], [7, 11, 11, 21], [14, 12.5, 15.5, 18]];   // GIRTH＝体の半径と高さ（よごれをつける所）
+const MODEL = [null, mochiModel, cornModel, hoshiModel, wooperModel], GIRTH = [null, [15.5, 13, 15.5, 16], [12.5, 15.5, 14, 24], [7, 11, 11, 15], [10.5, 8.5, 13, 18]];   // GIRTH＝体の半径と高さ（よごれをつける所）
 // 売り物のキャラ：もとの形に、肌の色とかざりを足す。ふちの線はチームの色のまま
 const plain3 = (c, side = THREE.BackSide) => new THREE.MeshBasicMaterial({ color: c, side });
 const ring3 = (g, color, r, w, at, rot, arc = Math.PI * 2) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, w, 8, 28, arc), lambert(color)); m.position.set(...at); m.rotation.set(...rot); g.add(m); return m; };
 const cone3 = (g, color, r, len, at, rot) => { const m = new THREE.Mesh(new THREE.ConeGeometry(r, len, 10), lambert(color)); m.position.set(...at); m.rotation.set(...rot); g.add(m); return m; };
 const leaf3 = (g, color, s, at, rot) => { const o = new THREE.Group(); ball(o, color, ...s, 0, 0, 0); ball(o, tint(color, "#1d2340", 0.45), s[0] + 0.7, s[1] + 0.7, s[2] + 0.7, 0, 0, 0, plain3(tint(color, "#1d2340", 0.45))); o.position.set(...at); o.rotation.set(...rot); g.add(o); return o; };
 const moon3 = (g, color, k, at, lean) => { const s = new THREE.Shape(); s.absarc(0, 0, 7, 0.9, 5.383, false); s.absarc(3.6, 0, 5.53, -1.435, 1.435, true); const m = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 1.6, bevelEnabled: true, bevelThickness: 0.9, bevelSize: 0.7, bevelSegments: 3, curveSegments: 16 }).translate(0, 0, -0.8).rotateY(Math.PI / 2).rotateX(-lean), lambert(color)); m.scale.setScalar(k); m.position.set(...at); g.add(m); };
-const SKIN = { 4: "#a8d47c", 5: "#e6bd78", 6: "#ffc2d8", 7: "#fff2bd", 8: "#c87a2c", 9: "#fff0c2", 10: "#cfe4ff", 11: "#ffeca6", 12: "#ffb13d", 13: "#6b6390", 14: "#ffd24d", 15: "#bdeec6" };
+const SKIN = { 4: "#a8d47c", 5: "#e6bd78", 6: "#ffc2d8", 7: "#fff2bd", 8: "#c87a2c", 9: "#fff0c2", 10: "#cfe4ff", 11: "#dcd2ff", 12: "#ff9a3d", 13: "#6b6390", 14: "#ffd24d", 15: "#bdeec6" };
+const FRILL = { 13: "#9a86ff", 14: "#ff8f1f", 15: "#35a35c" };   // ウーパーのひらひらとしっぽの色
 const DRESS = {
   4(g) { for (const [a, s] of [[0.5, 1], [-0.6, 0.9], [2.6, 0.75]]) leaf3(g, "#5fa04a", [8 * s, 1.5, 4.6 * s], [Math.cos(a) * 6, 29.5, Math.sin(a) * 6], [0, -a, -0.3]); ball(g, "#3f7a35", 1.6, 2.4, 1.6, 0, 31, 0); for (const [x, y, z] of [[9, 24, -7], [10, 11, 9], [-8, 22, 9], [-11, 14, -7]]) ball(g, "#5e9a45", 1, 0.9, 1, x, y, z); },
   5(g) { for (let i = 0; i < 26; i++) { const a = i * 2.4, u = Math.sin(i * 1.7) * 1.1, r = Math.cos(u); if (Math.cos(a) * r < 0.72 || u > 0.55) ball(g, i % 2 ? "#b98238" : "#f6dca4", 1.1, 1.1, 1.1, Math.cos(a) * r * 15.2, 16 + Math.sin(u) * 12.6, Math.sin(a) * r * 15.2); }
@@ -1212,14 +1224,17 @@ const DRESS = {
   10(g) { [["#ffd84d", 27, 0], ["#7fd0ff", 21, 5], ["#ff9fd0", 21, -5]].forEach(([c, y, z]) => { line(g, c, [[-5, y, z], [-15, y + 2.5, z * 1.2], [-25, y + 8, z * 1.5]], 1.8); ball(g, c, 2.5, 2.5, 2.5, -25, y + 8, z * 1.5); }); },
   11(g) { moon3(g, "#fff3b0", 1.15, [0, 43, 0], 0.4); leaf3(g, "#6c7bd9", [6.8, 2.6, 7.4], [0, 34, 0], [0, 0, 0]); ball(g, "#ffe27a", 1.6, 1.6, 1.6, 0, 37.4, 0); },
   12(g) { for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, r = i % 2 ? 19.5 : 18; cone3(g, i % 2 ? "#ff7a2e" : "#ffd24d", 2.9, i % 2 ? 9 : 6.5, [-2.5, 21 + Math.sin(a) * r, Math.cos(a) * r], [Math.PI / 2 - a, 0, 0]); } },
-  13(g) { for (const z of [-8, 8]) { ball(g, "#fff6c9", 1.3, 3.2, 2.9, 11, 20, z); } for (const [x, y, z] of [[3, 29.4, 4], [-4, 28.6, -6], [-9, 24, 7], [-11, 19, -6], [2, 28.9, -9]]) ball(g, "#ffe27a", 1, 1, 1, x, y, z); moon3(g, "#ffe27a", 0.8, [2, 34.5, 0], 0.4); },
-  14(g) { const m = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.6, 1.6, 24), lambert("#ffb300")); m.rotation.z = Math.PI / 2; m.position.set(13, 9, 0); g.add(m); const n = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 2, 24), lambert("#fff0a8")); n.rotation.z = Math.PI / 2; n.position.set(13.2, 9, 0); g.add(n); ring3(g, "#e8553d", 12.6, 1, [0, 11.5, 0], [Math.PI / 2, 0, 0]); for (const [x, y, z] of [[4, 31, 5], [-5, 30, -6], [6, 28, -8]]) { const s = new THREE.Mesh(starBody, lambert("#ffffff")); s.scale.setScalar(0.17); s.position.set(x, y, z); g.add(s); } },
-  15(g) { const c = "#6fd08c"; leaf3(g, c, [11.5, 4.6, 12.8], [-0.5, 27, 0], [0, 0, 0]); for (const [x, y, z, r] of [[10, 23.5, 3, 2.5], [9.6, 24, -11, 2.3], [5, 22.5, 12.5, 2.5], [-9, 23, 8, 2.7], [-11, 21, -5, 2.6]]) { ball(g, c, r, r * 2, r, x, y, z); ball(g, c, r * 1.15, r * 1.15, r * 1.15, x, y - r * 1.7, z); } for (const [x, y, z, r] of [[3, 32.5, 3, 2.6], [-3, 33, -3, 1.8]]) ball(g, "#d5ffdf", r, r, r, x, y, z); },
+  13(g) { const gold = lambert("#ffe27a"), put = (x, y, z, at, mat = gold) => { const m = new THREE.Mesh(blockGeo(x, y, z, 0.3), mat); m.position.set(...at); g.add(m); }; for (const z of [-8.6, 8.6]) put(0.8, 5, 4.4, [9.3, 19.4, z]);
+    for (const at of [[3, 25.6, 8], [-2, 25.6, -8], [6, 25.6, -4]]) put(1.8, 0.6, 1.8, at); for (const at of [[-9, 17.7, 3], [-14, 17.7, -3]]) put(1.8, 0.6, 1.8, at); for (const s of [-1, 1]) for (const [x, y] of [[4, 21], [0, 14]]) put(1.8, 1.8, 0.6, [x, y, s * 12.1]); moon3(g, "#ffe27a", 0.8, [4, 31, 0], 0.4); },
+  14(g) { const put = (x, y, z, at, color) => { const m = new THREE.Mesh(blockGeo(x, y, z, 0.5), lambert(color)); m.position.set(...at); g.add(m); }; put(15.8, 2.4, 24.8, [2, 12, 0], "#e8553d"); put(1.6, 6.4, 6.4, [10.6, 9.6, 0], "#ffb300"); put(2, 3.4, 3.4, [10.8, 9.6, 0], "#fff0a8");
+    for (const [x, y, z] of [[7, 27.4, 7], [-4, 27.4, -8], [6, 27.4, -7]]) { const s = new THREE.Mesh(starBody, lambert("#ffffff")); s.scale.setScalar(0.17); s.position.set(x, y, z); g.add(s); } },
+  15(g) { const goo = lambert("#6fd08c"), put = (x, y, z, at, mat = goo) => { const m = new THREE.Mesh(blockGeo(x, y, z, 0.5), mat); m.position.set(...at); g.add(m); }; put(16.4, 3, 25.4, [2, 25, 0]); for (const [z, long] of [[-10.5, 5], [-3, 3], [4, 4.4], [11, 6]]) put(1.2, long, 3.2, [9.8, 24 - long / 2, z]);
+    for (const s of [-1, 1]) for (const [x, long] of [[-2, 7], [5, 4]]) put(3.2, long, 1.2, [x, 24 - long / 2, s * 12.4]); for (const [z, long] of [[-7, 6], [1, 4], [8, 8]]) put(1.2, long, 3.2, [-5.8, 24 - long / 2, z]); put(3.4, 3.4, 3.4, [5, 28.4, 7], lambert("#d5ffdf")); put(2.4, 2.4, 2.4, [-2, 28, -7], lambert("#d5ffdf")); },
 };
 function castModel(id) {
   const g = MODEL[Stage.CAST[id].kind](), skin = SKIN[id]; if (!skin) return g;
-  const main = Stage.CAST[id].kind === 3 ? g.children[0].children[0] : g.children[0]; main.material = lambert(skin);
-  DRESS[id](g); return g;
+  const main = Stage.CAST[id].kind === 3 ? g.children[0].children[0] : g.children[0]; main.material = lambert(skin); for (const m of g.children) if (m.userData.skin) m.material = main.material; if (FRILL[id]) g.userData.frill.color.set(FRILL[id]);
+  if (Stage.CAST[id].kind === 3) { const on = new THREE.Group(); on.position.y = -5; DRESS[id](on); g.add(on); } else DRESS[id](g); return g;   // ほしは背がひくい
 }
 const castNow = (kind) => { const id = bag?.face?.[kind]; return Stage.CAST[id]?.kind === kind && (!Stage.CAST[id].price || bag.cast?.includes(id)) ? id : kind - 1; };
 const castPic = (id) => Object.assign(make("img", ""), { className: "pic", alt: "", draggable: false, src: icon("c" + id, () => { const o = new THREE.Group(); o.add(castModel(id)); o.rotation.y = -0.85; return [o]; }) });
@@ -2185,8 +2200,8 @@ function mark(kind) {
 // 自分の決め台詞と、自分をたおした敵の決め台詞のときだけ、キャラが横から飛びこんでくる
 // 顔の絵。もちたぴとこーんは、結果画面の絵をとっておいて使う
 const FACES = [null, ...[...document.querySelectorAll("#beam svg")].map((e) => e.cloneNode(true)), ...[
-  `<svg viewBox="0 0 140 132"><g stroke="#a05cff" stroke-width="6" fill="#fff" stroke-linejoin="round"><path d="M46 104C44 118 50 124 57 124C65 124 69 118 68 108"/><path d="M72 108C71 118 75 124 83 124C90 124 96 118 94 104"/><path d="M63 13Q70 2 77 13L90 37Q92 40 96 41L124 45Q136 48 127 57L107 77Q104 80 105 84L109 109Q110 121 99 115L74 103Q70 101 66 103L41 115Q30 121 31 109L35 84Q36 80 33 77L13 57Q4 48 16 45L44 41Q48 40 50 37Z"/></g><g fill="#a05cff"><ellipse cx="56" cy="60" rx="5" ry="8"/><ellipse cx="84" cy="60" rx="5" ry="8"/></g><g fill="#fff"><circle cx="58" cy="57" r="2.4"/><circle cx="86" cy="57" r="2.4"/></g><g fill="#ffb3d1"><ellipse cx="44" cy="73" rx="6" ry="4"/><ellipse cx="96" cy="73" rx="6" ry="4"/></g><path d="M62 74Q70 84 78 74" stroke="#a05cff" stroke-width="5" fill="none" stroke-linecap="round"/></svg>`,
-  `<svg viewBox="0 0 172 122"><g stroke="#ff6fa8" stroke-width="7" fill="none" stroke-linecap="round"><path d="M42 38Q28 30 20 14M34 58Q18 58 8 48M38 76Q22 84 12 82"/><path d="M130 38Q144 30 152 14M138 58Q154 58 164 48M134 76Q150 84 160 82"/></g><g fill="#ff9cc2"><circle cx="20" cy="15" r="8"/><circle cx="31" cy="29" r="7"/><circle cx="9" cy="49" r="8"/><circle cx="24" cy="57" r="7"/><circle cx="13" cy="82" r="8"/><circle cx="27" cy="80" r="6"/><circle cx="152" cy="15" r="8"/><circle cx="141" cy="29" r="7"/><circle cx="163" cy="49" r="8"/><circle cx="148" cy="57" r="7"/><circle cx="159" cy="82" r="8"/><circle cx="145" cy="80" r="6"/></g><g stroke="#ff6fa8" stroke-width="6" fill="#fff"><path d="M54 88C52 106 58 114 68 114C78 114 82 106 82 96"/><path d="M90 96C90 106 94 114 104 114C114 114 120 106 118 88"/><path d="M86 18C120 18 140 34 140 60C140 86 118 98 86 98C54 98 32 86 32 60C32 34 52 18 86 18Z"/></g><g fill="#3b2a4a"><ellipse cx="58" cy="54" rx="5" ry="7"/><ellipse cx="114" cy="54" rx="5" ry="7"/></g><g fill="#fff"><circle cx="60" cy="51" r="2"/><circle cx="116" cy="51" r="2"/></g><g fill="#ffb3d1"><ellipse cx="48" cy="68" rx="7" ry="4.5"/><ellipse cx="124" cy="68" rx="7" ry="4.5"/></g><path d="M66 64Q86 82 106 64" stroke="#ff6fa8" stroke-width="5" fill="none" stroke-linecap="round"/></svg>`].map((t) => { const e = document.createElement("div"); e.innerHTML = t; return e.firstChild; })];
+  `<svg viewBox="8 -4 124 117"><g stroke="#a05cff" stroke-width="6" fill="#ffe25c" stroke-linejoin="round"><path d="M70.0 5.0L74.3 5.8L78.2 8.1L81.6 11.6L84.3 15.7L86.4 19.9L88.1 23.7L89.9 26.7L92.0 28.8L94.7 30.1L98.3 30.8L102.6 31.2L107.4 31.8L112.3 33.0L116.7 35.1L120.2 38.0L122.3 41.6L122.8 45.8L121.8 50.1L119.4 54.3L116.2 58.0L112.7 61.2L109.5 64.0L107.0 66.6L105.6 69.1L105.2 72.0L105.6 75.5L106.5 79.6L107.4 84.2L107.7 89.0L107.1 93.7L105.3 97.8L102.3 100.9L98.4 102.6L93.8 103.0L89.0 102.1L84.3 100.3L80.0 98.1L76.3 96.0L73.0 94.6L70.0 94.0L67.0 94.6L63.7 96.0L60.0 98.1L55.7 100.3L51.0 102.1L46.2 103.0L41.6 102.6L37.7 100.9L34.7 97.8L32.9 93.7L32.3 89.0L32.6 84.2L33.5 79.6L34.4 75.5L34.8 72.0L34.4 69.1L33.0 66.6L30.5 64.0L27.3 61.2L23.8 58.0L20.6 54.3L18.2 50.1L17.2 45.8L17.7 41.6L19.8 38.0L23.3 35.1L27.7 33.0L32.6 31.8L37.4 31.2L41.7 30.8L45.3 30.1L48.0 28.8L50.1 26.7L51.9 23.7L53.6 19.9L55.7 15.7L58.4 11.6L61.8 8.1L65.7 5.8L70.0 5.0Z"/></g><g fill="#a05cff"><circle cx="54" cy="54" r="6"/><circle cx="86" cy="54" r="6"/></g><path d="M60 72H80" stroke="#a05cff" stroke-width="5" stroke-linecap="round"/></svg>`,
+  `<svg viewBox="0 0 172 122"><g stroke="#ff6fa8" stroke-width="5" stroke-linejoin="round"><g fill="#ff8fba"><rect x="12" y="42" width="26" height="11"/><rect x="5" y="56" width="33" height="11"/><rect x="12" y="70" width="26" height="11"/><rect x="134" y="42" width="26" height="11"/><rect x="134" y="56" width="33" height="11"/><rect x="134" y="70" width="26" height="11"/><rect x="66" y="10" width="12" height="22"/><rect x="80" y="4" width="12" height="28"/><rect x="94" y="10" width="12" height="22"/></g><g fill="#ffd3e2"><rect x="48" y="86" width="18" height="30" rx="2"/><rect x="106" y="86" width="18" height="30" rx="2"/><rect x="36" y="30" width="100" height="64" rx="5"/></g></g><g fill="#33233f"><rect x="48" y="50" width="11" height="15"/><rect x="113" y="50" width="11" height="15"/></g><g fill="#fff"><rect x="54" y="52" width="4" height="5"/><rect x="119" y="52" width="4" height="5"/></g><g fill="#ff9fc4"><rect x="46" y="70" width="14" height="8"/><rect x="112" y="70" width="14" height="8"/></g><path d="M74 69V75H98V69" stroke="#c9507f" stroke-width="5" fill="none"/></svg>`].map((t) => { const e = document.createElement("div"); e.innerHTML = t; return e.firstChild; })];
 const face_ = (kind) => FACES[kind].cloneNode(true);
 // この試合の2チームを入れかえる：色・名前・顔・床の色。変わったら true
 function setSides(list) {
