@@ -448,6 +448,9 @@ const build = (kind) => {
   ];
   const itemOf = (id) => id >= 50 ? USES[id - 50] : EXTRAS[id >> 2], itemName = (id) => id >= 50 ? USES[id - 50].name : EXTRAS[id >> 2].name + (id % 4 === 3 ? " 最強" : " Lv" + (id % 4 + 1));
   const fits = (id, weapon, team) => id < 24 && EXTRAS[id >> 2].fit(Stage.arm(weapon, team));
+  // サバイバルの「なわばり」：島の中の、自分（の組）の色の割合が多いほど Lv が上がって、どこにいても回復が早くなる
+  // need＝いちばん小さい島（10人）で、そのLvになる割合（％）。広い島ほど・組の人数が少ないほど、少なくてよい。regen・refill・spfill＝HP・エネルギー・SPのもどり（ITEMS の lv と同じ目もり）
+  const TURF = { base: 1.55e9, size: [1, 0.45, 0.75, 1], need: [0, 0.1, 0.3, 0.6, 1, 1.5], regen: [0, 0.08, 0.15, 0.22, 0.3, 0.4], refill: [0, 0.1, 0.2, 0.35, 0.5, 0.7], spfill: [0, 0.1, 0.2, 0.35, 0.5, 0.7] };
   const ROUND = ["leg", "tank", "tree", "pine", "corn", "silo", "windmill", "dome", "rocket", "stack", "lantern"];   // 見た目が丸い物
   const SLICK = ["wall", "leg", "tank", "tree", "pine", "corn", "silo", "windmill", "clock", "crane", "pylon", "torii", "yagura", "dome", "rocket", "rock", "brick", "turret", "stack", "gatepost", "lantern"];
   class Big { constructor(cols, rows, none = 0) { Object.assign(this, { cols, none, wide: Math.ceil(cols / 64), tiles: [] }); } tile(k) { return ((k / this.cols | 0) >> 6) * this.wide + (k % this.cols >> 6); } get(k) { const t = this.tiles[this.tile(k)]; return t ? t[((k / this.cols | 0) & 63) << 6 | k % this.cols & 63] : this.none; } set(k, v) { (this.tiles[this.tile(k)] ||= new Uint8Array(4096).fill(this.none))[((k / this.cols | 0) & 63) << 6 | k % this.cols & 63] = v; } clear() { this.tiles = []; } }   // 広い島の升目。64×64 ずつに分けて、使った所だけ覚える
@@ -532,6 +535,13 @@ const build = (kind) => {
       }
       if (!solo) for (const { c } of Stage.current.plats) if (c && z < c[3]) { const q = Math.hypot(x - c[0], y - c[1]) || 1, d = Math.abs(q - c[2]); if (d < far) { far = d; best = [c[0] + (x - c[0]) / q * (c[2] + 1), c[1] + (y - c[1]) / q * (c[2] + 1), z]; } }
       return best;
+    },
+    TURF,
+    landSize() { const st = Stage.current; if (st.landSize) return st.landSize; let n = 0; const d = 600; for (let y = d / 2; y < H; y += d) for (let x = d / 2; x < W; x += d) if (!Stage.outside(x, y)) n++; return st.landSize = n * d * d; },   // 島の陸の広さ
+    // 塗った広さ area（升の数ではなく、本当の広さ）と組の人数から、[割合％, Lv, つぎのLvまで 0〜1]
+    turf(area, size) {
+      const land = Stage.landSize(), part = area / land * 100, k = Math.min(1, TURF.base / land) * TURF.size[Math.max(1, Math.min(3, size || 1))]; let lv = 0; while (lv < 5 && part >= TURF.need[lv + 1] * k) lv++;
+      return [part, lv, lv > 4 ? 1 : (part - TURF.need[lv] * k) / ((TURF.need[lv + 1] - TURF.need[lv]) * k)];
     },
     roofAt: (x, y) => { let top = null; for (const w of wallsAt(x, y, 0)) if (inRect(w, x, y)) top = Math.max(top ?? -1, Stage.wallTop(w)); return top; },   // (x, y) にある建物の、上の高さ
     edgeTop: (f, u) => f.edge ? f.edge[0] + (f.edge[1] - f.edge[0]) * Math.max(0, Math.min(1, u / f.long)) : f.top,   // 面の、その場所の上の高さ

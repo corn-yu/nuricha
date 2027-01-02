@@ -105,7 +105,7 @@ function respawn(c) {
 
 // 1升目塗った分の SP をためる。c.fill は今ためてよい残りで、時間がたつとふえる
 function charge(c) {
-  const add = awake(c, "gauge") * c.b.sp * (SOLO ? c.b.spfill || 0 : 1) * EACH, give = tower.on ? add : Math.min(c.fill, add * SP_PACE[kindOf(c.team)]);
+  const add = awake(c, "gauge") * c.b.sp * (SOLO ? (c.b.spfill || 0) + turfOf(c, "spfill") : 1) * EACH, give = tower.on ? add : Math.min(c.fill, add * SP_PACE[kindOf(c.team)]);
   c.fill -= give; c.gauge = Math.min(SP_NEED, c.gauge + give);
 }
 // サバイバルの島は広いので、塗れる升かどうかは、表にしないで、塗るときに調べる（メモリをへらすため）
@@ -118,6 +118,10 @@ function spillOver(x, y, r, team) {
     paintWall(x - f.nx * (d - 1), y - f.ny * (d - 1), Stage.edgeTop(f, u) - 3, Math.min(20, r * 0.35), team);
   }
 }
+// なわばり：チームごとの塗った升の数と、そのLv（1秒に1回だけ数えなおす）
+let inked = [], turfLv = [], turfNow = [];
+function turfing() { for (const c of slots) if (c.dead <= 0 && inked[c.team] >= 0) { turfNow[c.team] = Stage.turf(inked[c.team] * CELL * CELL, solo.duo); turfLv[c.team] = turfNow[c.team][1]; } }
+const turfOf = (c, key) => SOLO ? Stage.TURF[key][turfLv[c.team] || 0] : 0;
 // by を渡すと、新しく自分の色にした分だけ SP がたまる
 function paint(x, y, r, team, by, thin) {                       // thin＝軌道のしぶき。まわりのとびちりは付けない（通信をへらす）
   if (by) r *= by.b.paint * tower.wide(by);
@@ -136,7 +140,7 @@ function paint(x, y, r, team, by, thin) {                       // thin＝軌道
         const k = cy * COLS + cx;
         if ((part && !part.has(cx * CELL + HALF_, cy * CELL + HALF_)) || !(SOLO ? canInk(k) : open[k])) continue;
         if (by && (SOLO ? owner.get(k) : owner[k]) !== team) { by.did.paint += EACH; charge(by); }
-        if (SOLO) owner.set(k, team); else owner[k] = team; stained = true;
+        if (SOLO) { const was = owner.get(k); if (was !== team) { owner.set(k, team); inked[team] = (inked[team] || 0) + 1; if (was) inked[was]--; } } else owner[k] = team; stained = true;
       }
   }
 }
@@ -231,7 +235,7 @@ function prepare(n, more) {
     field[k] = open[k] && (!inWall(x, y) || homeTop(x, y)) ? 1 : 0;
   }
   makeRoutes();
-  blots.clear(); vops = []; stained = false; SOLO ? owner.clear() : owner.fill(0); wallInk.clear(); wallOwner = new Uint8Array(SOLO ? 0 : Stage.faces().cells); wops = []; for (const c of slots) c.climb = c.wall = null; drips = []; shots = []; ops = []; fx = []; turrets = []; falls = []; gear = []; event = null;
+  blots.clear(); vops = []; stained = false; SOLO ? owner.clear() : owner.fill(0); inked = []; turfLv = []; turfNow = []; wallInk.clear(); wallOwner = new Uint8Array(SOLO ? 0 : Stage.faces().cells); wops = []; for (const c of slots) c.climb = c.wall = null; drips = []; shots = []; ops = []; fx = []; turrets = []; falls = []; gear = []; event = null;
   broadcast({ type: "reset", stage: n, mega: SOLO || MEGA, duo: SOLO ? solo.duo : 0, sides: Stage.sides, ...more });
 }
 
@@ -1283,7 +1287,7 @@ function update() {
     // 出てきてから、こうげきするか台をおりるまでは守られている。おりたあとも少しの間だけ
     if (c.fresh) { const p = c.player && clients.get(c.player); if (!c.air && c.safe > 0 && Stage.atHome(c.team, c.x, c.y) && !(p && (p.input.shoot || p.input.sub || p.input.sp))) c.safe = BACK.safe; else c.fresh = false; }
     if (!c.fresh) c.back = Math.max(0, c.back - DT);
-    c.fill = Math.min(SP_NEED * 0.2, Math.max(0, c.fill) + SP_NEED / SP_WAIT * c.b.sp * (SOLO ? c.b.spfill || 0 : 1) * DT);
+    c.fill = Math.min(SP_NEED * 0.2, Math.max(0, c.fill) + SP_NEED / SP_WAIT * c.b.sp * (SOLO ? (c.b.spfill || 0) + turfOf(c, "spfill") : 1) * DT);
     c.zoom -= DT; c.bubble -= DT; c.start -= DT; c.popped -= DT; if (c.sets.rate) { const on = c.player ? !!clients.get(c.player)?.input.shoot : false; c.heat = clamp((c.heat || 0) + (on && !c.dive ? DT / 2.5 : -DT), 0, 1); }
     c.cool -= DT * awake(c, "rate") * c.b.rate * (1 + 0.2 * (c.heat || 0)); c.throwAt -= DT; c.safe -= DT; c.parry -= DT; c.ran -= DT; c.lit -= DT; c.soft -= DT;
     const p = state === "play" && c.player && clients.get(c.player);
@@ -1302,11 +1306,11 @@ function update() {
     const f = under(c), soak = c.dive && f === c.team; if (soak) c.soaked = tick; else if (tick - (c.soaked || -99) === 1) c.popped = 1;
     if (c.sets.paint && c.onFloor && !c.dive && gone > 1 && tick % 4 === 0) paint(c.x, c.y, 17, c.team, c, true);
     if (soak && c.sets.heal) for (const o of slots) if (o !== c && o.team === c.team && o.dead <= 0 && !o.knock && Math.hypot(o.x - c.x, o.y - c.y) < 150) o.hp = Math.max(o.hp, Math.min(fullHp(o), o.hp + 14 * DT));
-    c.tea = eventIs("rain") ? 100 : Math.min(100, c.tea + DT * (soak ? 55 * (c.sets.tea ? 1.6 : 1) : 6 * (SOLO ? c.b.refill || 0.35 : 1)));
+    c.tea = eventIs("rain") ? 100 : Math.min(100, c.tea + DT * (soak ? 55 * (c.sets.tea ? 1.6 : 1) : 6 * (SOLO ? (c.b.refill || 0.35) + turfOf(c, "refill") : 1)));
     if (c.out) {} else if (f && f !== c.team && c.safe <= 0 && c.roll <= 0) c.hp = c.sets.hp ? c.hp : Math.max(Math.min(c.hp, 25), c.hp - DT * 12);
-    else c.hp = Math.min(fullHp(c), c.hp + DT * (soak || eventIs("rain") ? 50 : 15) * c.b.heal * (SOLO ? (c.b.regen || 0) + (kindOf(c.team) === 4 ? SELF : 0) : 1) * (c.back > 0 ? BACK.heal : 1));
+    else c.hp = Math.min(fullHp(c), c.hp + DT * (soak || eventIs("rain") ? 50 : 15) * c.b.heal * (SOLO ? (c.b.regen || 0) + turfOf(c, "regen") + (kindOf(c.team) === 4 ? SELF : 0) : 1) * (c.back > 0 ? BACK.heal : 1));
   }
-  updateTurrets(); surfing(); updateGear(); dripping();
+  if (SOLO && tick % 30 === 0) turfing(); updateTurrets(); surfing(); updateGear(); dripping();
   falls = falls.filter((m) => {
     m.t -= DT;
     if (m.t > 0) return true;
@@ -1410,6 +1414,8 @@ function boomerang(s) {                                        // せんべい�
   return true;
 }
 
+// 人のいる組だけの、なわばり。[組, 割合％, Lv, つぎのLvまで]
+const turfView = () => [...new Set(slots.filter((c) => c.player).map((c) => c.team))].filter((t) => turfNow[t]).map((t) => [t, +turfNow[t][0].toFixed(3), turfNow[t][1], +turfNow[t][2].toFixed(2)]);
 function snapshot() {
   return {
     type: "s", n: tick, state, time, result, intro: +Math.max(0, intro).toFixed(2), best: state === "result" && result ? best : null, ...(state === "result" && result && stars ? { stars } : {}),
@@ -1425,7 +1431,7 @@ function snapshot() {
     shots: shots.map((s) => [s.id, Math.round(s.x), Math.round(s.y), Math.round(s.z), s.size, s.team, ...(s.back !== undefined ? [1] : s.trail ? [] : s.sub !== undefined ? [0, 1, s.sub] : [0, 1])]).concat(tower.on ? tower.orbs() : []),
     turrets: turrets.map((t) => [Math.round(t.x), Math.round(t.y), +t.aim.toFixed(2), Math.round(t.z), +Math.max(0, t.hp / MACHINE).toFixed(2), ...(SOLO ? [t.team] : [])]),
     gear: gear.map((o) => [o.kit, Math.round(o.x), Math.round(o.y), Math.round(o.z), o.team, +o.t.toFixed(1), ...(o.kit === 7 || o.kit === 10 ? [+o.aim.toFixed(2)] : []), ...(o.kit === 7 ? [+(o.hp / SUBS[7].hp).toFixed(2)] : o.hp > 0 && o.hp < SUBS[o.kit].hp ? [...(o.kit === 10 ? [] : [0]), +(o.hp / SUBS[o.kit].hp).toFixed(2)] : [])]),
-    ...(solo.on ? { solo: solo.view() } : {}), tower: tower.view(), dango: dango.view(), koshi: koshi.view(),
+    ...(solo.on ? { solo: { ...solo.view(), turf: turfView() } } : {}), tower: tower.view(), dango: dango.view(), koshi: koshi.view(),
     falls: falls.map((m) => [Math.round(m.x), Math.round(m.y), +m.t.toFixed(2), m.team]),
   };
 }

@@ -108,7 +108,7 @@ function respawn(c) {
 
 // 1升目塗った分の SP をためる。c.fill は今ためてよい残りで、時間がたつとふえる
 function charge(c) {
-  const add = awake(c, "gauge") * c.b.sp * (SOLO ? c.b.spfill || 0 : 1) * EACH, give = tower.on ? add : Math.min(c.fill, add * SP_PACE[kindOf(c.team)]);
+  const add = awake(c, "gauge") * c.b.sp * (SOLO ? (c.b.spfill || 0) + turfOf(c, "spfill") : 1) * EACH, give = tower.on ? add : Math.min(c.fill, add * SP_PACE[kindOf(c.team)]);
   c.fill -= give; c.gauge = Math.min(SP_NEED, c.gauge + give);
 }
 // サバイバルの島は広いので、塗れる升かどうかは、表にしないで、塗るときに調べる（メモリをへらすため）
@@ -121,6 +121,10 @@ function spillOver(x, y, r, team) {
     paintWall(x - f.nx * (d - 1), y - f.ny * (d - 1), Stage.edgeTop(f, u) - 3, Math.min(20, r * 0.35), team);
   }
 }
+// なわばり：チームごとの塗った升の数と、そのLv（1秒に1回だけ数えなおす）
+let inked = [], turfLv = [], turfNow = [];
+function turfing() { for (const c of slots) if (c.dead <= 0 && inked[c.team] >= 0) { turfNow[c.team] = Stage.turf(inked[c.team] * CELL * CELL, solo.duo); turfLv[c.team] = turfNow[c.team][1]; } }
+const turfOf = (c, key) => SOLO ? Stage.TURF[key][turfLv[c.team] || 0] : 0;
 // by を渡すと、新しく自分の色にした分だけ SP がたまる
 function paint(x, y, r, team, by, thin) {                       // thin＝軌道のしぶき。まわりのとびちりは付けない（通信をへらす）
   if (by) r *= by.b.paint * tower.wide(by);
@@ -139,7 +143,7 @@ function paint(x, y, r, team, by, thin) {                       // thin＝軌道
         const k = cy * COLS + cx;
         if ((part && !part.has(cx * CELL + HALF_, cy * CELL + HALF_)) || !(SOLO ? canInk(k) : open[k])) continue;
         if (by && (SOLO ? owner.get(k) : owner[k]) !== team) { by.did.paint += EACH; charge(by); }
-        if (SOLO) owner.set(k, team); else owner[k] = team; stained = true;
+        if (SOLO) { const was = owner.get(k); if (was !== team) { owner.set(k, team); inked[team] = (inked[team] || 0) + 1; if (was) inked[was]--; } } else owner[k] = team; stained = true;
       }
   }
 }
@@ -234,7 +238,7 @@ function prepare(n, more) {
     field[k] = open[k] && (!inWall(x, y) || homeTop(x, y)) ? 1 : 0;
   }
   makeRoutes();
-  blots.clear(); vops = []; stained = false; SOLO ? owner.clear() : owner.fill(0); wallInk.clear(); wallOwner = new Uint8Array(SOLO ? 0 : Stage.faces().cells); wops = []; for (const c of slots) c.climb = c.wall = null; drips = []; shots = []; ops = []; fx = []; turrets = []; falls = []; gear = []; event = null;
+  blots.clear(); vops = []; stained = false; SOLO ? owner.clear() : owner.fill(0); inked = []; turfLv = []; turfNow = []; wallInk.clear(); wallOwner = new Uint8Array(SOLO ? 0 : Stage.faces().cells); wops = []; for (const c of slots) c.climb = c.wall = null; drips = []; shots = []; ops = []; fx = []; turrets = []; falls = []; gear = []; event = null;
   broadcast({ type: "reset", stage: n, mega: SOLO || MEGA, duo: SOLO ? solo.duo : 0, sides: Stage.sides, ...more });
 }
 
@@ -1286,7 +1290,7 @@ function update() {
     // 出てきてから、こうげきするか台をおりるまでは守られている。おりたあとも少しの間だけ
     if (c.fresh) { const p = c.player && clients.get(c.player); if (!c.air && c.safe > 0 && Stage.atHome(c.team, c.x, c.y) && !(p && (p.input.shoot || p.input.sub || p.input.sp))) c.safe = BACK.safe; else c.fresh = false; }
     if (!c.fresh) c.back = Math.max(0, c.back - DT);
-    c.fill = Math.min(SP_NEED * 0.2, Math.max(0, c.fill) + SP_NEED / SP_WAIT * c.b.sp * (SOLO ? c.b.spfill || 0 : 1) * DT);
+    c.fill = Math.min(SP_NEED * 0.2, Math.max(0, c.fill) + SP_NEED / SP_WAIT * c.b.sp * (SOLO ? (c.b.spfill || 0) + turfOf(c, "spfill") : 1) * DT);
     c.zoom -= DT; c.bubble -= DT; c.start -= DT; c.popped -= DT; if (c.sets.rate) { const on = c.player ? !!clients.get(c.player)?.input.shoot : false; c.heat = clamp((c.heat || 0) + (on && !c.dive ? DT / 2.5 : -DT), 0, 1); }
     c.cool -= DT * awake(c, "rate") * c.b.rate * (1 + 0.2 * (c.heat || 0)); c.throwAt -= DT; c.safe -= DT; c.parry -= DT; c.ran -= DT; c.lit -= DT; c.soft -= DT;
     const p = state === "play" && c.player && clients.get(c.player);
@@ -1305,11 +1309,11 @@ function update() {
     const f = under(c), soak = c.dive && f === c.team; if (soak) c.soaked = tick; else if (tick - (c.soaked || -99) === 1) c.popped = 1;
     if (c.sets.paint && c.onFloor && !c.dive && gone > 1 && tick % 4 === 0) paint(c.x, c.y, 17, c.team, c, true);
     if (soak && c.sets.heal) for (const o of slots) if (o !== c && o.team === c.team && o.dead <= 0 && !o.knock && Math.hypot(o.x - c.x, o.y - c.y) < 150) o.hp = Math.max(o.hp, Math.min(fullHp(o), o.hp + 14 * DT));
-    c.tea = eventIs("rain") ? 100 : Math.min(100, c.tea + DT * (soak ? 55 * (c.sets.tea ? 1.6 : 1) : 6 * (SOLO ? c.b.refill || 0.35 : 1)));
+    c.tea = eventIs("rain") ? 100 : Math.min(100, c.tea + DT * (soak ? 55 * (c.sets.tea ? 1.6 : 1) : 6 * (SOLO ? (c.b.refill || 0.35) + turfOf(c, "refill") : 1)));
     if (c.out) {} else if (f && f !== c.team && c.safe <= 0 && c.roll <= 0) c.hp = c.sets.hp ? c.hp : Math.max(Math.min(c.hp, 25), c.hp - DT * 12);
-    else c.hp = Math.min(fullHp(c), c.hp + DT * (soak || eventIs("rain") ? 50 : 15) * c.b.heal * (SOLO ? (c.b.regen || 0) + (kindOf(c.team) === 4 ? SELF : 0) : 1) * (c.back > 0 ? BACK.heal : 1));
+    else c.hp = Math.min(fullHp(c), c.hp + DT * (soak || eventIs("rain") ? 50 : 15) * c.b.heal * (SOLO ? (c.b.regen || 0) + turfOf(c, "regen") + (kindOf(c.team) === 4 ? SELF : 0) : 1) * (c.back > 0 ? BACK.heal : 1));
   }
-  updateTurrets(); surfing(); updateGear(); dripping();
+  if (SOLO && tick % 30 === 0) turfing(); updateTurrets(); surfing(); updateGear(); dripping();
   falls = falls.filter((m) => {
     m.t -= DT;
     if (m.t > 0) return true;
@@ -1413,6 +1417,8 @@ function boomerang(s) {                                        // せんべい�
   return true;
 }
 
+// 人のいる組だけの、なわばり。[組, 割合％, Lv, つぎのLvまで]
+const turfView = () => [...new Set(slots.filter((c) => c.player).map((c) => c.team))].filter((t) => turfNow[t]).map((t) => [t, +turfNow[t][0].toFixed(3), turfNow[t][1], +turfNow[t][2].toFixed(2)]);
 function snapshot() {
   return {
     type: "s", n: tick, state, time, result, intro: +Math.max(0, intro).toFixed(2), best: state === "result" && result ? best : null, ...(state === "result" && result && stars ? { stars } : {}),
@@ -1428,7 +1434,7 @@ function snapshot() {
     shots: shots.map((s) => [s.id, Math.round(s.x), Math.round(s.y), Math.round(s.z), s.size, s.team, ...(s.back !== undefined ? [1] : s.trail ? [] : s.sub !== undefined ? [0, 1, s.sub] : [0, 1])]).concat(tower.on ? tower.orbs() : []),
     turrets: turrets.map((t) => [Math.round(t.x), Math.round(t.y), +t.aim.toFixed(2), Math.round(t.z), +Math.max(0, t.hp / MACHINE).toFixed(2), ...(SOLO ? [t.team] : [])]),
     gear: gear.map((o) => [o.kit, Math.round(o.x), Math.round(o.y), Math.round(o.z), o.team, +o.t.toFixed(1), ...(o.kit === 7 || o.kit === 10 ? [+o.aim.toFixed(2)] : []), ...(o.kit === 7 ? [+(o.hp / SUBS[7].hp).toFixed(2)] : o.hp > 0 && o.hp < SUBS[o.kit].hp ? [...(o.kit === 10 ? [] : [0]), +(o.hp / SUBS[o.kit].hp).toFixed(2)] : [])]),
-    ...(solo.on ? { solo: solo.view() } : {}), tower: tower.view(), dango: dango.view(), koshi: koshi.view(),
+    ...(solo.on ? { solo: { ...solo.view(), turf: turfView() } } : {}), tower: tower.view(), dango: dango.view(), koshi: koshi.view(),
     falls: falls.map((m) => [Math.round(m.x), Math.round(m.y), +m.t.toFixed(2), m.team]),
   };
 }
@@ -3444,6 +3450,9 @@ const build = (kind) => {
   ];
   const itemOf = (id) => id >= 50 ? USES[id - 50] : EXTRAS[id >> 2], itemName = (id) => id >= 50 ? USES[id - 50].name : EXTRAS[id >> 2].name + (id % 4 === 3 ? " 最強" : " Lv" + (id % 4 + 1));
   const fits = (id, weapon, team) => id < 24 && EXTRAS[id >> 2].fit(Stage.arm(weapon, team));
+  // サバイバルの「なわばり」：島の中の、自分（の組）の色の割合が多いほど Lv が上がって、どこにいても回復が早くなる
+  // need＝いちばん小さい島（10人）で、そのLvになる割合（％）。広い島ほど・組の人数が少ないほど、少なくてよい。regen・refill・spfill＝HP・エネルギー・SPのもどり（ITEMS の lv と同じ目もり）
+  const TURF = { base: 1.55e9, size: [1, 0.45, 0.75, 1], need: [0, 0.1, 0.3, 0.6, 1, 1.5], regen: [0, 0.08, 0.15, 0.22, 0.3, 0.4], refill: [0, 0.1, 0.2, 0.35, 0.5, 0.7], spfill: [0, 0.1, 0.2, 0.35, 0.5, 0.7] };
   const ROUND = ["leg", "tank", "tree", "pine", "corn", "silo", "windmill", "dome", "rocket", "stack", "lantern"];   // 見た目が丸い物
   const SLICK = ["wall", "leg", "tank", "tree", "pine", "corn", "silo", "windmill", "clock", "crane", "pylon", "torii", "yagura", "dome", "rocket", "rock", "brick", "turret", "stack", "gatepost", "lantern"];
   class Big { constructor(cols, rows, none = 0) { Object.assign(this, { cols, none, wide: Math.ceil(cols / 64), tiles: [] }); } tile(k) { return ((k / this.cols | 0) >> 6) * this.wide + (k % this.cols >> 6); } get(k) { const t = this.tiles[this.tile(k)]; return t ? t[((k / this.cols | 0) & 63) << 6 | k % this.cols & 63] : this.none; } set(k, v) { (this.tiles[this.tile(k)] ||= new Uint8Array(4096).fill(this.none))[((k / this.cols | 0) & 63) << 6 | k % this.cols & 63] = v; } clear() { this.tiles = []; } }   // 広い島の升目。64×64 ずつに分けて、使った所だけ覚える
@@ -3528,6 +3537,13 @@ const build = (kind) => {
       }
       if (!solo) for (const { c } of Stage.current.plats) if (c && z < c[3]) { const q = Math.hypot(x - c[0], y - c[1]) || 1, d = Math.abs(q - c[2]); if (d < far) { far = d; best = [c[0] + (x - c[0]) / q * (c[2] + 1), c[1] + (y - c[1]) / q * (c[2] + 1), z]; } }
       return best;
+    },
+    TURF,
+    landSize() { const st = Stage.current; if (st.landSize) return st.landSize; let n = 0; const d = 600; for (let y = d / 2; y < H; y += d) for (let x = d / 2; x < W; x += d) if (!Stage.outside(x, y)) n++; return st.landSize = n * d * d; },   // 島の陸の広さ
+    // 塗った広さ area（升の数ではなく、本当の広さ）と組の人数から、[割合％, Lv, つぎのLvまで 0〜1]
+    turf(area, size) {
+      const land = Stage.landSize(), part = area / land * 100, k = Math.min(1, TURF.base / land) * TURF.size[Math.max(1, Math.min(3, size || 1))]; let lv = 0; while (lv < 5 && part >= TURF.need[lv + 1] * k) lv++;
+      return [part, lv, lv > 4 ? 1 : (part - TURF.need[lv] * k) / ((TURF.need[lv + 1] - TURF.need[lv]) * k)];
     },
     roofAt: (x, y) => { let top = null; for (const w of wallsAt(x, y, 0)) if (inRect(w, x, y)) top = Math.max(top ?? -1, Stage.wallTop(w)); return top; },   // (x, y) にある建物の、上の高さ
     edgeTop: (f, u) => f.edge ? f.edge[0] + (f.edge[1] - f.edge[0]) * Math.max(0, Math.min(1, u / f.long)) : f.top,   // 面の、その場所の上の高さ
