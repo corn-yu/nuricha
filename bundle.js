@@ -3,7 +3,7 @@
 // docs/local.js … サーバーなしで、ページの中（Web Worker）で部屋を動かすためのもの
 // game.js・tower.js・dango.js・koshi.js・upgrades.js・lobby.js・room.js・docs/stage.js を変えたら、公開する前に node bundle.js を実行する
 const fs = require("fs"), path = require("path");
-const FILES = { "./game.js": "game.js", "./tower.js": "tower.js", "./dango.js": "dango.js", "./koshi.js": "koshi.js", "./survive.js": "survive.js", "./brain.js": "brain.js", "./tactics.js": "tactics.js", "./surprise.js": "surprise.js", "./upgrades.js": "upgrades.js", "./docs/stage.js": "docs/stage.js" };
+const FILES = { "./game.js": "game.js", "./tower.js": "tower.js", "./dango.js": "dango.js", "./koshi.js": "koshi.js", "./survive.js": "survive.js", "./brain.js": "brain.js", "./tactics.js": "tactics.js", "./surprise.js": "surprise.js", "./works.js": "works.js", "./upgrades.js": "upgrades.js", "./docs/stage.js": "docs/stage.js" };
 const read = (f) => fs.readFileSync(path.join(__dirname, f), "utf8").replaceAll("\r\n", "\n");
 const part = ([k, f]) => `${JSON.stringify(k)}: function (module, require) {\n${read(f)}\n}`;
 const defs = `// bundle.js が作るファイル。直接なおさない

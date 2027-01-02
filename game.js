@@ -959,7 +959,7 @@ function move(c, dx, dy) {
   if (c.onFloor && inPond(c.x, c.y)) sp *= 0.5;
   if (c.onFloor && len > 0.01) {                               // のぼりは遅く、くだりは速い
     const slope = (Stage.ground(c.x + dx / len * 8, c.y + dy / len * 8) - Stage.ground(c.x, c.y)) / 8;
-    sp *= clamp(1 - slope * 0.7, 0.6, 1.3);
+    sp *= clamp(1 - slope * 0.7, 0.6, 1.3) * (SOLO ? solo.rush(c, slope) : 1);
   }
   const k = sp / Math.max(1, len), grip = c.hop > 0 && !c.onFloor ? 0.04 : Stage.current.ice && c.roll <= 0 ? 0.18 : 1;
   c.vx += (dx * k - c.vx) * grip; c.vy += (dy * k - c.vy) * grip;
@@ -975,7 +975,7 @@ function move(c, dx, dy) {
   if (c.jump && c.onFloor) { add(c, "hop", 1); c.vz = 310 * LEAP[kindOf(c.team)] * (c.b.leap || 1); c.onFloor = false; c.hopAt = tick; }
   else if (c.jump && c.b.hops && !c.hopped && !c.climb && tick - c.hopAt > 5) { c.hopped = true; c.vz = 290; c.hopAt = tick; add(c, "hop", 1); fx.push(["pop", c.x | 0, c.y | 0, c.z | 0, c.team]); }   // ポップんの2回目
   c.jump = false;
-  const base = koshi.deck(c, support(c.x, c.y, c.z));
+  const base = SOLO ? solo.deck(c, support(c.x, c.y, c.z)) : koshi.deck(c, support(c.x, c.y, c.z));
   if (c.onFloor && c.z - base < 8) c.z = base;               // みこしの台には、歩いてそのまま上がれる
   else {
     c.vz -= (Stage.current.low ? 330 : 800) * (c.vz < 0 ? c.b.float || 1 : 1) * DT; c.z += c.vz * DT; const fast = c.vz;
@@ -1386,6 +1386,10 @@ function update() {
     if (c.knock) {                                               // ダウン中：ゆっくりはうだけ
       c.dive = c.jump = false; const m = solo.mates(c).filter(solo.up).sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0], q = p ? p.input : null, d = m && Math.hypot(m.x - c.x, m.y - c.y); if (q) { c.aim = q.aim; c.pitch = q.pitch; q.sub = q.take = q.sp = false; q.hand = 0; }
       const l = q ? Math.max(1, Math.hypot(q.dx, q.dy)) : 1; q ? move(c, q.dx / l * 0.3, q.dy / l * 0.3) : d > 40 ? move(c, (m.x - c.x) / d * 0.3, (m.y - c.y) / d * 0.3) : move(c, 0, 0); continue;
+    }
+    if (c.haul) {                                                // 構造物に乗っている：撃てる（大砲と流砂の中ではうてない）
+      const q = p ? p.input : null, gun = solo.haul(c, q); if (q) { q.jump = q.sub = q.take = q.sp = false; if (q.hand) { solo.pick(c, q.hand - 1); q.hand = 0; } if (gun && c.haul) weapon(c, q.shoot, false); } else if (gun && c.haul) gunner(c);
+      continue;
     }
     if (c.ride) {                                                // 大福カーに乗っている：運転しない人は、撃てる
       const q = p ? p.input : null, gun = solo.sit(c, q); if (q) { q.sub = q.take = q.sp = false; if (q.hand) { solo.pick(c, q.hand - 1); q.hand = 0; } if (gun) weapon(c, q.shoot, false); } else if (gun) gunner(c);

@@ -1137,7 +1137,7 @@ function skyFlowers() {                                          // 遠くの空
 const placeOf = (w, i) => ({ x: w[0], y: w[1], ww: w[2], hh: w[3], top: Stage.wallTop(w), cx: X(w[0] + w[2] / 2), cz: Z(w[1] + w[3] / 2), i });
 function placeFloor(g, st = Stage.current) {
   const p = PLACES[st.look], d = p.deck; g.fillStyle = st.floor; if (!Stage.solo) g.fillRect(0, 0, W, H); p.floor(g, st);
-  for (const q of [...st.plats.filter((q) => !q.c), ...st.ramps]) { const [x, y, w, h] = q, ramp = q.length > 6; if (ramp && st.look === "ski") continue; g.fillStyle = d.top; g.fillRect(x, y, w, h); lines(g, x, y, w, h, ramp ? 24 : 40, ramp ? q[6] % 2 === 1 : true, d.line, ramp && p.stairs ? 5 : 2); if (!ramp) { lines(g, x, y, w, h, 80, false, d.line, 2); g.strokeStyle = d.trim; g.lineWidth = 7; g.strokeRect(x + 7, y + 7, w - 14, h - 14); } }
+  for (const q of [...st.plats.filter((q) => !q.c), ...st.ramps]) { const [x, y, w, h] = q, ramp = q.length > 6; if (ramp && st.look === "ski") continue; const white = q.snow; g.fillStyle = white ? "#ffffff" : d.top; g.fillRect(x, y, w, h); lines(g, x, y, w, h, ramp ? 24 : 40, ramp ? q[6] % 2 === 1 : true, white ? "#dfeaf2" : d.line, ramp && p.stairs ? 5 : 2); if (!ramp) { if (!white) lines(g, x, y, w, h, 80, false, d.line, 2); g.strokeStyle = white ? "#cfe0ea" : d.trim; g.lineWidth = 7; g.strokeRect(x + 7, y + 7, w - 14, h - 14); } }
   for (const { c } of st.plats.filter((q) => q.c)) { g.fillStyle = d.top; g.beginPath(); g.arc(c[0], c[1], c[2], 0, 7); g.fill(); g.strokeStyle = d.line; g.lineWidth = 3; for (const k of [0.4, 0.65]) { g.beginPath(); g.arc(c[0], c[1], c[2] * k, 0, 7); g.stroke(); } g.strokeStyle = d.trim; g.lineWidth = 8; g.beginPath(); g.arc(c[0], c[1], c[2] - 9, 0, 7); g.stroke(); }
   p.pad?.();
 }
@@ -2096,6 +2096,7 @@ function gotNews(m) {
       offer = null;
       run = 0; resize(+m.mega > 1 ? m.mega : !!m.mega); setSides(m.sides || Stage.sides); pairUp(m.duo); soot(m.tower ? 3 - m.tower : 0); buildStage(m.stage); floorOwner = Stage.solo ? new Stage.Big(W / CELL, H / CELL) : new Uint8Array(W * H / CELL / CELL); packOpen && bagPanel(false); clearLoot(); look = -0.35; killer = ""; $("feed").textContent = "";
       if (me.slot >= 0) yaw = Stage.solo ? 0 : me.slot < HALF ? 0 : Math.PI; ringNow = null; eyeOn = -1; myPlace = 0;
+    } else if (m.type === "spy") { for (const [i, x, y] of m.list) spyNow.set(i, { x, y, t: 1.6 });
     } else if (m.type === "ping") { gotPing(m);
     } else if (m.type === "loot") {                              // サバイバル：落ちている物とあいた宝箱の、変わった分
       if (m.all) clearLoot(); for (const id of m.gone) fallen.delete(id); for (const q of m.items) fallen.set(q[0], q); for (const no of m.open) boxDone.add(no);
@@ -2497,6 +2498,7 @@ function effect([kind, a, b, c, d, t, u, v]) {
   if (kind === "lured") { if (joined && me.slot >= 0 && teamOf(me.slot) === a) { Sound.play("point"); const row = make("div", `なわばりの力で、${["空からの箱", "最強の宝箱", "島のぬし"][b]}が近くに来た！`); row.className = "mine"; notice(row); } return; }
   if (kind === "giftopen" || kind === "topopen") { const top_ = kind === "topopen"; burst(X(a), Z(b), "#ffc62e", 40, 8, 320, d); burst(X(a), Z(b), "#ffffff", 16, 5, 240, d); heard("merge", a, b, 1.4); if (joined) { const row = make("div", c === me.slot ? `${top_ ? "最強の宝箱" : "空からの箱"}をあけた！` : `${nameOf(c)} が${top_ ? "最強の宝箱" : "空からの箱"}をあけた`); if (c === me.slot) row.className = "mine"; notice(row); } return; }
   if (kind === "knock") { const o = actors[a]; burst(X(o.x), Z(o.y), COLOR[o.team], 18, 5, 220); if (!joined) return; const row = make("div", b === me.slot ? `${nameOf(a)} をダウンさせた！` : `${nameOf(a)} が ${nameOf(b)} にダウンさせられた`), near = a === me.slot || isMate(a); if (near || b === me.slot) row.className = "mine"; if (near || b === me.slot) Sound.play(near ? "lose" : "myko"); notice(row); if (b === me.slot) cheer("ダウンさせた！", o.team); return; }
+  if (Stage.solo && workEvent([kind, a, b, c, d])) return;
   if (kind === "ride") { const o = actors[a]; heard(b ? "grab" : "land", o.x, o.y, a === me.slot ? 1 : 0.5); if (b && a === me.slot && !told.has("car")) { told.add("car"); cheer(snap.chars[a]?.[31] % 4 === 1 || !isMate(a) ? "大福カーに乗った！" : "", o.team); } return; }
   if (kind === "bump") { heard("drop", a, b, 0.8); burst(X(a), Z(b), "#ffffff", 8, 5, 160, c + 20); return; }
   if (kind === "wreck") { heard("boom", a, b, 1); burst(X(a), Z(b), "#ffffff", 40, 10, 320, c + 20); burst(X(a), Z(b), "#8a4a5c", 18, 7, 260, c + 20); return; }
@@ -3389,21 +3391,21 @@ function bake(bits, to, leaf) {
   for (const o of keep) { o.updateWorldMatrix(true, false); o.matrixWorld.decompose(o.position, o.quaternion, o.scale); to.add(o); }
 }
 const lotMap = new Map(); function island() { lotMap.clear(); plots = []; }
-const lotAt = (i, j) => { const nx = Math.round(W / Stage.PLOT); if (i < 0 || j < 0 || i >= nx || j * Stage.PLOT >= H) return null; const k = j * nx + i; let p = lotMap.get(k); if (!p) { const [x, y, kind, area, bits] = Stage.plotNo(k), P = Stage.PLOT; lotMap.set(k, p = { i: k, kind, area, bits, x: X(x + P / 2), z: Z(y + P / 2), g: null, works: [], chests: bits.chests.map((c, n) => [c[0], c[1], bits.chests.from + n, c[2] ?? ground(c[0], c[1])]) }); } return p; };
+const lotAt = (i, j) => { const nx = Math.round(W / Stage.PLOT); if (i < 0 || j < 0 || i >= nx || j * Stage.PLOT >= H) return null; const k = j * nx + i; let p = lotMap.get(k); if (!p) { const [x, y, kind, area, bits] = Stage.plotNo(k), P = Stage.PLOT; lotMap.set(k, p = { i: k, kind, area, bits, x: X(x + P / 2), z: Z(y + P / 2), g: null, works: [], chests: bits.chests.map((c, n) => [c[0], c[1], bits.chests.from + n, c[2] ?? ground(c[0], c[1]), c[3]]) }); } return p; };
 const lotsNear = (x, z, far) => { const P = Stage.PLOT, out = []; for (let j = Math.floor((z + H / 2 - far) / P); j <= Math.floor((z + H / 2 + far) / P); j++) for (let i = Math.floor((x + W / 2 - far) / P); i <= Math.floor((x + W / 2 + far) / P); i++) { const p = lotAt(i, j); if (p && Math.hypot(p.x - x, p.z - z) < far) out.push(p); } return out; };
 // 1つの区画を組み立てる
 function raise(p) {
   const ground_ = land, before = works, g = p.g = new THREE.Group(), still = [], green = []; works = [];
   if (p.bits.house) { land = new THREE.Group(); houseLook(p.bits, p.i); g.add(land); }
-  p.bits.walls.forEach((w, n) => {
-    if (w[6] !== undefined) return;                            // 建物のかべは、houseLook がかいた
+  [...p.bits.walls, ...(p.bits.veils || [])].forEach((w, n) => {
+    if (w[6] !== undefined && p.bits.house) return;            // 建物のかべは、houseLook がかいた
     const i = p.bits.walls.from + n, c = placeOf(w, i), snowy = Stage.AREAS[Stage.current.areas[p.area].no][1] === "#eef4f7", had = works.length, tone = Stage.AREAS[Stage.current.areas[p.area].no]; land = new THREE.Group();
     c.roof = snowy ? "#ffffff" : ["#a5543f", "#5f8068", "#7d6a9a", "#c98a3c"][i % 4];
     if (w[5] === "pine") pine(c, tone[1] === "#eef4f7"); else if (w[5] === "tree") tree(c, "#6b4d37", ...[["#6f9f4e", "#82b25d"], ["#5c8f4a", "#74a558"], ["#88a94a", "#9dbb5c"]][i % 3]); else if (w[5]) Object.values(PLACES).find((q) => q.kinds?.[w[5]]).kinds[w[5]](c, i); else crate(w, c.top);
     if (w[5] === "pine" || w[5] === "tree") green.push(land); else works.length === had || ["lodge", "tank"].includes(w[5]) ? still.push(land) : g.add(land);   // 動く所のある建物は、まとめない
   });
-  land = new THREE.Group(); if (p.bits.high) placeAll({ look: "island", part: true, plats: p.bits.plats, ramps: p.bits.ramps });
-  for (const [x, y, r] of p.bits.ponds) for (const [rr, color, h] of [[r + 4, Stage.current.edge, 1], [r, Stage.current.pond, 1.6]]) { const m = new THREE.Mesh(new THREE.CircleGeometry(rr, 40), new THREE.MeshBasicMaterial({ color })); m.rotation.x = -Math.PI / 2; m.position.set(X(x), h, Z(y)); land.add(m); }
+  land = new THREE.Group(); if (p.bits.high) { const D = PLACES.island.deck, was = { ...D }; if (p.kind === "lift" || p.kind === "ball") Object.assign(D, { top: "#ffffff", line: "#dfeaf2", side: "#c9dfeb", joint: "#b3cedd", trim: "#ffffff", beam: "#ffffff" }); placeAll({ look: "island", part: true, plats: p.bits.plats, ramps: p.bits.ramps }); Object.assign(D, was); }   // 雪の地域の段は、雪でおおわれている
+  for (const [x, y, r, gate] of p.bits.ponds) if (gate === undefined && !(p.kind === "ferry" && p.bits.part)) for (const [rr, color, h] of [[r + 4, Stage.current.edge, 1], [r, Stage.current.pond, 1.6]]) { const m = new THREE.Mesh(new THREE.CircleGeometry(rr, 40), new THREE.MeshBasicMaterial({ color })); m.rotation.x = -Math.PI / 2; m.position.set(X(x), h, Z(y)); land.add(m); }
   for (const [hx, hy, r] of p.bits.hills) {                     // 丘：塗れる床を、もちあげた板
     const at = [], uv = [], N = 44, R = 15, v = (i, a) => { const d = r * i / R, x = hx + Math.cos(a / N * Math.PI * 2) * d, y = hy + Math.sin(a / N * Math.PI * 2) * d; at.push(X(x), ground(x, y) + 0.3, Z(y)); uv.push(x / UW, 1 - y / UH); }, index = [];
     for (let i = 0; i <= R; i++) for (let a = 0; a <= N; a++) v(i, a); for (let i = 0; i < R; i++) for (let a = 0; a < N; a++) { const q = i * (N + 1) + a; index.push(q, q + N + 1, q + 1, q + 1, q + N + 1, q + N + 2); }
@@ -3419,7 +3421,7 @@ function raise(p) {
     const rings = Array.from({ length: 5 }, () => { const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 6, 28).rotateX(Math.PI / 2), glow(pad ? "#ffc4dc" : "#d6f4ff")); root.add(m); return m; }), high = pad ? 190 : Math.min(330, up); root.position.set(X(x), z, Z(y)); g.add(root);
     works.push((time) => rings.forEach((m, i) => { const k = (time * 0.55 + i / 5) % 1; m.position.y = 8 + k * high; m.scale.set(30 + k * 10, 40, 30 + k * 10); m.material.opacity = 0.75 * Math.sin(k * Math.PI); }));
   }
-  still.push(land); bake(still, g); if (green.length) bake(green, g, true); p.works = works; works = before; land = ground_; land.add(g); inkyAll(g);
+  workLook(p, g, green); still.push(land); bake(still, g); if (green.length) bake(green, g, true); p.works = works; works = before; land = ground_; land.add(g); inkyAll(g);
 }
 function raze(p) { p.g.traverse((o) => { if (!o.isSprite) o.geometry?.dispose(); if (o.material && o.material !== floorMat) o.material.dispose(); }); land.remove(p.g); p.g = null; p.works = []; }
 // カメラの近くの区画だけを組み立てて、遠くなったらかたづける
@@ -3462,6 +3464,9 @@ PLACES.island = {
     for (const [px, py, kind, , b] of st.plots) {
       if (kind === "castle" || kind === "works" || kind === "shrine") { const [base_, line] = { castle: ["#ecd9c6", "#d9bfa8"], works: ["#c3c8c9", "#a9b0b2"], shrine: ["#d8d2c2", "#bdb6a4"] }[kind]; g.fillStyle = base_; g.beginPath(); g.roundRect(px + 62, py + 62, P - 124, P - 124, 40); g.fill(); g.strokeStyle = line; g.lineWidth = 3; for (let i = 1; i < 12; i++) { const q = 62 + i * (P - 124) / 12; g.beginPath(); g.moveTo(px + q, py + 66); g.lineTo(px + q, py + P - 66); g.moveTo(px + 66, py + q); g.lineTo(px + P - 66, py + q); g.stroke(); } }   // 目立つ場所は、石だたみ
       if (kind === "arena" || kind === "fort" || kind === "steps") { const [base_, line] = { arena: ["#f3d3dc", "#dfb3c0"], fort: ["#cfd9d2", "#aebcb3"], steps: ["#e6d3a6", "#cdb67f"] }[kind]; g.fillStyle = base_; g.fillRect(px, py, P, P); g.strokeStyle = line; g.lineWidth = 4; for (let i = 0; i < 8; i++) { const q = (i + 0.5) * P / 8; g.beginPath(); g.moveTo(px + q, py); g.lineTo(px + q, py + P); g.moveTo(px, py + q); g.lineTo(px + P, py + q); g.stroke(); } }   // 大きな場所（区画4つ）の床
+      if (b.work !== undefined) {                                // 使える構造物の床
+        const [base_, line] = { lift: ["#ffffff", "#dfeaf2"], ball: ["#ffffff", "#dfeaf2"], cart: ["#b7aa94", "#9f927c"], crane: ["#bcb6a8", "#a29c8e"], plant: ["#c3c8c9", "#a9b0b2"], tree: ["#a88f66", "#937b55"], maze: ["#dcc78a", "#c9b273"], cannon: ["#e6cf96", "#d3ba7d"], tower: ["#c9b98a", "#b5a475"], mill: ["#d9c79a", "#c4b184"] }[kind] || []; if (base_) { const big = ["lift", "cart"].includes(kind), q = big ? 0 : 74; g.fillStyle = base_; g.beginPath(); g.roundRect(px + q, py + q, P - q * 2, P - q * 2, big ? 0 : 90); g.fill(); g.strokeStyle = line; g.lineWidth = 5; for (let i = 0; i < 9; i++) { const y = py + 110 + i * 78; g.beginPath(); g.moveTo(px + 110, y); g.quadraticCurveTo(px + P / 2, y + (i % 2 ? 26 : -26), px + P - 110, y); g.stroke(); } }
+      }
       if (kind === "hut") { const [x, y, w, h] = b.walls[0]; g.fillStyle = "#c9ae7c"; for (let i = 0; i < 9; i++) { const a = i * 0.7; g.beginPath(); g.ellipse(x + w / 2 + Math.cos(a) * w * 0.42, y + h / 2 + Math.sin(a) * h * 0.42, 92, 78, a, 0, 7); g.fill(); } }   // 小屋のまわりは、ふみかためた土
       for (const [x, y, r] of b.ponds) { g.fillStyle = "#dcc993"; for (let i = 0; i < 12; i++) { const a = i * 0.524; g.beginPath(); g.arc(x + Math.cos(a) * r * 0.8, y + Math.sin(a) * r * 0.8, r * 0.2 + 24 + i * 7 % 15, 0, 7); g.fill(); } }
       for (const [x, y, w, h, , look] of b.walls) if (look === "rock") { g.fillStyle = "#8b877a50"; g.beginPath(); g.ellipse(x + w / 2, y + h / 2, w * 0.72, h * 0.72, 0, 0, 7); g.fill(); }
@@ -3564,10 +3569,138 @@ function funText(s, c) {
   if (c[31]) { $("tride").hidden = false; const seat = (c[31] - 1) % 4, no = c[31] - 1 >> 2, pal_ = matesNo().find((i) => s.chars[i] && s.chars[i][31] && (s.chars[i][31] - 1) >> 2 === no && !s.chars[i][7] && (!seat || (s.chars[i][31] - 1) % 4 === 0)); if (pal_ !== undefined) { $("ttake").hidden = false; $("ttake").textContent = "代わる"; }
     const swap = pal_ !== undefined && !touch_ ? `　F で${seat ? "運転する" : "運転をまかせる"}` : ""; return seat ? `ねらって撃てる。合図した所へ走ってくれる${swap}${touch_ ? "" : "　R でおりる"}` : `運転中！ 敵にぶつかるとダメージ${swap}${touch_ ? "" : "　R でおりる"}`; }
   const car = (v.cars || []).find((q) => Math.hypot(q[1] - c[0], q[2] - c[1]) < 95 && Math.abs(q[3] - c[14]) < 50 && (!q[6] || q[6] === teamOf(me.slot))); if (car) $("tride").hidden = false;
+  if (haulNow.has(me.slot)) return workText(s, c, ride);
   const ringing = (v.ringing || []).find((q) => q[0] === me.slot); if (ringing) return `鐘を鳴らしている… ${Math.round(ringing[1] * 100)}%`;
   const mine = (v.charms || []).find((q) => q[5] === me.slot); if (mine) { const d = Math.min(...Stage.bells().filter(([x, y]) => Math.hypot(x - v.z[3], y - v.z[4]) < v.z[5]).map(([x, y]) => Math.hypot(x - c[0], y - c[1]))); return Number.isFinite(d) ? `お守りを、光っている鐘まで運ぼう（${Math.round(d / 10)}m）` : "お守りを、地図の鐘まで運ぼう"; }
   const lost = (v.charms || []).filter((q) => q[5] < 0 && isMate(q[4])).map((q) => Math.hypot(q[1] - c[0], q[2] - c[1])).sort((a, b) => a - b)[0]; if (lost !== undefined && !car) return `なかまのお守りを拾うと、呼びもどせる（${Math.round(lost / 10)}m）`;
-  return car ? `${ride} で大福カーに乗る` : "";
+  return car ? `${ride} で大福カーに乗る` : workText(s, c, ride);
+}
+// ---------- 使える構造物の見た目（計算は works.js、動きの式は Stage.RIDES） ----------
+let workT = 0; const haulNow = new Map(), busyNow = new Map(), ballNow = new Map(), spyNow = new Map(), metWork = new Set();
+// サーバーの時計に合わせて、なめらかに進む時計と、だれかが動かしている物
+function keepWorks(s, dt) {
+  const v = soloOn(s) ? s.solo : null; workT += dt; haulNow.clear(); busyNow.clear(); ballNow.clear(); for (const [i, q] of spyNow) if ((q.t -= dt) < 0) spyNow.delete(i);
+  if (!v || v.k === undefined) { Stage.dry = null; return; }
+  const since = Math.min(0.2, (performance.now() - snapAt) / 1000), to = v.k + since, G = Stage.GATE; workT = Math.abs(to - workT) > 0.4 ? to : workT + (to - workT) * Math.min(1, dt * 3);
+  for (const q of v.haul || []) haulNow.set(q[0], q); for (const [no, d] of v.busy || []) busyNow.set(no, d + since); for (const q of v.balls || []) ballNow.set(q[0] * 4 + q[1], q);
+  Stage.dry = new Set([...busyNow].filter(([no, d]) => Stage.current.works[no]?.kind === "gate" && d > G.fall * 0.6 && d < G.all - G.fall * 0.6).map((q) => q[0]));
+}
+// 乗っている人は、乗り物とぴったり同じ所に出す
+function seatedAt(i) { const h = haulNow.get(i); if (!h || h[3] > 0) return null; const g = Stage.current.works[h[1]]; return g && ["lift", "mill", "cart"].includes(g.kind) ? Stage.RIDES[g.kind].at(g, h[2], workT) : null; }
+const tubeOn = (parent, r, long, color, r2 = r, n = 14) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r2, r, long, n), lambert(color)); parent.add(m); return m; };
+const boxOn = (parent, w, h, d, x, y, z, color) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lambert(color)); m.position.set(x, y, z); parent.add(m); return m; };
+const rod = (parent, a, b, r, color) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), m = tubeOn(parent, r, A.distanceTo(B), color, r, 7); m.position.copy(A).add(B).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(SKY, B.sub(A).normalize()); return m; };
+const plateOn = (parent, r, color, x, y, z) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 40), new THREE.MeshBasicMaterial({ color })); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); parent.add(m); return m; };
+const bothSides = [-1, 1], corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+// 形を作る。fix＝動かない分（1つにまとまる）、move()＝動く分の入れもの、o＝構造物、no＝その番号
+const MAKE = {
+  lift(o, no, fix, move) {
+    const cx = X(o.cx), y0 = o.cy - 190, z0 = Z(y0), slope = (k) => Math.max(0, Math.min(210, (k * 620 - 98) / 440 * 210)), at = (k) => cx - 770 + k * 620;
+    for (const s of [-32, 32]) { const line = [0, 0.158, 0.868, 1].map((k) => [at(k), slope(k) + 108, z0 + s]); for (let i = 0; i < 3; i++) rod(fix, line[i], line[i + 1], 1.7, "#39405c"); }
+    for (const k of [0, 0.3, 0.6, 0.868, 1]) { rod(fix, [at(k), ground(at(k) + W / 2, y0) - 4, z0], [at(k), slope(k) + 112, z0], 6, "#5f6f8f"); boxOn(fix, 10, 7, 82, at(k), slope(k) + 112, z0, "#e0695a"); }
+    boxOn(fix, 92, 6, 130, cx - 735, 1, z0, "#8a5c38"); for (const s of bothSides) rod(fix, [cx - 790, 0, z0 + s * 62], [cx - 790, 150, z0 + s * 62], 5, "#8a5c38"); boxOn(fix, 116, 10, 146, cx - 748, 152, z0, "#e0695a"); boxOn(fix, 118, 7, 148, cx - 748, 160, z0, "#ffffff");   // 乗り場
+    const chairs = Array.from({ length: Stage.RIDES.lift.n }, () => { const m = move(); boxOn(m, 22, 4, 42, 0, -2, 0, "#e0503f"); boxOn(m, 4, 13, 42, -13, 5, 0, "#e0503f"); rod(m, [-13, 4, 22], [-13, 88, 22], 1.6, "#39405c"); rod(m, [-13, 88, 22], [-13, 88, 0], 1.6, "#39405c"); return m; });
+    return () => chairs.forEach((m, n) => { const [x, y, z, a] = Stage.RIDES.lift.at(o, n, workT); m.position.set(X(x), z, Z(y)); m.rotation.y = -a; });
+  },
+  mill(o, no, fix, move) {
+    const hub = move(), arms = new THREE.Group(), R = Stage.RIDES.mill; hub.position.set(X(o.cx), 262, Z(o.cy + 74)); hub.add(arms); tubeOn(hub, 20, 34, "#8a5c38").rotation.x = Math.PI / 2; orb(13, "#ffc62e", 0, 0, 20, hub);
+    for (let n = 0; n < 4; n++) { const a = new THREE.Group(); a.rotation.z = n * Math.PI / 2; arms.add(a); boxOn(a, 9, 226, 7, 0, -118, 6, "#8a5c38"); boxOn(a, 50, 150, 3, 29, -128, 4, ["#ff9db4", "#fffaf3", "#8fdcff", "#ffe08a"][n]); for (let k = 0; k < 4; k++) boxOn(a, 54, 4, 5, 28, -60 - k * 45, 5, "#8a5c38"); }
+    const pods = Array.from({ length: R.n }, () => { const m = move(); boxOn(m, 52, 5, 42, 0, -3, 0, "#c98a3c"); for (const s of bothSides) { boxOn(m, 52, 14, 3, 0, 5, s * 20, "#e0695a"); boxOn(m, 3, 14, 42, s * 25, 5, 0, "#e0695a"); rod(m, [s * 24, 8, 0], [0, 70, -14], 1.5, "#39405c"); } return m; });
+    return () => { arms.rotation.z = workT * R.turn; pods.forEach((m, n) => { const [x, y, z] = R.at(o, n, workT); m.position.set(X(x), z, Z(y)); }); };
+  },
+  cart(o, no, fix, move) {
+    const R = Stage.RIDES.cart, N = 110, cx = X(o.cx), cz = Z(o.cy); let was = null;
+    for (let i = 0; i <= N; i++) { const [x, y, , a] = R.railAt(o, i / N * R.lap), c = Math.cos(a), d = Math.sin(a), now = [-15, 15].map((q) => [X(x - d * q), 7, Z(y + c * q)]); if (i < N) boxOn(fix, 11, 4, 50, X(x), 3, Z(y), i % 2 ? "#8a5c38" : "#7a5132").rotation.y = -a; if (was) for (const k of [0, 1]) rod(fix, was[k], now[k], 2.2, "#a9b3c4"); was = now; }
+    for (const s of bothSides) { boxOn(fix, 56, 6, 120, cx + s * 585, 1, cz, "#8a5c38"); rod(fix, [cx + s * 560, 0, cz - 70], [cx + s * 560, 96, cz - 70], 4, "#5b4636"); boxOn(fix, 64, 24, 5, cx + s * 560, 92, cz - 70, "#ffc62e"); }
+    const carts = Array.from({ length: R.n }, () => { const m = move(); boxOn(m, 62, 5, 40, 0, 2, 0, "#39405c"); for (const s of bothSides) { boxOn(m, 62, 18, 4, 0, 11, s * 19, "#d9743a"); boxOn(m, 4, 18, 40, s * 30, 11, 0, "#d9743a"); boxOn(m, 64, 4, 6, 0, 21, s * 19, "#ffc62e"); } for (const x of [-20, 20]) for (const z of [-16, 16]) { const w = tubeOn(m, 8, 5, "#20263f"); w.rotation.x = Math.PI / 2; w.position.set(x, 1, z); } return m; });
+    return () => carts.forEach((m, n) => { const [x, y, z, a] = R.at(o, n, workT); m.position.set(X(x), z, Z(y)); m.rotation.y = -a; });
+  },
+  ferry(o, no, fix, move) {
+    const cx = X(o.cx), cz = Z(o.cy); for (const s of bothSides) for (const q of bothSides) { rod(fix, [cx + s * 640, 0, cz + q * 66], [cx + s * 640, 54, cz + q * 66], 7, "#5b4636"); orb(8, "#ffc62e", cx + s * 640, 58, cz + q * 66, fix); }
+    const boats = [0, 1].map((n) => { const m = move(), hull = tubeOn(m, 0.82, 16, n ? "#e0695a" : "#3f8fd0", 1, 24); hull.scale.set(92, 1, 56); hull.position.y = -11; boxOn(m, 156, 5, 96, 0, -2.5, 0, "#d9b77e"); for (const s of bothSides) { boxOn(m, 120, 7, 4, 0, 4, s * 48, "#fffaf3"); for (const q of bothSides) rod(m, [s * 62, 0, q * 44], [s * 62, 92, q * 44], 3, "#8a5c38"); } boxOn(m, 150, 5, 104, 0, 94, 0, n ? "#ffd3cb" : "#cfeaff"); return m; });
+    return () => boats.forEach((m, n) => { const [x, y, z] = Stage.RIDES.ferry.at(o, n, workT); m.position.set(X(x), z, Z(y)); });
+  },
+  crane(o, no, fix, move) {
+    const cx = X(o.cx), cz = Z(o.cy), top = 430, mast = [cx + 172, top - 8, cz - 188]; for (const q of [70, -26]) { rod(fix, mast, [cx, top - 8, cz + q], 7, "#ffc62e"); rod(fix, [cx + 172, top + 60, cz - 188], [cx, top - 4, cz + q], 3, "#39405c"); } rod(fix, mast, [cx + 172, top + 62, cz - 188], 7, "#ffc62e"); rod(fix, [cx, top - 8, cz + 84], [cx, top - 8, cz - 40], 6, "#ffc62e");
+    const pull = lever(o.cx - 120, o.cy + 56, "#ffc62e", no, fix, move), m = move(), wire = tubeOn(move(), 2, 1, "#39405c", 2, 7); boxOn(m, 124, 10, 124, 0, -5, 0, "#c9733a"); for (const s of bothSides) { boxOn(m, 124, 4, 6, 0, 1, s * 59, "#39405c"); boxOn(m, 6, 4, 124, s * 59, 1, 0, "#39405c"); } for (const [a, b] of corners) rod(m, [a * 58, 0, b * 58], [0, 92, 0], 1.6, "#39405c");
+    return () => { pull(); const [x, y, z] = Stage.RIDES.crane.at(o, 0, busyNow.get(no) ?? null); m.position.set(X(x), z, Z(y)); wire.scale.y = Math.max(1, top - 100 - z); wire.position.set(X(x), (top + 84 + z) / 2, Z(y)); };
+  },
+  cannon(o, no, fix, move) {
+    const turn = move(), barrel = new THREE.Group(); turn.position.set(X(o.cx), ground(o.cx, o.cy) + 30, Z(o.cy)); turn.add(barrel); barrel.position.y = 14; tubeOn(barrel, 30, 96, "#e0503f", 26).position.y = 24; for (const y of [-14, 30, 68]) tubeOn(barrel, 33 - y * 0.04, 9, "#fffaf3").position.y = y; tubeOn(barrel, 22, 4, "#1d2340").position.y = 73;
+    for (let k = 0; k < 9; k++) orb(8, k % 3 ? "#fffaf3" : "#ffe08a", Math.cos(k * 0.7) * 22, 75 + k % 2 * 4, Math.sin(k * 0.7) * 22, barrel); let aim = 0;
+    return (time, dt) => { const h = [...haulNow.values()].find((q) => q[1] === no), to = h ? (h[0] === me.slot ? yaw : snap?.chars[h[0]]?.[2] ?? aim) : aim + dt * 0.3, d = to - aim; aim += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 12); turn.rotation.y = -aim; barrel.rotation.z += ((h ? -0.85 : -0.5) - barrel.rotation.z) * Math.min(1, dt * 6); };
+  },
+  gate(o, no, fix, move) {
+    const r = 270, cx = X(o.cx), cz = Z(o.cy), G = Stage.GATE; plateOn(fix, r + 4, Stage.current.edge, cx, 1, cz); plateOn(fix, r - 2, "#b9a47a", cx, 1.4, cz); for (let k = 0; k < 14; k++) { const a = k * 2.4, d = 60 + k * 14, q = new THREE.Mesh(new THREE.DodecahedronGeometry(6, 0), lambert(k % 2 ? "#8f9b8a" : "#a3937a")); q.position.set(cx + Math.cos(a) * d, 0, cz + Math.sin(a) * d); q.scale.y = 0.25; fix.add(q); }
+    const water = plateOn(move(), 1, Stage.current.pond, cx, 3.2, cz), pull = lever(o.cx + 304, o.cy + 18, "#3f8fd0", no, fix, move);
+    return () => { pull(); const d = busyNow.get(no), k = d === undefined ? 1 : Math.max(0, d < G.all / 2 ? 1 - d / G.fall : (d - G.all + G.fall) / G.fall); water.visible = k > 0.01; water.scale.setScalar(r * Math.min(1, Math.max(0.01, k))); };   // 水は、まわりから引いていく
+  },
+  bath(o, no, fix, move) {
+    const r = Stage.BATH_R, cx = X(o.cx), cz = Z(o.cy), box = move(); plateOn(fix, r + 10, "#b98a52", cx, 1, cz); plateOn(fix, r, "#e9c98a", cx, 1.5, cz); plateOn(fix, r * 0.72, "#f2d9a4", cx, 2, cz); for (let k = 0; k < 22; k++) { const a = k / 22 * Math.PI * 2, q = new THREE.Mesh(new THREE.DodecahedronGeometry(13 + k % 3 * 3, 0), lambert(k % 2 ? "#a8a08f" : "#8f8778")); q.position.set(cx + Math.cos(a) * (r + 12), 3, cz + Math.sin(a) * (r + 12)); q.scale.y = 0.6; fix.add(q); }
+    const puffs = Array.from({ length: 9 }, () => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), glow("#ffffff")); box.add(m); return m; });
+    return (time) => puffs.forEach((m, k) => { const q = (time * 0.16 + k / 9) % 1, a = k * 2.4; m.position.set(cx + Math.cos(a) * r * 0.6 + Math.sin(time + k) * 8, 8 + q * 130, cz + Math.sin(a) * r * 0.6); m.scale.setScalar(12 + q * 26); m.material.opacity = 0.34 * Math.sin(q * Math.PI); });
+  },
+  sink(o, no, fix, move) {
+    const r = Stage.SINK_R, spin = move(); spin.position.set(X(o.cx), 1, Z(o.cy)); ["#d9bf83", "#cbb073", "#b99d61", "#a58950", "#8a7040", "#5f4b2b"].forEach((color, k) => { plateOn(spin, r * (1.25 - k * 0.2), color, 0, k * 0.5, 0); const d = r * (1.05 - k * 0.15); plateOn(spin, r * 0.14, "#ecd9a8", Math.cos(k * 1.3) * d, 3.4, Math.sin(k * 1.3) * d); });
+    return (time) => { spin.rotation.y = -time * 1.4; };
+  },
+  plant(o, no, fix, move) {
+    const cx = X(o.cx), z = Z(o.cy + 22), gears = [[-22, 92, 26, "#ffc62e"], [24, 104, 20, "#8fdcff"]].map(([x, y, r, color]) => { const m = move(); m.position.set(cx + x, y, z); tubeOn(m, r, 8, color).rotation.x = Math.PI / 2; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; boxOn(m, 9, 9, 8, Math.cos(a) * r, Math.sin(a) * r, 0, color).rotation.z = a; } return m; }), lamp = new THREE.Mesh(new THREE.SphereGeometry(9, 14, 10), new THREE.MeshBasicMaterial({ color: "#7fe08a" })); lamp.position.set(cx - 38, 70, z); move().add(lamp);
+    return (time, dt) => { const on = busyNow.has(no); gears.forEach((m, n) => { m.rotation.z += (n ? -1.3 : 1) * dt * (on ? 9 : 0.8); }); lamp.material.color.set(on ? (time * 5 % 1 < 0.5 ? "#ff5f6d" : "#ffe08a") : "#7fe08a"); if (on && Math.random() < dt * 14) burst(cx + (Math.random() - 0.5) * 60, z, "#ffe08a", 1, 4, 120, 80); };
+  },
+  tree(o, no, fix, move, green) {
+    const cx = X(o.cx), cz = Z(o.cy), crown = new THREE.Group(); for (const [x0, y0, z0, x1, y1, z1] of Stage.ropes(o)) { rod(fix, [X(x0), z0, Z(y0)], [X(x1), z1, Z(y1)], 2, "#e8d9b0"); rod(fix, [X(x1), 0, Z(y1)], [X(x1), z1 + 14, Z(y1)], 7, "#8a5c38"); rod(fix, [X(x0), 160, Z(y0)], [X(x0), z0 + 8, Z(y0)], 5, "#8a5c38"); }
+    for (const [a, b] of corners) { for (const [x, y, z, r, color] of [[-30, 306, -26, 62, "#5c8f4a"], [34, 326, -14, 56, "#74a558"], [2, 344, 26, 60, "#82b25d"]]) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), lambert(color)); m.position.set(cx + a * 160 + x, y, cz + b * 160 + z); m.scale.y = 0.7; crown.add(m); } for (const s of bothSides) rod(crown, [cx + a * 160 + s * 44, 160, cz + b * 160 - s * 44], [cx + a * 160 + s * 20, 300, cz + b * 160 - s * 20], 8, "#6b4d37"); } green.push(crown); return null;
+  },
+  ball(o, no, fix, move) {
+    const homes = Stage.snowballs(o), list = homes.map(() => { const m = move(); m.add(new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), lambert("#ffffff"))); for (let k = 0; k < 7; k++) { const d = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), lambert("#cfe3ee")); d.position.setFromSphericalCoords(0.9, 0.6 + k * 0.33, k * 2.4); m.add(d); } return [m, {}]; }), spin = new THREE.Quaternion(), axis = new THREE.Vector3();
+    return (time, dt) => list.forEach(([m, u], n) => {
+      const b = ballNow.get(no * 4 + n), [x, y, z, r] = b ? b.slice(2, 6) : [...homes[n], ground(...homes[n]), 26]; m.visible = !b?.[6]; if (u.x === undefined || Math.hypot(x - u.x, y - u.y) > 200) Object.assign(u, { x, y, z, r }); const k = Math.min(1, dt * 14), dx = (x - u.x) * k, dy = (y - u.y) * k, l = Math.hypot(dx, dy); u.x += dx; u.y += dy; u.z += (z - u.z) * k; u.r += (r - u.r) * k;
+      m.position.set(X(u.x), u.z + u.r * 0.92, Z(u.y)); m.scale.setScalar(u.r); if (l > 0.05) m.quaternion.premultiply(spin.setFromAxisAngle(axis.set(dy / l, 0, -dx / l), l / u.r));
+    });
+  },
+};
+function lever(x, y, color, no, fix, move) { const m = move(), arm = new THREE.Group(); m.position.set(X(x), 12, Z(y)); m.add(arm); boxOn(fix, 30, 14, 30, X(x), 7, Z(y), "#4a4f63"); tubeOn(arm, 3, 34, "#d9dde6").position.y = 17; orb(7, color, 0, 36, 0, arm); return () => { arm.rotation.z += ((busyNow.has(no) ? -0.7 : 0.7) - arm.rotation.z) * 0.15; }; }
+function workLook(p, g, green) { const no = p.bits.work; if (no === undefined || p.bits.part) return; const o = Stage.current.works[no], run = MAKE[o.kind]?.(o, no, land, () => { const m = new THREE.Group(); g.add(m); return m; }, green); if (run) works.push(run); }
+Object.assign(PLACES.island.kinds, {
+  lookout(c) { for (const [x, z] of corners) { block(c, x * 42, z * 42, 15, 15, 0, c.top - 12, "#8a5c38"); block(c, x * 48, z * 48, 7, 7, c.top, c.top + 92, "#8a5c38"); } for (const y of [70, 150, 230]) for (const s of bothSides) { block(c, 0, s * 42, 86, 8, y, y + 9, "#a9744a"); block(c, s * 42, 0, 8, 86, y, y + 9, "#a9744a"); } block(c, 0, 0, 62, 62, 0, c.top - 12, "#c9a27a"); block(c, 0, 0, c.ww + 10, c.hh + 10, c.top - 12, c.top, "#d9b77e"); const roof = new THREE.Mesh(new THREE.ConeGeometry(92, 54, 4), lambert("#e0695a")); roof.rotation.y = Math.PI / 4; roof.position.set(c.cx, c.top + 118, c.cz); land.add(roof); },
+  mill(c) { for (const [k, y0, y1] of [[1, 0, 100], [0.93, 100, 200], [0.86, 200, c.top - 14]]) block(c, 0, 0, c.ww * k, c.hh * k, y0, y1, "#fffaf3"); for (const [k, y] of [[1, 0], [0.97, 98], [0.9, 198]]) block(c, 0, 0, c.ww * k + 4, c.hh * k + 4, y, y + 11, "#e0695a"); block(c, 0, 0, c.ww, c.hh, c.top - 14, c.top, "#d9b77e"); block(c, 0, c.hh / 2, 46, 5, 0, 82, "#8a5c38"); },
+  hedge(c, i) { const flat = c.ww > c.hh, long = Math.max(c.ww, c.hh); block(c, 0, 0, c.ww, c.hh, 0, c.top - 8, "#7f9f3f"); block(c, 0, 0, c.ww + 5, c.hh + 5, c.top - 30, c.top, "#93b44d"); for (let k = -long / 2 + 20, n = 0; k < long / 2; k += 41, n++) { const s = (n + i) % 2 ? 1 : -1, m = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 7), lambert("#ffd84a")); m.scale.set(7, 15, 7); m.position.set(c.cx + (flat ? k : s * (c.ww / 2 + 2)), 50 + (n * 31 + i * 17) % 44, c.cz + (flat ? s * (c.hh / 2 + 2) : k)); land.add(m); } },   // とうもろこしのかべ
+  trunk(c) { const m = tubeOn(land, 62, c.top - 12, "#7a5638", 50, 12); m.position.set(c.cx, (c.top - 12) / 2, c.cz); block(c, 0, 0, c.ww, c.hh, c.top - 14, c.top, "#d9b77e"); for (const [s, q] of corners) block(c, s * 52, q * 52, 7, 7, c.top, c.top + 30, "#8a5c38"); },
+  plank(c) { const flat = c.ww > c.hh, long = Math.max(c.ww, c.hh); for (let k = -long / 2 + 10, n = 0; k < long / 2; k += 20, n++) block(c, flat ? k : 0, flat ? 0 : k, flat ? 17 : c.ww, flat ? c.hh : 17, c.top - 9, c.top, n % 2 ? "#c79a63" : "#b98a52"); for (const s of bothSides) block(c, flat ? 0 : s * (c.ww / 2 - 2), flat ? s * (c.hh / 2 - 2) : 0, flat ? long : 3, flat ? 3 : long, c.top + 22, c.top + 25, "#e8d9b0"); },
+  mast(c) { for (const [x, z] of corners) block(c, x * 23, z * 23, 9, 9, 0, c.top, "#ffc62e"); for (let y = 10; y < c.top - 20; y += 52) for (const s of bothSides) { block(c, 0, s * 23, 46, 6, y, y + 7, "#e0a83a"); block(c, s * 23, 0, 6, 46, y, y + 7, "#e0a83a"); } block(c, 0, 0, 70, 70, 0, 12, "#6b7186"); },
+  machine(c) { block(c, 0, 0, c.ww, c.hh, 0, c.top, "#6f7d99"); block(c, 0, 0, c.ww + 8, c.hh + 8, 0, 8, "#39405c"); block(c, 0, 0, c.ww + 6, c.hh + 6, c.top - 8, c.top, "#39405c"); block(c, 14, c.hh / 2 + 1, 34, 3, 16, 42, "#1d2340"); block(c, 14, c.hh / 2 + 2.6, 28, 2, 20, 38, "#ffb35c"); },
+  cannon(c) { block(c, 0, 0, c.ww + 20, c.hh + 20, 0, 12, "#8a5c38"); tubeOn(land, 40, 26, "#39405c", 30, 18).position.set(c.cx, 22, c.cz); },
+  sluice(c) { block(c, 0, 0, c.ww, c.hh, 0, 16, "#6b7186"); for (const s of bothSides) block(c, 0, s * (c.hh / 2 - 6), c.ww - 8, 12, 0, c.top, "#8f9bb0"); block(c, 0, 0, 10, c.hh - 20, 10, c.top - 16, "#3f8fd0"); block(c, 0, 0, c.ww, c.hh + 8, c.top - 12, c.top, "#e0695a"); },
+  roof(c) { block(c, 0, 0, c.ww, c.hh, c.top - 14, c.top, "#9fb4c2"); for (let k = -c.hh / 2 + 24; k < c.hh / 2; k += 54) block(c, 0, k, c.ww, 8, c.top, c.top + 3, "#7d93a3"); },
+  factory(c) { block(c, 0, 0, c.ww, c.hh, 0, c.top - 9, "#dfe9ee"); block(c, 0, 0, c.ww + 10, c.hh + 10, c.top - 10, c.top, "#e0695a"); block(c, 0, 0, c.ww + 4, c.hh + 4, 0, 14, "#7d93a3"); for (const s of bothSides) { for (let k = -c.hh / 2 + 60; k < c.hh / 2 - 20; k += 94) { block(c, s * (c.ww / 2 + 1), k, 2, 52, 78, 132, "#ffe7a8"); block(c, s * (c.ww / 2 + 2), k, 2, 4, 78, 132, "#7d93a3"); } for (const x of [-70, 0, 70]) block(c, x, s * (c.hh / 2 + 1), 34, 2, 70, 120, "#8fdcff"); } },
+});
+// ---- R キーの案内。なければ ""
+const WORK_TEXT = { lift: "リフトに乗る", mill: "風車のかごに乗る", cart: "トロッコに乗る", cannon: "ポップコーン大砲に入る", plant: "持ち物2つを武器にする", gate: "水門をあける", crane: "クレーンを動かす", tree: "ロープをすべりおりる" }, USED = ["gate", "crane", "plant"], WORK_COLOR = "#a46bff";
+function workText(s, c, key) {
+  const h = haulNow.get(me.slot), ride = $("tride"); if (h) { const k = Stage.current.works[h[1]].kind; ride.hidden = false; ride.textContent = "おりる"; return k === "sink" ? "しずんでいく…" : h[3] > 0 ? `もうすぐ来るよ… ${Math.ceil(h[3])}` : k === "cannon" ? "ねらって、こうげきで発射！" : `${key} でおりる・撃てるよ`; }
+  const g = Stage.workAt(c[0], c[1]); if (!g || c[27]) return ""; if (!metWork.has(g.no)) { metWork.add(g.no); notice(make("div", g.name)); }
+  if (s.solo.hot?.includes(me.slot)) return c[11] < c[18] - 1 ? "回復中！ でも、敵に丸見え" : "元気いっぱい！ でも、丸見え"; if (g.kind === "tower" && c[14] > 280) return "まわりの敵が地図に映る";
+  const at = Stage.stations(g).find(([x, y, r, z]) => Math.hypot(c[0] - x, c[1] - y) < r && Math.abs(c[14] - z) < 50), use = USED.includes(g.kind); if (!at || !WORK_TEXT[g.kind]) return ""; if (use && busyNow.has(g.no)) return g.kind === "plant" ? "作っているよ…" : ""; ride.hidden = false; ride.textContent = use ? "使う" : "乗る"; return `${key} で${WORK_TEXT[g.kind]}`;
+}
+// 構造物の出来事。使ったら true
+function workEvent([kind, a, b, c, d]) {
+  const mine = a === me.slot, here = (i) => actors[i] || { x: 0, y: 0 };
+  if (kind === "work") { if (joined && mine) notice(make("div", b === "need" ? "武器につける物や、体につける物が2つあると作れる" : "いっぱいで、今は乗れない")); }
+  else if (kind === "hop") heard("grab", here(a).x, here(a).y, mine ? 1 : 0.5);
+  else if (kind === "lever") { heard(a === 2 ? "point" : "land", b, c, 1); if (joined && a === 0 && Math.hypot(here(me.slot).x - b, here(me.slot).y - c) < 900) notice(make("div", "水門があいた！ 底の宝箱をねらおう")); }
+  else if (kind === "shoot") { heard("boom", a, b, 0.9); burst(X(a), Z(b), "#fffaf3", 18, 9, 300, c); burst(X(a), Z(b), "#ffe08a", 10, 7, 260, c); if (d === me.slot) shake = 0.35; }
+  else if (kind === "pops") { heard("splash", a, b, 1); burst(X(a), Z(b), "#e6d3a0", 20, 8, 260); }
+  else if (kind === "made") { heard("chest", a, b, 1); burst(X(a), Z(b), "#ffe08a", 18, 7, 260); }
+  else if (kind === "snow") { heard("land", a, b, 1); burst(X(a), Z(b), "#ffffff", 26, d / 6, 300, c + d); }
+  else return false; return true;
+}
+// 地図：構造物の印。拡大すると名前も出る
+function mapWorks(g, x_, y_, k, u, all) {
+  for (const o of Stage.current.works || []) {
+    const x = x_(o.cx), y = y_(o.cy), r = all ? Math.min(4.5, 1.7 + k * 60) : 4; if (x < -8 || y < -8 || x > 248 || y > MAPH + 8) continue; g.fillStyle = busyNow.has(o.no) ? "#ffe08a" : WORK_COLOR; g.strokeStyle = "#1d2340"; g.lineWidth = u; g.beginPath(); g.roundRect(x - r, y - r, r * 2, r * 2, r * 0.5); g.fill(); g.stroke();
+    if (all && 240 / k < 16000) { g.font = "800 5.5px sans-serif"; g.textAlign = "center"; g.lineJoin = "round"; g.lineWidth = 2; g.strokeText(o.name, x, y - r - 2); g.fillStyle = "#ffffff"; g.fillText(o.name, x, y - r - 2); }
+  }
 }
 // ---- 合図ピン
 const PINGS = [["ここへ行こう！", "#6fe08a"], ["敵がいる！", "#ff5f6d"], ["がある", "#ffc62e"], ["宝箱がある", "#ffc62e"], ["大福カーがある", "#ff9dcb"], ["高い所をとるよ！", "#7fd4ff"], ["横から回りこむよ！", "#c9a6ff"], ["ここで待ちぶせるよ！", "#c9a6ff"], ["助けに行くよ！", "#6fe08a"], ["最強の宝箱", "#ff8ad8"], ["がたおれた所", "#ffa25e"]];   // 5〜8は、CPUのなかまが作戦を知らせる合図
@@ -3652,7 +3785,7 @@ function drawSolo(s, dt, time, mine, a) {
   const on = soloOn(s), v = s.solo, eye = camera.position; haze_.visible = !!ringNow && Stage.solo > 0 && (on || s.state === "result");
   keepLand(dt, time);
   const near = (x, y, far) => Math.hypot(X(x) - eye.x, Z(y) - eye.z) < far, list = on ? skyK < 0.3 ? lotsNear(eye.x, eye.z, 2300).flatMap((p) => p.chests) : [] : [];
-  chestPool(list.filter(([x, y]) => near(x, y, 1700)), (o, [x, y, i, z]) => { const open = boxDone.has(i), u = o.userData; o.position.set(X(x), z, Z(y)); u.beam.scale.y = z > 20 || Stage.indoors(x, y) ? 70 : 190; u.lid.rotation.x = open ? -1.9 : -0.03 * Math.max(0, Math.sin(time * 5 + i)); u.beam.visible = !open; u.beam.material.opacity = 0.16 + 0.06 * Math.sin(time * 3 + i); });
+  chestPool(list.filter(([x, y, , , wet]) => (wet === undefined || Stage.dry?.has(wet)) && near(x, y, 1700)), (o, [x, y, i, z]) => { const open = boxDone.has(i), u = o.userData; o.position.set(X(x), z, Z(y)); u.beam.scale.y = z > 20 || Stage.indoors(x, y) ? 70 : 190; u.lid.rotation.x = open ? -1.9 : -0.03 * Math.max(0, Math.sin(time * 5 + i)); u.beam.visible = !open; u.beam.material.opacity = 0.16 + 0.06 * Math.sin(time * 3 + i); });
   itemPool(on ? [...fallen.values()].filter(([, x, y]) => near(x, y, 1500)) : [], (o, [id, x, y, z, w]) => { const u = o.userData; o.position.set(X(x), z, Z(y)); if (u.no !== w) { u.no = w; u.gun.clear(); u.gun.add(...(w < 100 ? gunModel(w, 1) : [itemSprite(w - 100)])); u.beam.material.color.set(w < 100 ? ARMS[w].legend ? "#ffb400" : "#ffffff" : tierOf(w - 100)); u.ring.material.color.copy(u.beam.material.color); } u.gun.rotation.y = time * 1.4 + id; u.gun.position.y = 26 + Math.sin(time * 2.4 + id) * 4; const gold = w < 100 && ARMS[w].legend; u.beam.material.opacity = gold ? 0.45 + 0.15 * Math.sin(time * 5) : 0.18; u.beam.scale.set(gold ? 2 : 1, gold ? 4 : 1, gold ? 2 : 1); u.gun.scale.setScalar(gold ? 1.35 : 1); });
   drawFun(on, v || {}, s, time, dt); giftPool(on ? v.gifts || [] : [], (o, [id, x, y, z, open, to, wait]) => { const u = o.userData, air = z > to + 1, top_ = wait !== undefined; o.scale.setScalar(top_ ? 1.5 : 1); u.beam.material.color.set(top_ ? "#ff5fc4" : "#ffc62e"); if (top_) u.box.rotation.y = time * 0.6; else u.box.rotation.y = 0; o.position.set(X(x), z, Z(y)); u.box.visible = !open; u.fly.visible = air; u.fly.rotation.z = Math.sin(time * 1.6 + id) * 0.07; u.beam.visible = !open; u.beam.position.y = to - z; u.beam.material.opacity = 0.3 + 0.1 * Math.sin(time * 4); });
   const haunt_ = on && me.slot >= 0 && s.chars[me.slot][28] === 2 ? v.bags?.[me.slot]?.g : null; document.body.classList.toggle("ghosting", !!haunt_); sweetPool(haunt_ ? haunt_[1].filter((q) => !q[2]) : [], (o, [x, y]) => { o.position.set(X(x), ground(x, y) + Math.sin(time * 3) * 5, Z(y)); o.rotation.y = time; });
@@ -3717,6 +3850,8 @@ function soloMap(g, z, s, mine) {
       const [a, b] = edge(x, y, 8), q = (big_ ? 5 : 8) * (1 + 0.12 * Math.sin(performance.now() * 0.006)); g.beginPath(); for (let i = 0; i < 10; i++) { const t = i * Math.PI / 5 - Math.PI / 2, r = i % 2 ? q * 0.46 : q; g.lineTo(a + Math.cos(t) * r, b + Math.sin(t) * r); } g.closePath(); g.lineJoin = "round"; g.lineWidth = u * 2; g.strokeStyle = "#1d2340"; g.stroke(); g.fillStyle = "#ffcf2e"; g.fill();
     }
     for (const [, x, y, , open, , wait] of v.gifts || []) if (!open) { const [a, b] = edge(x, y, 7), q = (big_ ? 3 : 5.5); if (wait !== undefined) continue; g.fillStyle = "#1d2340"; g.fillRect(a - q - u, b - q - u, (q + u) * 2, (q + u) * 2); g.fillStyle = "#ffc62e"; g.fillRect(a - q, b - q, q * 2, q * 2); g.fillStyle = "#ff5f8f"; g.fillRect(a - q / 4, b - q, q / 2, q * 2); g.fillRect(a - q, b - q / 4, q * 2, q / 2); }
+    mapWorks(g, x_, y_, k, u, big_);
+    for (const i of new Set([...(v.hot || []), ...spyNow.keys()])) { const o = s.chars[i], q = spyNow.get(i); if (!o || o[3] || teamOf(i) === teamOf(mine)) continue; const [a, b] = edge(q?.x ?? o[0], q?.y ?? o[1], 6); spot(a, b, big_ ? 2.4 : 3.8, "#ff3b4e"); }   // 塔から見えた敵と、温泉に入っている人
     if (big_ && team3) for (const [x, y] of Stage.bells()) { const a = x_(x), b = y_(y); g.fillStyle = "#1d2340"; g.beginPath(); g.arc(a, b, 2.6, 0, 7); g.fill(); g.fillStyle = "#fff6da"; g.beginPath(); g.arc(a, b - 0.3, 1.5, Math.PI, 0); g.lineTo(a + 2, b + 1.3); g.lineTo(a - 2, b + 1.3); g.fill(); }
     if (!big_ && team3 && (v.charms || []).some((q) => q[5] === me.slot)) { const near = Stage.bells().filter(([x, y]) => Math.hypot(x - v.z[3], y - v.z[4]) < v.z[5]).sort((p, q) => Math.hypot(p[0] - me_[0], p[1] - me_[1]) - Math.hypot(q[0] - me_[0], q[1] - me_[1]))[0]; if (near) spot(...edge(near[0], near[1], 7), 5.5, "#ffc62e"); }   // お守りを持っていると、いちばん近い鐘が出る
     for (const [, x, y] of v.cars || []) { const a = x_(x), b = y_(y), q = big_ ? 1.9 : 4; if (!big_ && (a < 0 || b < 0 || a > 240 || b > MAPH)) continue; g.fillStyle = "#1d2340"; g.beginPath(); g.ellipse(a, b, q * 1.45 + u, q + u, 0, 0, 7); g.fill(); g.fillStyle = "#ffd3e4"; g.beginPath(); g.ellipse(a, b, q * 1.45, q, 0, 0, 7); g.fill(); }
@@ -4233,14 +4368,15 @@ function apply(dt, time) {
   const s = snap, playing = joined && s.state === "play", k = Math.min(1, dt * 16);
   if (!playing || offer) $("bigmap").hidden = true;
   let mine = me.slot >= 0 ? me.slot : 0; if (soloOn(s) && s.chars[mine][3]) mine = watchWho(s);   // やられたあとは、生きている人を見る
-  moveHaze(dt, time); driveCars(s, dt, time);
+  moveHaze(dt, time); driveCars(s, dt, time); if (Stage.solo) keepWorks(s, dt);
   s.chars.forEach((c, i) => {
     const [x, y, aim, dead, dive, safe, , , wp, charge, rollerOn, hp, , rolling, z, pitch, streak] = c, a = actors[i];
     const sky = c[27] || 0; if (sky) flyActor(a, c, s, dt, i);
     else { if (a.first || Math.hypot(x - a.x, y - a.y) > 80) { a.x = x; a.y = y; a.z = z; a.first = false; }
     a.x += (x - a.x) * k; a.y += (y - a.y) * k; a.z += (z - a.z) * k; a.fly = null; }
     const seat_ = c[31] ? carAt.get(c[31] - 1 >> 2) : null; if (seat_) { const [f_, d_] = SEATS[(c[31] - 1) % 4], p_ = Math.cos(seat_.aim), q_ = Math.sin(seat_.aim); a.x = seat_.x + p_ * f_ - q_ * d_; a.y = seat_.y + q_ * f_ + p_ * d_; a.z = seat_.z + 37; a.first = false; }
-    const moving = !seat_ && Math.hypot(x - a.x, y - a.y) > 1;
+    const sit_ = Stage.solo ? seatedAt(i) : null; if (sit_) { [a.x, a.y, a.z] = sit_; a.first = false; }
+    const moving = !seat_ && !sit_ && Math.hypot(x - a.x, y - a.y) > 1;
     a.root.visible = !dead && sky !== 1 && (!Stage.solo || (s.state !== "demo" && s.state !== "lobby" && Math.hypot(X(x) - camera.position.x, Z(y) - camera.position.z) < (sky ? 6000 : 2300)));
     a.root.position.set(X(a.x), a.z, Z(a.y));
     const face = i === me.slot ? yaw : aim;
