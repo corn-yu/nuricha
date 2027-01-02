@@ -80,7 +80,7 @@ function respawn(c) {
   const home = tower.on ? { x: W / 2 + (c.team === 1 ? -1 : 1) * Stage.current.tower, y: H / 2 } : { x: c.team === 1 ? 105 : W - 105, y: H / 2 };
   const back = c.i > 4 ? (c.team === 1 ? 48 : -48) : 0;        // 10人のときは、5人ずつ2列
   Object.assign(c, { x: home.x + back, y: home.y + (MEGA ? (c.i % 5 - 2) * 42 : (c.i - 1.5) * 46), hp: 100 * c.b.hp, tea: 100,
-    gritted: false, hopped: false, hopAt: 0, zoom: 0, start: 8, popped: 0, heat: 0,
+    gritted: false, hopped: false, bubble: 0, hopAt: 0, zoom: 0, start: 8, popped: 0, heat: 0,
     weapon: p ? chosen(p) : cpuPick(SHOP_ARMS, Stage.FOLKS[c.folk].arm), kit: p ? chosenSub(p) : cpuPick(SHOP_SUBS, 0), throwAt: 0, sticky: 0, fizz: 0,
     cool: 0, dead: 0, dive: false, safe: 1.5, aim: c.team === 1 ? 0 : Math.PI,
     held: false, charge: 0, roll: 0, parry: 0, ran: 0, lit: 0, soft: 0, think: 0, pitch: 0, z: support(home.x, H / 2, 999), fresh: !tower.on, vz: 0, vx: 0, vy: 0, air: null, jump: false, onFloor: true, goal: null, route: null, mind: null, hurtBy: null, hurtAt: 0, resting: false, streak: 0, awake: false, calm: 0, back: 0, fill: 0, surf: null });
@@ -407,6 +407,7 @@ function damage(c, amount, team, who) {
   amount *= (c.b.guard || 1) * (c.back > 0 ? BACK.guard : 1) * (who ? who.b.attack * Math.max(awake(who, "attack"), who.back > 0 ? BACK.attack : 1) : 1);
   if (who && who !== c) amount *= (who.b.close && Math.hypot(who.x - c.x, who.y - c.y) < 170 ? who.b.close : 1) * (holds(who, 6) && who.popped > 0 ? 1.2 : 1);
   if (holds(c, 7) && c.start > 0) amount *= 0.7;
+  if (c.bubble > 0) amount *= 0.6;
   c.hp -= SOLO && team ? solo.shield(c, amount) : amount;     // アーマーがあれば、先にアーマーがへる（もやもやは防げない）
   spark(c, team, who); c.hurtBy = who; c.hurtAt = tick; if (who && team !== c.team && !c.player) tactics.hit(c, who);
   if (tower.on) tower.struck(c, who);
@@ -712,6 +713,11 @@ function newGear(o, near) {
     for (const c of slots) if (c.team === o.team && c.dead <= 0 && far(c) < near && Math.abs(c.z - o.z) < 30) c.fizz = 3;
     return o.t > 0;
   }
+  if (o.kit === 11) {                                          // ぴょんぴょん台
+    for (const c of slots) if (c.team === o.team && c.dead <= 0 && c.onFloor && !c.air && !c.sky && !c.knock && !c.ride && far(c) < near && Math.abs(c.z - o.z) < 20) { c.vz = Stage.current.low ? 380 : 590; c.onFloor = false; c.hopAt = tick; c.hopped = false; fx.push(["pop", o.x | 0, o.y | 0, o.z | 0, o.team]); }
+    return o.t > 0;
+  }
+  if (o.kit === 12) { for (const c of slots) if (c.team === o.team && c.dead <= 0 && far(c) < near && Math.abs(c.z - o.z) < 70) c.bubble = 0.15; return o.t > 0; }   // あわのまもり
   let to = null, best = 260;                                   // おいかけひよこ
   for (const c of all()) if (foe(c) && !c.dive && Math.abs(c.z - o.z) < 45 && far(c) - (c.big || 0) < best) { best = far(c) - (c.big || 0); to = c; }
   if (o.t <= 0 || (to && best < near)) { boomSub(o, 50, 0.55); return false; }
@@ -1194,6 +1200,8 @@ function cpuSub(c, foe, foeD, lv) {
   const k = c.kit, now = (n) => Math.random() < DT * n * lv.fire, near = (d) => toss(c, solve(d, -18, Stage.lobOf(k)));
   if (k === 3) { if (c.hp < fullHp(c) * 0.7 && now(0.8)) near(30); }
   else if (k === 7) { if (foe && foeD > 70 && now(0.4)) near(45); }
+  else if (k === 11) { if (!foe && now(0.06)) near(60); }
+  else if (k === 12) { if (foe && foeD < 260 && !(c.bubble > 0) && now(0.5)) near(30); }
   else if (k === 9) { if (c.fizz <= 0 && now(0.15)) near(70); }
   else if (k === 5) { if (!foe && now(0.1)) near(rand(250, 800)); }
   else if (k === 2 || k === 4 || k === 6) { if (now(foe ? 0.3 : 0.08)) near(foe ? Math.min(foeD, 180) : 90); }
@@ -1238,7 +1246,7 @@ function update() {
     if (c.fresh) { const p = c.player && clients.get(c.player); if (!c.air && c.safe > 0 && Stage.atHome(c.team, c.x, c.y) && !(p && (p.input.shoot || p.input.sub || p.input.sp))) c.safe = BACK.safe; else c.fresh = false; }
     if (!c.fresh) c.back = Math.max(0, c.back - DT);
     c.fill = Math.min(SP_NEED * 0.2, Math.max(0, c.fill) + SP_NEED / SP_WAIT * c.b.sp * (SOLO ? c.b.spfill || 0 : 1) * DT);
-    c.zoom -= DT; c.start -= DT; c.popped -= DT; if (c.sets.rate) { const on = c.player ? !!clients.get(c.player)?.input.shoot : false; c.heat = clamp((c.heat || 0) + (on && !c.dive ? DT / 2.5 : -DT), 0, 1); }
+    c.zoom -= DT; c.bubble -= DT; c.start -= DT; c.popped -= DT; if (c.sets.rate) { const on = c.player ? !!clients.get(c.player)?.input.shoot : false; c.heat = clamp((c.heat || 0) + (on && !c.dive ? DT / 2.5 : -DT), 0, 1); }
     c.cool -= DT * awake(c, "rate") * c.b.rate * (1 + 0.2 * (c.heat || 0)); c.throwAt -= DT; c.safe -= DT; c.parry -= DT; c.ran -= DT; c.lit -= DT; c.soft -= DT;
     const p = state === "play" && c.player && clients.get(c.player);
     if (c.sky) { solo.fly(c, p ? p.input : null); if (p) p.input.sub = p.input.take = p.input.sp = false; continue; }   // 飛行船に乗っているか、空から落ちている

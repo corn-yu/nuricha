@@ -386,6 +386,10 @@ const build = (kind) => {
     { kind: 3, price: 3000, name: "はなびづつ", about: "ねらった所の空ではじけて、まわりに火花がふりそそぐ。広く塗れる", ball: fast(1.35, { v: 400, g: 600, high: true }), burst: 9, cost: 16, cool: 1, spread: 0.02, dmg: 75, paint: 32, size: 11, fan: [0], range: 230 },
     { kind: 5, price: 2000, name: "もちつききね", about: "目の前をドスンとたたく。とても強く、前の床に塗れるひびが走る。ふるのはおそい", ball: null, pound: 54, ahead: 72, wave: 215, reach: 124, half: 0.5, dmg: 85, cost: 13, cool: 0.8, range: 104 },
     { kind: 5, price: 2000, name: "だんごぐし", about: "細長くつく。ふでより遠くまで届くけど、はばはせまい", ball: null, reach: 165, half: 0.15, dmg: 36, cost: 7, cool: 0.34, wide: 9, range: 145 },
+    { kind: 0, price: 2500, name: "さくらふぶき", about: "花びらを7まい、広くまきちらす。遠くへは届かないけど、近くで全部当てると強い", ball: fast(1.5, { v: 430, g: 500, hold: 0.3 }), cost: 9, cool: 0.42, spread: 0.06, dmg: 14, paint: 17, trail: 6, size: 5, fan: [-0.45, -0.3, -0.15, 0, 0.15, 0.3, 0.45], range: 125 },
+    { kind: 3, price: 2500, name: "ポップコーンポン", about: "ポップコーンを3つぶ飛ばす。床ではねまわって、塗りながら進む", ball: fast(1.35, { v: 330, g: 620, high: false }), cost: 12, cool: 0.62, spread: 0.04, dmg: 32, paint: 23, size: 7, fan: [-0.22, 0, 0.22], bounce: true, range: 150 },
+    { kind: 0, price: 3000, name: "すいせいペン", about: "ほうき星がまっすぐ飛んで、通った所に太い線をひく", ball: fast(1.5, { v: 700, g: 900, hold: 0.55 }), cost: 11, cool: 0.55, spread: 0.01, dmg: 48, paint: 27, trail: 22, size: 9, fan: [0], range: 240 },
+    { kind: 0, price: 2500, name: "しゃぼんガン", about: "大きなあわが、ふわふわゆっくり飛ぶ。道をふさぐのが得意", ball: { v: 250, g: 70, hold: 0.45 }, cost: 6, cool: 0.3, spread: 0.06, dmg: 36, paint: 36, trail: 9, size: 12, fan: [0], range: 150 },
   ];
   // サブ武器の表。0 はみんなが最初から持っている。cost＝エネルギー、life＝床に出ている秒、max＝1人が同時に置ける数、near＝効く広さ
   // サブ武器の表。hp＝敵にこわされるまでの強さ（ないものは、こわせない）
@@ -401,6 +405,8 @@ const build = (kind) => {
     { name: "すいこみもち", price: 2500, about: "近くの敵を引きよせてから、小さく爆発する", cost: 60, life: 1.7, max: 1, near: 100, hp: 50 },
     { name: "ぴゅんぴゅんソーダ", price: 1200, about: "ソーダの水たまりを作る。ふんだ味方と自分は、しばらく足が速くなる", cost: 45, life: 10, max: 1, near: 55, hp: 40 },
     { name: "おいかけひよこ", price: 2000, about: "もちのひよこが、床を塗りながら近くの敵を追いかけて爆発する", cost: 50, life: 4.5, max: 2, near: 26, hp: 30 },
+    { name: "ぴょんぴょん台", price: 2000, about: "置いた台に自分やなかまがのると、高くとび上がる。高い所へ行ける", cost: 45, life: 14, max: 1, near: 30, hp: 70 },
+    { name: "あわのまもり", price: 2000, about: "あわのドームの中にいる自分となかまは、受けるダメージが4割へる", cost: 55, life: 7, max: 1, near: 82, hp: 80 },
   ];
   // CPU の人たち。name＝もちたぴ / こーん / ほし / ウーパーの名前、kind＝どんな人か
   // skill＝うまさの足し引き、bold＝強気、deep＝よく行く深さ（0＝自分の陣地 1＝相手の陣地）、pal＝なかまについて行く、sneak＝待ちぶせ

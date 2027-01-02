@@ -1345,6 +1345,24 @@ const GUNS = {
     t.spin([[-14, 0], [-14, 1.6], [40, 1.2], [47, 0]], "#c08a52", [18, 17, 14]); t.spin([[0, 2.4], [12, 2.4]], c, [0, 17, 14]); t.ring(2.4, 0.8, GOLD, [12, 17, 14]); t.spin([[0, 2], [1, 5.4], [2.4, 5.4], [3, 2]], GOLD, [13, 17, 14]);
     dango(t, 27, 17, 14, 6.2, ["#ffffff", c, GREEN], 10.4); for (const [x, y, z] of [[26, 23, 13], [37, 23, 15], [47, 23, 13]]) t.ball(3, "#8a4a22", [x, y - 0.9, z], [1.3, 0.35, 1.2]); t.hand(5, 17, 14);   // みたらしのたれ
   },
+  18: (t, c) => {                                              // さくらの枝のつつ。口に花がさいている
+    t.spin([[-12, 0], [-12, 4], [-9, 5], [4, 5], [10, 7.6], [11, 7.6], [11, 5.4], [4, 3.4]], "#8a5a40", [16, 18, 14]); t.ring(5.3, 1.1, c, [9, 18, 14]); t.ring(5.3, 1.1, c, [18, 18, 14]);
+    t.part("bloom", [29, 18, 14], () => { for (let i = 0; i < 5; i++) { const a = i * 1.257; t.ball(4.6, "#ffb3d1", [29, 18 + Math.sin(a) * 7.4, 14 + Math.cos(a) * 7.4], [0.45, 1, 1]); } t.ball(3.4, "#ffe27a", [30, 18, 14], [0.6, 1, 1]); });
+    for (const [x, y, z] of [[2, 25, 12], [14, 25.4, 17], [22, 25, 10]]) { t.ball(2.6, "#ff8fbb", [x, y, z], [1, 0.6, 1]); t.ball(1, "#fff6c9", [x, y + 1.4, z]); } t.hand(8, 11, 17);
+  },
+  19: (t, c) => {                                              // しましまの入れものから、ポップコーンが飛び出す
+    t.spin([[-10, 0], [-10, 6], [12, 9.6], [13, 9.6], [13, 7.6], [4, 6]], "#ffffff", [16, 18, 14]); for (let i = 0; i < 8; i += 1) { const a = i * 0.785; t.tube([[6, 18 + Math.sin(a) * 6.3, 14 + Math.cos(a) * 6.3], [28, 18 + Math.sin(a) * 9.8, 14 + Math.cos(a) * 9.8]], 1.5, i % 2 ? "#ff5f57" : c); }
+    t.part("corn", [29, 18, 14], () => { for (const [y, z, r] of [[18, 14, 4.4], [23, 16, 3.6], [14, 18, 3.6], [14, 10, 3.8], [22, 9, 3.4]]) { t.ball(r, "#fff3c4", [30, y, z]); t.ball(r * 0.6, "#ffe08a", [32, y + 1.6, z + 1]); } });
+    t.ring(9.8, 1, GOLD, [28.6, 18, 14]); t.box(3.5, 9, 4, DARK, [9, 9.6, 14], [0, 0, -0.25]); t.hand(8, 10, 18);
+  },
+  20: (t, c) => {                                              // 先に星のついた太いペン
+    t.spin([[-16, 0], [-16, 3.2], [-14, 4], [10, 4], [18, 2.2], [19, 0]], "#3a3f86", [14, 18, 14]); t.ring(4.2, 1, GOLD, [4, 18, 14]); t.ring(4.2, 1, c, [20, 18, 14]); for (const [x, a] of [[8, 0.6], [12, 2.4], [16, 4.2]]) t.ball(1, "#fff6c9", [x, 18 + Math.sin(a) * 4, 14 + Math.cos(a) * 4]);
+    t.part("star", [38, 18, 14], () => t.put(starGeo(8, 3.4), "#ffe27a", [38, 18, 14], [0, Math.PI / 2, 0])); [[c, 3], ["#ff9fd0", 0], ["#8fe3ff", -3]].forEach(([k, d]) => t.tube([[-2, 18 + d * 0.5, 14], [-10, 20 + d, 14 + d * 0.4], [-18, 18 + d * 1.6, 14 + d]], 1, k)); t.hand(10, 13, 17);
+  },
+  21: (t, c) => {                                              // あわの輪と、せっけん水のびん
+    t.spin([[0, 0], [0, 7], [1.4, 7.8], [13, 7.6], [17, 3.4], [20, 3.4], [20, 0]], c, [10, 6, 14], [0, 0, 0]); t.spin([[3, 8], [9, 8]], "#ffffff", [10, 6, 14], [0, 0, 0]); t.ball(1.9, "#8fd8ff", [18, 12, 14]); t.tube([[10, 25, 14], [14, 29, 14], [20, 27, 14], [25, 24, 14]], 1.5, CREAM);
+    t.ring(8, 1.5, "#ff9cc2", [31, 22, 14]); t.part("soap", [31, 22, 14], () => t.ball(6.6, "#c9f0ff", [32, 22, 14], [0.5, 1, 1])); for (const [x, y, z, r] of [[4, 27, 18, 2], [2, 31, 12, 1.5]]) t.ball(r, "#c9f0ff", [x, y, z]); t.hand(8, 12, 21);
+  },
 };
 function pin(t, c, x, y, len, r) {                             // めんぼう。横むきの丸太に、色のついた布
   const F = [Math.PI / 2, 0, 0], h = len / 2;
@@ -1420,6 +1438,10 @@ const POSES = {
   15: (p, t) => { const k = kick(t, 0.95); p.x = -20 * k; p.y = 11 * k; p.up = 1.1 * k; p.roll = Math.sin(t * 26) * 0.25 * k; p.lean = 0.5 * k; p.pop = 0.32 * k; p.size = 1 + 0.35 * kick(t, 0.3); },
   16: (p, t) => { p.up = key(t, [0, 0, 0.07, 1.9, 0.16, -0.3, 0.36, -0.26, 0.72, 0]); p.x = key(t, [0, 0, 0.07, -8, 0.16, 13, 0.36, 12, 0.72, 0]); p.y = key(t, [0, 0, 0.07, 7, 0.16, 0, 0.72, 0]); p.lean = key(t, [0, 0, 0.07, 0.3, 0.16, -0.45, 0.36, -0.4, 0.72, 0]); },
   17: (p, t) => { p.x = key(t, [0, 0, 0.03, -8, 0.09, 24, 0.16, 21, 0.32, 0]); p.size = key(t, [0.03, 1, 0.09, 1.3, 0.16, 1.26, 0.32, 1]); p.roll = key(t, [0.03, 0, 0.12, 1.6, 0.32, 0]); p.lean = key(t, [0, 0, 0.09, -0.28, 0.32, 0]); },
+  18: (p, t, n, b) => { const k = kick(t, 0.34); p.turn = key(t, [0, 0, 0.05, -0.5, 0.18, 0.5, 0.36, 0]); p.x = -8 * k; p.up = 0.5 * k; p.lean = 0.16 * k; p.pop = 0.14 * k; b("bloom", { size: 1 + 0.55 * k, roll: t < 0.4 ? t * 9 : 0 }); },
+  19: (p, t, n, b) => { const k = kick(t, 0.45); p.x = -13 * k; p.y = 7 * k; p.up = 0.8 * k; p.lean = 0.24 * k; p.pop = 0.2 * k; b("corn", { size: key(t, [0, 1, 0.04, 0.1, 0.3, 0.1, 0.5, 1.2, 0.6, 1]) }); },
+  20: (p, t, n, b) => { p.turn = key(t, [0, 0, 0.05, -0.7, 0.14, 0.45, 0.4, 0]); p.x = key(t, [0, 0, 0.05, -7, 0.14, 12, 0.4, 0]); p.lean = key(t, [0, 0, 0.14, -0.2, 0.4, 0]); b("star", { size: key(t, [0, 1.3, 0.06, 0.1, 0.34, 0.1, 0.5, 1]) }); },
+  21: (p, t, n, b) => { const k = kick(t, 0.3); p.x = -5 * k; p.up = 0.25 * k; p.pop = 0.08 * k; b("soap", { size: key(t, [0, 1.4, 0.04, 0.05, 0.22, 1]), x: key(t, [0, 0, 0.04, 6, 0.06, 0]) }); },
 };
 const SWINGS = [1, 3, 8, 9, 12, 16, 17];
 function sweep(p, t, n) {                                      // 計算ふで：右から左、左から右へ、かわるがわるなぎはらう
@@ -1435,7 +1457,7 @@ const starTex = (() => {
   const star = (R, r, color) => { x.fillStyle = color; x.beginPath(); for (let i = 0; i < 16; i++) { const q = i / 16 * Math.PI * 2, d = i % 2 ? r : i % 4 ? R * 0.78 : R; x.lineTo(64 + Math.cos(q) * d, 64 + Math.sin(q) * d); } x.fill(); };
   star(62, 27, "#ffffff"); return new THREE.CanvasTexture(c);
 })();
-const FLASH = { 0: 15, 2: 24, 4: 34, 5: 30, 6: 12, 7: 23, 10: 32, 11: 17, 13: 14, 14: 19, 15: 34 };
+const FLASH = { 0: 15, 2: 24, 4: 34, 5: 30, 6: 12, 7: 23, 10: 32, 11: 17, 13: 14, 14: 19, 15: 34, 19: 20 };
 function flash(a, face, w, mine) {
   if (!FLASH[w] || (w % 6 === 4 && Stage.arm(w, a.team).reach)) return;
   const far = w === 5 || w === 2 ? 52 : 42, at = [X(a.x + Math.cos(face) * far - Math.sin(face) * 17), a.z + 32, Z(a.y + Math.sin(face) * far + Math.cos(face) * 17)];
@@ -2510,6 +2532,14 @@ const GEARS = [
     t.ring(8.4, 1.7, c, [3.4, 19.4, 0], [Math.PI / 2, 0.4, 0]); t.box(9, 6, 1.6, c, [-4, 18, 7.4], [0, 0.5, -0.6]); for (const k of [-1, 1]) { t.ball(6, "#ffd23a", [-1, 14, k * 11.6], [1, 0.75, 0.4]); t.rod(1, 5, "#ff9d2e", [1, 2, k * 4.6], UPR); t.ball(2.6, "#ff9d2e", [3, 0.8, k * 4.6], [1.3, 0.35, 1]); }
     t.tube([[4, 34, 0], [2, 38, 0], [5, 40, 0]], 0.9, "#ffd23a"); t.spin([[0, 4], [5, 1], [6, 0]], "#ffd23a", [-10, 16, 0], [0, 0, 1]);
   },
+  (t, c) => {                                                  // ぴょんぴょん台：ばねの上の、おもちのクッション
+    t.spin([[0, 0], [0, 20], [3, 20], [3, 0]], DARK, [0, 0, 0], UPR); for (let i = 0; i < 3; i++) t.ring(11, 1.6, STEEL, [0, 6 + i * 3.4, 0], [Math.PI / 2, 0, 0]);
+    t.spin([[0, 0], [0, 22], [2, 26], [6, 26], [9, 20], [10, 0]], "#ffffff", [0, 15, 0], UPR); t.ring(25.6, 2, c, [0, 19, 0], [Math.PI / 2, 0, 0]); t.spin([[0, 0], [0, 10], [0.8, 0]], c, [0, 25, 0], UPR); for (let i = 0; i < 6; i++) t.ball(2.2, PINK, [Math.cos(i * 1.047) * 16, 23.4, Math.sin(i * 1.047) * 16], [1, 0.5, 1]);
+  },
+  (t, c) => {                                                  // あわのまもり：あわをふく、まるい貝がら
+    t.spin([[0, 0], [0, 15], [4, 18], [8, 15], [9, 0]], c, [0, 0, 0], UPR); for (let i = 0; i < 7; i++) { const a = i * 0.9; t.ball(3.4, "#ffffff", [Math.cos(a) * 14, 8, Math.sin(a) * 14]); } t.ball(9, "#c9f0ff", [0, 16, 0]); t.ball(2.4, "#ffffff", [4, 21, 4]);
+    for (const [x, y, z, r] of [[10, 25, 4, 4], [-8, 28, 6, 5], [2, 34, -8, 3.4], [-3, 40, 2, 2.4]]) t.ball(r, "#e4f8ff", [x, y, z]);
+  },
 ];
 const gearMade = new Map(), hazy = gunMat.clone(); hazy.transparent = true; hazy.opacity = 0.35;
 const gearParts = (k, team) => { const key = k + "/" + hueOf(team); if (!gearMade.has(key)) { const t = kit3d(); GEARS[k](t, hueOf(team)); gearMade.set(key, t.done()); } return gearMade.get(key); };
@@ -2530,7 +2560,8 @@ const gearModel = (k, team) => { const o = new THREE.Group(), [g, e] = gearParts
 const gearShape = () => {
   const g = new THREE.Group(), ringMat = glow("#ffffff"), body = new THREE.Group(), solid = new THREE.Mesh(sphere, gunMat), edge = new THREE.Mesh(sphere, gunRim); body.add(solid, edge); g.add(body);
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.95, 1, 48).rotateX(-Math.PI / 2), ringMat); ring.position.y = 3; g.add(ring);
-  g.userData = { body, solid, edge, ring, ringMat, bar: hpBar(g, 44), hp: 1, hit: 0 }; return g;
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), glow("#bfeaff")); dome.material.opacity = 0.2; dome.material.side = THREE.DoubleSide; g.add(dome);
+  g.userData = { dome, body, solid, edge, ring, ringMat, bar: hpBar(g, 44), hp: 1, hit: 0 }; return g;
 };
 const gearPool = pool(gearShape);
 
@@ -2616,7 +2647,7 @@ function drawGear(list, time) {
     if (k === 10) { b.position.y = Math.abs(Math.sin(time * 16)) * 7; b.rotation.x = Math.sin(time * 16) * 0.16; }
     const full = hp ?? 1; if (full < u.hp) u.hit = time + 0.14; u.hp = full; if (time < u.hit) b.scale.multiplyScalar(1.22);   // 当たると、ぷくっとする
     u.bar(full < 1, full);
-    u.ring.visible = k === 3 || k === 4 || k === 8; u.ring.scale.setScalar(SUBS[k].near); u.ringMat.color.set(k === 3 ? "#3fdc72" : COLOR[team]); u.ringMat.opacity = 0.6;
+    u.dome.visible = k === 12; u.dome.scale.set(SUBS[k].near, 62 + Math.sin(performance.now() * 0.004) * 3, SUBS[k].near); u.ring.visible = k === 3 || k === 4 || k === 8 || k === 12; u.ring.scale.setScalar(SUBS[k].near); u.ringMat.color.set(k === 3 ? "#3fdc72" : COLOR[team]); u.ringMat.opacity = 0.6;
   });
 }
 const fallPool = pool(() => {
